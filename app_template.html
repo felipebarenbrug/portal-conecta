@@ -5654,9 +5654,23 @@ document.addEventListener("submit",async ev=>{const f=ev.target;if(!f||f.id!=="f
   if(F.tipo==="agendado"){up.frequencia_dias=Math.max(1,Math.min(365,parseInt(v("freq"),10)||7));const ds=[...f.querySelectorAll("input[name=dia]:checked")].map(x=>+x.value);up.dias_semana=ds.length?ds:null;const u=v("url");up.url=u?(u.startsWith("/")?u:"/"+u):"/";}
   const {error}=await sb.from("notif_fluxos").update(up).eq("id",id);E.msg={id,erro:!!error,t:error?"Não foi possível salvar: "+error.message:"Salvo. Os próximos envios já usam este texto."};await engCarregar();});
 /* preferências de notificação da pessoa (Meu perfil) */
+/* Som do portal: sino de gado (cincerro) em dois toques, sintetizado na hora, sem arquivo. Toca só com o portal aberto na tela. */
+let _somCtx=null,_somUlt=0;
+const somLigado=()=>{try{return localStorage.getItem("pc-som")!=="off";}catch(_){return true;}};
+function somSino(forcar){if(!forcar&&(!somLigado()||document.visibilityState!=="visible"))return;const ag=Date.now();if(!forcar&&ag-_somUlt<2500)return;_somUlt=ag;
+  try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;_somCtx=_somCtx||new AC();const c=_somCtx;if(c.state==="suspended")c.resume();
+    const bate=(t0,vol,tom)=>{const out=c.createGain();out.gain.setValueAtTime(0.0001,t0);out.gain.exponentialRampToValueAtTime(vol,t0+0.004);out.gain.exponentialRampToValueAtTime(0.0001,t0+0.75);
+      const bp=c.createBiquadFilter();bp.type="bandpass";bp.frequency.value=900*tom;bp.Q.value=2.2;const hp=c.createBiquadFilter();hp.type="highpass";hp.frequency.value=380;
+      bp.connect(hp);hp.connect(out);out.connect(c.destination);
+      [562,845,1240].forEach((f,i)=>{const o=c.createOscillator();o.type=i===2?"triangle":"square";o.frequency.value=f*tom;const g=c.createGain();g.gain.value=i===2?0.25:0.5;o.connect(g);g.connect(bp);o.start(t0);o.stop(t0+0.8);});
+      /* batida do badalo: ruído curto */
+      const n=c.createBuffer(1,Math.floor(c.sampleRate*0.02),c.sampleRate),dd=n.getChannelData(0);for(let i=0;i<dd.length;i++)dd[i]=(Math.random()*2-1)*(1-i/dd.length);const ns=c.createBufferSource();ns.buffer=n;const ng=c.createGain();ng.gain.value=vol*0.6;ns.connect(ng);ng.connect(bp);ns.start(t0);};
+    const t=c.currentTime+0.02;bate(t,0.5,1);bate(t+0.16,0.38,1.02);}catch(_){}}
 function notifPrefHTML(){const P=(S.profile&&S.profile.notif_pref)||{};const resumo=temPerfil("Comercial Barenbrug")||ehAdmin();
   return `<section class="cx" id="notif-pref" style="display:grid;gap:8px"><h2 class="sec" style="margin:0">Notificações</h2><p class="meta" style="margin:0">Escolha o que você quer receber por e-mail e no celular. Avisos de segurança e de acesso sempre chegam.</p>
+   <label class="check" style="align-items:flex-start"><input type="checkbox" data-somportal ${somLigado()?"checked":""}> <span><strong>Som do portal</strong><br><span class="meta">Com o portal aberto na tela, toca um sino de gado quando chega mensagem, lead ou comunicado. Com o portal fechado vale o som do celular. <button class="link" type="button" data-a="som-testar">Ouvir o som</button></span></span></label>
    ${NOTIF_PREF.filter(x=>x[0]!=="resumo"||resumo).map(([k,t,d])=>`<label class="check" style="align-items:flex-start"><input type="checkbox" data-notifpref="${k}" ${P[k]===false?"":"checked"}> <span><strong>${t}</strong><br><span class="meta">${d}</span></span></label>`).join("")}</section>`;}
+document.addEventListener("change",ev=>{const t=ev.target;if(!t||!t.dataset||t.dataset.somportal===undefined)return;try{localStorage.setItem("pc-som",t.checked?"on":"off");}catch(_){}if(t.checked)somSino(true);aviso(t.checked?"Som do portal ligado neste aparelho.":"Som do portal desligado neste aparelho.");});
 document.addEventListener("change",async ev=>{const t=ev.target;if(!t||!t.dataset||!t.dataset.notifpref||S.verComo||S.demo)return;const k=t.dataset.notifpref;const {data,error}=await sb.rpc("notif_pref_salvar",{p:{[k]:t.checked}});
   if(error){t.checked=!t.checked;aviso("Não foi possível salvar agora");return;}S.profile.notif_pref=data&&typeof data==="object"?data:{...(S.profile.notif_pref||{}),[k]:t.checked};aviso("Preferência salva");});
 /* ===== Propostas do RC ===== */
@@ -14945,7 +14959,7 @@ async function comPendentesMostrar(forcar){try{if(!S.user||!S.profile||S.demo||S
   const {data}=await sb.rpc("meus_comunicados",{p_dias:30});_comBusy=false;const tinha=S.comHist!==undefined;S.comHist=data||[];
   _comFila=(data||[]).filter(c=>!c.lido);comPopProximo();if(!tinha&&S.comHist.length&&S.pag==="perfil"&&!S.secao&&!document.querySelector("#f-cadastro :focus"))render();}catch(_){_comBusy=false;if(S.comHist===undefined)S.comHist=[];}}
 /* notificação clicada com o portal já aberto: o service worker avisa a página em vez de recarregar */
-try{if("serviceWorker" in navigator)navigator.serviceWorker.addEventListener("message",ev=>{const d=ev.data||{};if(d.tipo!=="push-click")return;try{comClique(+new URL(d.url||"/",location.origin).searchParams.get("com")||null);}catch(_){}const v=comDestino(d.url);if(v){PUSH_ABRIR=v;pushAbrirPendente();}setTimeout(()=>comPendentesMostrar(true),400);});}catch(_){}
+try{if("serviceWorker" in navigator)navigator.serviceWorker.addEventListener("message",ev=>{const d=ev.data||{};if(d.tipo==="push-chegou"){somSino();return;}if(d.tipo!=="push-click")return;try{comClique(+new URL(d.url||"/",location.origin).searchParams.get("com")||null);}catch(_){}const v=comDestino(d.url);if(v){PUSH_ABRIR=v;pushAbrirPendente();}setTimeout(()=>comPendentesMostrar(true),400);});}catch(_){}
 function comPopProximo(){const ant=document.getElementById("notif-pop");if(ant)ant.remove();const c=_comFila[0];if(!c)return;
   const dest=comDestino(c.url),tot=_comFila.length;const m=document.createElement("div");m.id="notif-pop";m.setAttribute("role","dialog");m.setAttribute("aria-modal","true");m.setAttribute("aria-labelledby","notif-pop-t");m.className="notif-pop";
   const dt=c.enviado_em?new Date(c.enviado_em).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):"";
@@ -15893,6 +15907,7 @@ if(a==="pj-fsub"){pjColeta();const F=S.pjEd.dados.fases,i=+v;if(i>0)[F[i-1],F[i]
   if(a==="mrc-vis"){S.mrcVis=v;render();return;}
   if(a==="rcp-mais"){S.rcpF.n+=60;render();return;}
   if(a==="uv-modo"){S[b.dataset.k]=v;render();return;}
+  if(a==="som-testar"){somSino(true);return;}
   if(a==="crm-vista"){S.crmVista=v;S.mapaPin=null;render();return;}
   if(a==="ff"){const f=ffEstado();f[b.dataset.k]=v;S.ffMais=false;render();return;}
   if(a==="ff-mais"){S.ffMais=true;render();return;}
