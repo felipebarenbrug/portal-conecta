@@ -867,7 +867,13 @@ main.largo{max-width:1120px}
 .org li:only-child::before,.org li:only-child::after{display:none}.org li:only-child{padding-top:0}.org li:first-child::before,.org li:last-child::after{border:0}.org li:last-child::before{border-right:2px solid #b9c4cc;border-radius:0 6px 0 0}.org li:first-child::after{border-radius:6px 0 0 0}
 .org ul ul::before{content:"";position:absolute;top:0;left:50%;height:18px;border-left:2px solid #b9c4cc}
 .org-box{display:grid;gap:2px;width:190px;padding:10px 12px;border-radius:10px;background:#fff;border:1px solid #dfe5e9;border-top:4px solid var(--azul,#0090D0);text-align:left;font:inherit;cursor:pointer}
-.org-box strong{font-size:14px}.org-box .meta{font-size:12px;line-height:1.35}.org-box.top{border-top-color:#1a1a1a}.org-box.mk{border-top-color:#00557f}.org-box.isx{border-top-color:#2E8B57}.org-box.aus{border-style:dashed;opacity:.8}.org-box.sel{box-shadow:0 0 0 3px #ffdb00}
+.org-box strong{font-size:14px}.org-box .meta{font-size:12px;line-height:1.35}.org-box.top{border-top-color:#1a1a1a}.org-box.mk{border-top-color:#00557f}.org-box.isx{border-top-color:#2E8B57}
+.org-box.rcx{border-top-color:#FFDB00}
+.org-box.apoio{border:1px dashed #2E8B57;border-top:1px dashed #2E8B57;background:#f4faf6;cursor:default}
+.org ul.org-ap::before{border-left:2px dashed #2E8B57!important}
+.org ul.org-ap>li{padding-top:0}
+.org ul.org-ap>li::before{display:block!important;content:"";position:absolute;top:-8px;left:50%;transform:translateX(-50%);width:0;height:0;border:6px solid transparent;border-top:7px solid #2E8B57;border-bottom:0;right:auto}
+.org ul.org-ap>li::after{display:none!important}.org-box.aus{border-style:dashed;opacity:.8}.org-box.sel{box-shadow:0 0 0 3px #ffdb00}
 .raci-p{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px}.raci-pc{display:grid;gap:6px;padding:10px;border-radius:10px;border:1px solid #e3e8ec;background:#fff;text-align:left;font:inherit;cursor:pointer;min-width:0}.raci-pc.sel{box-shadow:0 0 0 3px #ffdb00}
 .raci-st{display:flex;height:8px;border-radius:5px;overflow:hidden;background:#eef1f3}.raci-st i{display:block;height:100%}
 .raci-t{border-collapse:separate;border-spacing:0;width:100%;min-width:760px}.raci-t th,.raci-t td{padding:8px 6px;border-bottom:1px solid #edf0f2;vertical-align:top}.raci-t th{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#56636b;text-align:center}
@@ -12247,9 +12253,10 @@ function vIntRaci(){
   const cont=id=>{const o={R:0,A:0,C:0,I:0};D.ativ.forEach(a=>{(a.r[id]||"").split("").forEach(x=>{o[x]++;});});return o;};
   // hierarquia
   const filhos=id=>D.pessoas.filter(x=>x.chefe===id);
-  const box=x=>{const cls=x.id==="gustavo"?"top":(x.id==="mayane"||x.id==="laura"||x.id==="is")?"isx":"mk";
+  const box=x=>{const cls=x.id==="gustavo"?"top":x.id==="rc"?"rcx":(x.id==="mayane"||x.id==="laura"||x.id==="is")?"isx":"mk";
     return `<button class="org-box ${cls} ${x.ausente?"aus":""} ${F.p===x.id?"sel":""}" data-a="raci-f" data-v="p:${F.p===x.id?"":esc(x.id)}"><strong>${esc(x.nome)}</strong><span class="meta">${esc(x.papel)}${x.desde?" · "+esc(x.desde):""}</span>${x.ausente?`<span class="meta" style="color:var(--vermelho,#c0392b)">${esc(x.ausente)}</span>`:""}${x.cobre?`<span class="meta"><strong>Cobre a supervisão do Inside Sales</strong></span>`:""}</button>`;};
-  const arv=x=>{const f=filhos(x.id);return `<li>${box(x)}${f.length?`<ul>${f.map(arv).join("")}</ul>`:""}</li>`;};
+  const apoioBox=x=>{const N=(x.apoio||[]).map(id=>P[id]).filter(Boolean);return N.length?`<ul class="org-ap"><li><div class="org-box apoio"><span class="meta"><strong>Apoio no dia a dia</strong></span>${N.map(n=>`<span class="meta">${esc(n.nome)} · ${esc(n.papel)}</span>`).join("")}${x.apoio_txt?`<span class="meta">${esc(x.apoio_txt)}</span>`:""}</div></li></ul>`:"";};
+  const arv=x=>{const f=filhos(x.id);return `<li>${box(x)}${f.length?`<ul>${f.map(arv).join("")}</ul>`:apoioBox(x)}</li>`;};
   const raiz=D.pessoas.filter(x=>!x.chefe);
   // cards por pessoa
   const cores={R:"#00557f",A:"#ffdb00",C:"#9fd1b4",I:"#cfd6db"};
