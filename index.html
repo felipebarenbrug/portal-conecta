@@ -1898,7 +1898,9 @@ function preloadCidades(perfil){
 
 /* ---------- boot ---------- */
 /* ---------- sessão: expiração por inatividade / tempo ---------- */
-const SESSAO_INATIV_MIN=240, SESSAO_MAX_H=12;
+const SESSAO_MAX_H=12;
+/* inatividade: administradores saem depois de 4 horas paradas; os demais perfis, depois de 30 minutos */
+function sessaoInativMin(){let adm=false;try{if(S.profile){adm=ehAdmin();localStorage.setItem("pc_adm",adm?"1":"0");}else adm=localStorage.getItem("pc_adm")==="1";}catch(_){}return adm?240:30;}
 /* tempo de uso: a cada minuto com o portal visivel e alguma interacao nos ultimos 2 minutos, soma 1 minuto na secao (o banco limita a 1 por minuto) */
 let USO_ACT=Date.now();["pointerdown","keydown","wheel","touchstart","scroll"].forEach(ev=>window.addEventListener(ev,()=>{USO_ACT=Date.now();},{passive:true,capture:true}));
 let USO_MV=0;window.addEventListener("mousemove",()=>{const n=Date.now();if(n-USO_MV>15000){USO_MV=n;USO_ACT=n;}},{passive:true});
@@ -1909,7 +1911,7 @@ function marcarAtividade(){try{localStorage.setItem("pc_lastact",String(Date.now
 function sessaoExpirada(){try{
   const la=+localStorage.getItem("pc_lastact")||0, ss=+localStorage.getItem("pc_sessstart")||0, n=Date.now();
   if(ss&&n-ss>SESSAO_MAX_H*3600000)return"tempo";
-  if(la&&n-la>SESSAO_INATIV_MIN*60000)return"inativ";
+  if(la&&n-la>sessaoInativMin()*60000)return"inativ";
 }catch(e){}return null;}
 function iniciarSessao(){try{const n=String(Date.now());localStorage.setItem("pc_sessstart",n);localStorage.setItem("pc_lastact",n);}catch(e){}}
 async function expirarSessao(motivo){
@@ -1924,7 +1926,8 @@ function iniciarWatchdog(){
   marcarAtividade();
   if(!window._pcAtiv){window._pcAtiv=1;["click","keydown","scroll","mousemove","touchstart"].forEach(ev=>document.addEventListener(ev,marcarAtividade,{passive:true}));}
   if(_wdog)clearInterval(_wdog);
-  _wdog=setInterval(()=>{const m=sessaoExpirada();if(m&&S.user)expirarSessao(m);},60000);
+  _wdog=setInterval(()=>{const m=sessaoExpirada();if(m&&S.user){expirarSessao(m);return;}
+    try{const la=+localStorage.getItem("pc_lastact")||0,rest=sessaoInativMin()*60000-(Date.now()-la);if(S.user&&la&&rest>0&&rest<=120000&&!window._avInat){window._avInat=1;aviso("Você está sem mexer no portal. Por segurança, a sessão fecha em 2 minutos se continuar parado.");setTimeout(()=>{window._avInat=0;},180000);}}catch(_){}},30000);
 }
 
 /* ---------- bloqueio por curso não concluído em 90 dias ---------- */
@@ -1986,7 +1989,7 @@ function vTour(){
 }
 function paintTour(){let tl=document.getElementById("tourlayer");if(!tl){tl=document.createElement("div");tl.id="tourlayer";document.body.appendChild(tl);}tl.innerHTML=vTour();}
 
-const APP_VER="20261130145458";
+const APP_VER="20261130150214";
 async function sessaoConfere(){
   try{const {data}=await sb.auth.getSession();const id=data&&data.session&&data.session.user&&data.session.user.id;
     if(S.user&&id&&id!==S.user.id){aviso("Você entrou com outro usuário neste navegador. Esta aba vai recarregar; nada foi gravado.");setTimeout(()=>location.reload(),2500);return false;}
@@ -2144,7 +2147,7 @@ async function carregarUsuario(u){
     ({data:prof}=await sb.from("profiles").select("*").eq("id",u.id).maybeSingle());
   }
   if(!prof){S.user=null;S.profile=null;S.perfil=null;try{await sbReal.auth.signOut();}catch(e){}S._erro="Não conseguimos carregar o seu perfil agora. Entre de novo; se continuar, fale com o Marketing Barenbrug.";render();return;}
-  if(prof&&prof.ativo===false){try{await sbReal.auth.signOut();}catch(e){}S.user=null;S.profile=null;S._erro="Seu acesso está desativado. Fale com o administrador do portal.";render();return;}
+  if(prof&&prof.ativo===false){try{await sbReal.auth.signOut();}catch(e){}S.user=null;S.profile=null;S._erro=prof.bloqueio_motivo==="inatividade_60d"?"Seu acesso foi bloqueado porque ficou mais de 60 dias sem entrar no portal. É uma regra de segurança. Peça ao seu contato na Barenbrug para liberar de novo.":"Seu acesso está desativado. Fale com o administrador do portal.";render();return;}
   S.profile=prof;S.perfil=prof.perfil||"RC";aplicaPerfis(prof);S.form=null;S.formAlvo="form";
   if(S.profile.demo){
     try{
@@ -6379,7 +6382,10 @@ function crmMulato(r,alvo){const Q=r&&r.qtd;if(!Q||!S.crmMul)return null;if(S.cr
   (S.crmMulA||[]).filter(meu).forEach(x=>{const k=+x.cults["Mulato II"]||0;const ab=(r.abertas||[]).find(y=>String(y[0])===String(x.nome||"").slice(0,70)&&Math.round(+y[1]||0)===Math.round(+x.rs||0));p+=k*(CRM_PESO[ab?ab[4]:1]||.05);});
   return {v,a,p};}
 /* ===== Supply Chain: faturado por mês e estoque das revendas (só leitura) ===== */
+/* ===== Registro de acessos às telas sensíveis (o banco guarda; só administradores leem) ===== */
+const _regAc={};function regAcesso(tela,alvo,nome){try{if(!S.user||S.demo||S.verComo)return;const k=tela+"|"+(alvo||"");const n=Date.now();if(_regAc[k]&&n-_regAc[k]<300000)return;_regAc[k]=n;setTimeout(()=>{sb.rpc("registrar_acesso",{p_tela:tela,p_alvo:alvo||null,p_alvo_nome:nome||null}).then(()=>{},()=>{});},0);}catch(_){}}
 function vFatMes(){
+  regAcesso("Faturado por mês");
   if(S.fatMes===undefined){S.fatMes=null;(async()=>{try{let L=[],de=0;for(;;){const {data,error}=await sb.from("crm_mapa").select("dono,kg_h,kg_c,rs,fat,cults,exp").eq("st","V").gte("fat","2026-07-01").lte("fat","2027-06-30").range(de,de+999);if(error)throw error;L=L.concat(data||[]);if(!data||data.length<1000)break;de+=1000;}S.fatMes=L;}catch(_){S.fatMes=[];}render();})();}
   if(!S.fatMes)return `<section class="bloco"><div class="carregando">Carregando os pedidos faturados…</div></section>`;
   const N=x=>Number(x)||0,ton=k=>(N(k)/1000).toLocaleString("pt-BR",{minimumFractionDigits:1,maximumFractionDigits:1});
@@ -6389,6 +6395,7 @@ function vFatMes(){
   return `<section class="bloco"><h2 class="sec">Faturado por mês · safra 26/27</h2><p class="sub" style="margin:0 0 8px">Pedidos ganhos no CRM com data de faturamento de julho de 2026 a junho de 2027, em toneladas por cultivar. Para o que ainda vai faturar, use Fechamento × faturamento.</p>
    ${ms.length?`<div class="tab"><table class="sim-t fin-t"><thead><tr><th>Cultivar</th>${ms.map(m=>`<th class="val">${nm(m)}</th>`).join("")}<th class="val">Total</th></tr></thead><tbody>${cs.map(c=>`<tr><td>${esc(c)}</td>${ms.map(m=>`<td class="val">${M[m][c]?ton(M[m][c]):"–"}</td>`).join("")}<td class="val"><strong>${ton(C[c])}</strong></td></tr>`).join("")}</tbody><tfoot><tr><th>Total (t)</th>${ms.map(m=>`<th class="val">${ton(tot(m))}</th>`).join("")}<th class="val">${ton(cs.reduce((t,c)=>t+C[c],0))}</th></tr></tfoot></table></div>`:`<div class="vazio">Nenhum pedido faturado na safra ainda.</div>`}</section>`;}
 function vEstoqueSupply(){
+  regAcesso("Estoque das revendas");
   if(S.estSup===undefined){S.estSup=null;(async()=>{try{const [{data:cs},{data:es}]=await Promise.all([sb.from("canais").select("id,nome,tier"),sb.from("canal_estoque").select("canal_id,cultivar,quantidade_kg,data,obs").order("data",{ascending:false}).limit(5000)]);S.estSup={cs:cs||[],es:es||[]};}catch(_){S.estSup={cs:[],es:[]};}render();})();}
   if(!S.estSup)return `<div class="carregando">Carregando o estoque das revendas…</div>`;
   const {cs,es}=S.estSup;const N=x=>Number(x)||0;const kg=n=>Math.round(n).toLocaleString("pt-BR")+" kg";const br=d=>d?String(d).split("-").reverse().join("/"):"—";
@@ -6437,6 +6444,7 @@ function ffFiltrar(D,f){
     const n=+f.jan;return d>=hj&&d<=add(n);});}
 function ffGap(x){if(!x.prev||!x.fat)return null;return Math.round((new Date(x.fat+"T12:00:00Z")-new Date(x.prev+"T12:00:00Z"))/864e5);}
 function vFechFat(){
+  regAcesso("Fechamento × faturamento");
   if(S.ffD===undefined){carregarFF();return `<section class="bloco"><div class="carregando">Carregando as negociações em aberto…</div></section>`;}
   if(S.ffD===null)return `<section class="bloco"><div class="carregando">Carregando as negociações em aberto…</div></section>`;
   const f=ffEstado();const D=S.ffD;const hj=new Date(Date.now()-3*3600e3).toISOString().slice(0,10);
@@ -9813,6 +9821,7 @@ function pgdSomadoHTML(ig,bp,m){const pI=pgdVal(pgdPed(ig)),pB=pgdVal(pgdPed(bp)
 function vRVCanal(){
   const c=S.canais&&S.canais.find(x=>x.id===S.canalSel);
   if(!c) return `<div class="carregando">Carregando…</div>`;
+  regAcesso("Página do canal (Conecta Revendas)",c.id,c.nome);
   const m=metricasCanal(c);const ac=S.acoesCanal[c.id]||[];
   const cardFn=a=>`<div class="acao-card ${a.id===S.acaoSel?"sel":""}">${a.foto_path?(()=>{const u=pgdUrl(a.foto_path);return `<div class="acao-capa">${u?`<a href="${esc(u)}" target="_blank" rel="noopener" title="Ver a arte em tamanho real"><img src="${esc(u)}" alt="Arte da campanha" loading="lazy"></a>`:""}</div>`;})():""}<div class="acao-top"><strong>${esc(a.tipo||"Ação")}</strong>${stBadge(a.status)}</div>
     <div class="meta">${esc(a.categoria||"")}${a.cidade?" · "+esc(a.cidade):""}</div>
@@ -10178,7 +10187,7 @@ function vCriarAcesso(){
   </details>
   </section>`;
 }
-const GT_ABAS=[["gestao-home","Visão geral"],["gestao-cad","Cadastro"],["gestao-pessoas","Pessoas"],["gestao-times","Times"],["gestao-vinc","Vínculos"],["gestao-pir","Perfil dos RCs"],["gestao-msg","Mensagens"],["gestao-rank","Ranking e evolução"],["gestao-nps","NPS plataforma"],["gestao-app","App e comunicados"],["gestao-engaja","E-mails e avisos"]];
+const GT_ABAS=[["gestao-home","Visão geral"],["gestao-cad","Cadastro"],["gestao-pessoas","Pessoas"],["gestao-times","Times"],["gestao-vinc","Vínculos"],["gestao-pir","Perfil dos RCs"],["gestao-msg","Mensagens"],["gestao-rank","Ranking e evolução"],["gestao-acessos","Segurança e acessos"],["gestao-nps","NPS plataforma"],["gestao-app","App e comunicados"],["gestao-engaja","E-mails e avisos"]];
 const GT_TIMES=[["Revendas",["Gestor de Revenda","Vendedor de Revenda"],"Gestores e vendedores das revendas do Conecta Revendas."],["Representantes (RC)",["RC"],"Representantes comerciais do Conecta RC."],["Comercial Barenbrug",["Comercial Barenbrug"],"Time comercial de campo."],["Inside Sales",["Inside Sales"],"Vendedoras do Inside Sales."],["Assessores de vendas digitais",["Assessor de Vendas Digital"],"Assessoras e assessores de vendas digitais, ligados ao Inside Sales."],["Marketing",["Marketing"],"Time de marketing."],["Financeiro",["Financeiro"],"Financeiro."],["Administração",["Administrador"],"Administradores master e gestores de acessos do portal."],["Franqueados Nutron",["Franqueado Nutron"],"Franqueados Nutron."]];
 const gtNoTime=(x,ps)=>ps.includes("Administrador")?(x.nivel==="Administrador"||x.nivel==="Gestor"||(x.perfis||[]).includes("Administrador")||x.perfil==="Administrador"):(x.perfis||[x.perfil]).some(p=>ps.includes(p)&&p!=="Administrador");
 const gtDias=d=>d?Math.floor((Date.now()-new Date(d).getTime())/864e5):null;
@@ -10188,9 +10197,9 @@ function gtResumo(){const E=S.equipe,a7=E.filter(x=>{const d=gtDias(x.ultimo_ace
 function vAcomp(){
   if(!S.equipe)return `<div class="carregando">Carregando equipe…</div>`;
   const R=gtResumo();
-  const tit={"gestao-pir":"Perfil dos RCs","gestao-home":"Painel de gerenciamento","gestao-cad":"Cadastro","gestao-pessoas":"Pessoas cadastradas","gestao-times":"Times","gestao-vinc":"Vínculos","gestao-msg":"Quem conversa com quem","gestao-rank":"Ranking e evolução","gestao-nps":"NPS plataforma","gestao-app":"Portal instalado, notificações e comunicados","gestao-engaja":"E-mails e avisos automáticos"}[S.pag]||"Painel de gerenciamento";
+  const tit={"gestao-pir":"Perfil dos RCs","gestao-home":"Painel de gerenciamento","gestao-cad":"Cadastro","gestao-pessoas":"Pessoas cadastradas","gestao-times":"Times","gestao-vinc":"Vínculos","gestao-msg":"Quem conversa com quem","gestao-rank":"Ranking e evolução","gestao-acessos":"Segurança e acessos","gestao-nps":"NPS plataforma","gestao-app":"Portal instalado, notificações e comunicados","gestao-engaja":"E-mails e avisos automáticos"}[S.pag]||"Painel de gerenciamento";
   const sub={"gestao-pir":"Cada RC responde, no primeiro acesso, 10 perguntas de escolher baseadas no scorecard de Perfil Ideal de Representante. A formação vem do cadastro e o comportamental é avaliado aqui pela Barenbrug.","gestao-msg":"Defina quais grupos podem trocar mensagens entre si no portal e abra exceções para pessoas específicas.","gestao-home":"O que precisa da sua atenção e como está o uso do portal.","gestao-cad":"Solicitações de acesso pendentes e cadastro de pessoas, uma a uma ou em lote.","gestao-pessoas":"Todas as pessoas com acesso. Busque pelo nome ou e-mail e filtre por perfil e por último acesso. Toque na pessoa para editar perfil, seções e abas, redefinir senha ou excluir.","gestao-times":"Quem está no portal em cada time e como cada time está usando.","gestao-vinc":"Quem responde por cada revenda do Conecta e por cada RC: alguém do Comercial ou do Inside Sales. E quem está no time de Inside Sales, com a supervisão de cada pessoa.","gestao-rank":"Módulos concluídos, acerto por cultivar e pontos de cada pessoa, e as provas dos programas Conecta."}[S.pag]||"";
-  const corpo=S.pag==="gestao-pir"?gtPir():S.pag==="gestao-engaja"?gtEngaja():S.pag==="gestao-app"?gtApp():S.pag==="gestao-nps"?gtNps():S.pag==="gestao-msg"?gtMsg():S.pag==="gestao-vinc"?gtVinc():S.pag==="gestao-cad"?gtCad():S.pag==="gestao-pessoas"?gtPessoas():S.pag==="gestao-times"?gtTimes():S.pag==="gestao-rank"?gtRanking():gtHome(R);
+  const corpo=S.pag==="gestao-pir"?gtPir():S.pag==="gestao-engaja"?gtEngaja():S.pag==="gestao-app"?gtApp():S.pag==="gestao-nps"?gtNps():S.pag==="gestao-msg"?gtMsg():S.pag==="gestao-vinc"?gtVinc():S.pag==="gestao-cad"?gtCad():S.pag==="gestao-pessoas"?gtPessoas():S.pag==="gestao-times"?gtTimes():S.pag==="gestao-rank"?gtRanking():S.pag==="gestao-acessos"?gtAcessos():gtHome(R);
   return `<div><h1 class="titulo">${tit}</h1><p class="sub">${sub}</p></div>${corpo}`;
 }
 function vcPainel(){const q=finNorm(S.vcQ||""),pf=S.vcPf||"";const E=(S.equipe||[]).filter(x=>x.id!==(S.user&&S.user.id)&&(souMasterAdm()||!x.master));
@@ -10405,6 +10414,29 @@ document.addEventListener("click",async ev=>{const b=ev.target.closest&&ev.targe
     b.disabled=true;const {data,error}=await sb.from("rc_perfil").update({avaliacao:av,respostas:rs}).eq("user_id",v).select().maybeSingle();b.disabled=false;
     if(error||!data){aviso("Não foi possível salvar a avaliação.");return;}const i=(S.pirL||[]).findIndex(r=>r.user_id===v);if(i>=0)S.pirL[i]=data;if(S.prcPir)S.prcPir[v]=data;render();aviso("Avaliação salva.");}});
 
+function gtAcessos(){if(!ehAdmin())return `<div class="vazio">Só administradores veem esta área.</div>`;
+  if(S.acLog===undefined){S.acLog=null;(async()=>{try{const {data}=await sb.from("acesso_log").select("*").order("em",{ascending:false}).limit(1000);S.acLog=data||[];}catch(_){S.acLog=[];}if(S.pag==="gestao-acessos")render();})();}
+  const E=S.equipe||[];const dias=d=>d?Math.floor((Date.now()-new Date(d).getTime())/864e5):null;
+  const ref=x=>{const v=[x.ultimo_acesso,x.criado_em,x.acesso_desde,x.reativado_em].filter(Boolean).map(d=>new Date(d).getTime());return v.length?Math.max(...v):null;};
+  const adm=x=>x.perfil==="Administrador"||x.nivel==="Administrador"||x.master;
+  const bloq=E.filter(x=>x.ativo===false&&x.bloqueio_motivo==="inatividade_60d");
+  const perto=E.filter(x=>x.ativo!==false&&!x.demo&&!adm(x)).map(x=>({x,d:ref(x)?Math.floor((Date.now()-ref(x))/864e5):null})).filter(o=>o.d!=null&&o.d>=45).sort((a,b)=>b.d-a.d);
+  const L=S.acLog||[];const telas=[...new Set(L.map(x=>x.tela))].sort();const ft=S.acTela||"",fq=S.acQuem||"";
+  const F=L.filter(x=>(!ft||x.tela===ft)&&(!fq||x.quem===fq));const pessoas=[...new Map(L.map(x=>[x.quem,x.quem_nome||"—"])).entries()].sort((a,b)=>String(a[1]).localeCompare(String(b[1])));
+  return `<section class="bloco"><h2 class="sec">Regras de segurança em vigor</h2><ul style="margin:0;padding-left:18px;display:grid;gap:4px">
+    <li>Verificação em duas etapas obrigatória e conexão sempre criptografada (HTTPS).</li>
+    <li>Sessão fecha sozinha depois de <strong>30 minutos</strong> sem mexer no portal (administradores: <strong>4 horas</strong>) e, para todos, depois de 12 horas conectado.</li>
+    <li>Quem fica <strong>mais de 60 dias sem entrar</strong> é bloqueado automaticamente toda manhã. Administradores não entram nessa regra. Para liberar, reative a pessoa em Pessoas; ela ganha mais 60 dias.</li>
+    <li>Não há exportação de dados para planilha. Cada perfil só recebe do banco o que pode ver.</li>
+    <li>As telas sensíveis registram quem abriu, com dia e hora (abaixo). O registro fica 2 anos e ninguém consegue apagar pela tela.</li></ul></section>
+   <section class="bloco"><h2 class="sec">Bloqueio por inatividade</h2>
+    ${bloq.length?`<p class="meta" style="margin:0">Bloqueados por ficar mais de 60 dias sem entrar (${bloq.length}):</p><div class="lista">${bloq.map(x=>`<div class="linha"><div><strong>${esc(x.nome||x.email||"—")}</strong><span class="meta">${esc(x.perfil||"")} · bloqueado em ${x.bloqueado_em?fmtDataHora(x.bloqueado_em):"—"} · último acesso ${x.ultimo_acesso?fmtDataHora(x.ultimo_acesso):"nunca entrou"}</span></div></div>`).join("")}</div>`:`<p class="meta" style="margin:0">Ninguém bloqueado por inatividade.</p>`}
+    ${perto.length?`<p class="meta" style="margin:8px 0 0">Vão ser bloqueados em breve se não entrarem (45 dias ou mais parados):</p><div class="lista">${perto.map(o=>`<div class="linha"><div><strong>${esc(o.x.nome||o.x.email||"—")}</strong><span class="meta">${esc(o.x.perfil||"")} · ${o.d} dias sem entrar · bloqueio em ${Math.max(0,60-o.d)} ${60-o.d===1?"dia":"dias"}</span></div></div>`).join("")}</div>`:`<p class="meta" style="margin:8px 0 0">Ninguém perto do bloqueio.</p>`}</section>
+   <section class="bloco"><h2 class="sec">Quem abriu as telas sensíveis</h2><p class="meta" style="margin:0">Fechamento × faturamento, Faturado por mês, Meu CRM, página de cada canal, estoque das revendas, Inside Sales, Gestão das ações e verba e Marketing + Financeiro. Cada pessoa aparece no máximo uma vez a cada 10 minutos por tela. Últimos 1.000 registros.</p>
+    <div class="filtros"><select data-acf="tela" aria-label="Tela"><option value="">Todas as telas</option>${telas.map(t=>`<option ${t===ft?"selected":""}>${esc(t)}</option>`).join("")}</select><select data-acf="quem" aria-label="Pessoa"><option value="">Todas as pessoas</option>${pessoas.map(([id,n])=>`<option value="${esc(id)}" ${id===fq?"selected":""}>${esc(n)}</option>`).join("")}</select><button class="btn sec" data-a="ac-recarrega">Atualizar</button></div>
+    ${S.acLog===null?`<div class="carregando">Carregando…</div>`:F.length?`<div class="tab"><table class="sim-t fin-t"><thead><tr><th>Quando</th><th>Quem</th><th>Perfil</th><th>Tela</th><th>Detalhe</th></tr></thead><tbody>${F.slice(0,400).map(x=>`<tr><td>${fmtDataHora(x.em)}</td><td>${esc(x.quem_nome||"—")}</td><td>${esc(x.quem_perfil||"")}</td><td>${esc(x.tela)}</td><td>${esc(x.alvo_nome||x.alvo||"")}</td></tr>`).join("")}</tbody></table></div>`:`<div class="vazio">Nenhum acesso registrado ainda. O registro começou em 30/11/2026.</div>`}</section>`;}
+document.addEventListener("change",ev=>{const t=ev.target;if(t&&t.dataset&&t.dataset.acf){if(t.dataset.acf==="tela")S.acTela=t.value;else S.acQuem=t.value;render();}});
+document.addEventListener("click",ev=>{const b=ev.target.closest&&ev.target.closest('[data-a="ac-recarrega"]');if(b){S.acLog=undefined;render();}});
 function gtCad(){
   return `  ${vSolic()}
   ${S.senhaReset&&S.senhaReset.viaSolic?(S.senhaReset.alerta?`<div class="aviso-bloq">${esc(S.senhaReset.alerta)}</div>`:"")+caixaCred(S.senhaReset):""}
@@ -10488,7 +10520,7 @@ function vProvaExtra(id){const P=PROVAS_EXTRA[id],nota=S.notas[id],feita=S.feita
   if(feita&&!(S.res&&S.quizExtra===id))return `<section class="bloco"><h2 class="sec">${P.n}</h2><div class="vazio">Você foi aprovado${nota!=null?" com "+nota+" de "+P.quiz.length+" acertos":""}.</div></section>`;
   return `<section class="bloco"><h2 class="sec">${P.n}</h2><p class="sub" style="margin:0 0 10px">Aprovação com ${P.min} de ${P.quiz.length} acertos.</p>${vQuiz(P.quiz,id)}</section>`;}
 async function carregarEquipe(){
-  const {data:profs}=await sb.from("profiles").select("id,nome,email,perfil,perfis,nivel,master,telefone,ultimo_acesso,canal_id,comercial_resp,gerente_is");
+  const {data:profs}=await sb.from("profiles").select("id,nome,email,perfil,perfis,nivel,master,telefone,ultimo_acesso,canal_id,comercial_resp,gerente_is,ativo,demo,criado_em,acesso_desde,reativado_em,bloqueio_motivo,bloqueado_em");
   try{const {data:cl}=await sb.from("canais").select("id,nome,tier,comercial_id").order("nome");S.canaisLista=cl||[];}catch(e){S.canaisLista=[];}
   const {data:prog}=await sb.from("progresso").select("user_id,etapa,nota,concluido_em");
   const porUser={},quando={};(prog||[]).forEach(r=>{(porUser[r.user_id]=porUser[r.user_id]||{})[r.etapa]=r.nota;(quando[r.user_id]=quando[r.user_id]||{})[r.etapa]=r.concluido_em;});
@@ -10505,7 +10537,7 @@ async function carregarEquipe(){
     let soma=0; feitasAtivas.forEach(id=>soma+=(rs[id]/totalQ(id))*100);
     const conhecimento=feitasAtivas.length?Math.round(soma/feitasAtivas.length):null;
     const cult={};ETAPAS_ATIVAS.forEach(id=>{cult[id]=rs[id]!=null?Math.round(rs[id]/totalQ(id)*100):null;});
-    return {id:p.id,master:!!p.master,nome:p.nome||p.email,email:p.email,telefone:p.telefone,perfil:p.perfil,perfis:Array.isArray(p.perfis)&&p.perfis.length?p.perfis:[p.perfil],nivel:p.nivel||"Padrão",comercial_resp:p.comercial_resp||null,gerente_is:!!p.gerente_is,ultimo_acesso:p.ultimo_acesso,canal_id:p.canal_id||null,
+    return {id:p.id,master:!!p.master,nome:p.nome||p.email,email:p.email,telefone:p.telefone,perfil:p.perfil,perfis:Array.isArray(p.perfis)&&p.perfis.length?p.perfis:[p.perfil],nivel:p.nivel||"Padrão",comercial_resp:p.comercial_resp||null,gerente_is:!!p.gerente_is,ultimo_acesso:p.ultimo_acesso,ativo:p.ativo,demo:p.demo,criado_em:p.criado_em,acesso_desde:p.acesso_desde,reativado_em:p.reativado_em,bloqueio_motivo:p.bloqueio_motivo,bloqueado_em:p.bloqueado_em,canal_id:p.canal_id||null,
             feitas:feitasAtivas.length, conhecimento, cult, pontos:Object.values((S.pontosPorUser||{})[p.id]||{}).reduce((a,v)=>a+v,0)};
   }).sort((a,b)=> (b.feitas-a.feitas) || ((b.conhecimento||0)-(a.conhecimento||0)) || a.nome.localeCompare(b.nome));
 }
@@ -14102,6 +14134,7 @@ function vMkOutroCC(T){const X=T.filter(a=>mkConta(a)&&mkOutroCC(a));if(!X.lengt
    <p class="meta" style="margin:0">Fora da verba de Marketing, só para registro: <strong>${fmtK0(tot)}</strong> em ${X.length} ${X.length===1?"ação":"ações"}.</p>
    <div class="tab"><table class="sim-t fin-t"><thead><tr><th>Ação</th><th>Centro de custo</th><th>Situação</th><th class="val">Valor</th></tr></thead><tbody>${X.map(a=>`<tr><td><button class="link" data-a="mk-abrir" data-v="${a.id}" style="text-align:left">${esc(a.titulo)}</button></td><td>${esc(a.cc_outro||"a informar")}</td><td>${esc(a.status)}${mkFinBruto(a)==="Paga"?" · paga":""}</td><td class="val">${v(a)?fmtK0(v(a)):'<span class="meta">valor a informar</span>'}</td></tr>`).join("")}</tbody></table></div></section>`;}
 function vAcoesGestao(){
+  regAcesso("Gestão das ações e verba");
   if(!S.mk)return `<div class="carregando">Carregando…</div>`;
   if(!S.precosOk&&!S._mkPrecoBusy){S._mkPrecoBusy=1;carregarPrecos().then(()=>render());}
   const V=mkVerbaTotal();const daSafra=a=>!a.agrupador&&mkDaSafra(a);
@@ -15611,7 +15644,7 @@ function renderApp(){
     if(!S.leadsCache&&!temPerfil("RC")){carregarLeads().then(render);}
     return;
   }
-  if(S.secao==="inside-sales"){
+  if(S.secao==="inside-sales"){regAcesso("Inside Sales",S.pag||"");
     if(S.pag==="is-imp")S.pag="is-painel";
     if(["is-time","is-vend","is-neg","is-obj","is-icp","is-rfv","is-cac","is-reg","is-gd","is-hist"].includes(S.pag)&&S.isp!=null&&!veTimeIS())S.pag="is-painel";
     if(S.pag==="is-gd"){S.secao="acoes-mkt";S.pag="acoes-quadro";return render();}
@@ -15642,6 +15675,7 @@ function renderApp(){
   if(S.secao==="calculadora"){S.secao="academia";S.pag="calc";return render();}
   if(S.secao==="far"){if(!(ehAdmin()||temAcessoExtra("far"))){S.secao=null;S.pag="hub";}else{app.innerHTML=cabecalho()+subnavSimples("FAR · Reclamações")+`<main class="largo">${vFar()}</main>`;return;}}
   if(S.secao==="tabela-precos"){app.innerHTML=cabecalho()+subnavSimples("Condições Comerciais")+`<main>${vPrecos()}</main>`;return;}
+  if(S.secao==="meu-crm"&&S.crmVista!=="fechfat"&&S.crmVista!=="fatmes"){regAcesso("Meu CRM · "+(S.crmVista||"painel"));}
   if(S.secao==="meu-crm"){
     app.innerHTML=cabecalho()+subnavSimples("Meu CRM")+`<main class="largo"><div class="crm-aviso" role="note"><strong>Estes números vêm do CRM da RD Station e são estimativas.</strong> Podem ter diferenças e não substituem o ERP nem o BI dos relatórios de Pedidos, que são os dados oficiais. Antes de usar um número para decidir ou repassar, confira no ERP ou no BI.</div>${vMeuCRM()}</main>`;
     if(!S.crm&&!ehSupply()){carregarCRM().then(render);}
@@ -15701,7 +15735,7 @@ function renderApp(){
     if(veBrindes()){if(!/^brindes-/.test(S.pag))S.pag="brindes-catalogo";S.secao="acoes-mkt";render();return;app.innerHTML=cabecalho()+subnavBrindes()+`<main class="largo">${vBrindes()}</main>`;if(!S.bd)carregarBrindes();return;}
     S.secao=null;S.pag="hub";
   }
-  if(S.secao==="financeiro"){
+  if(S.secao==="financeiro"){regAcesso("Marketing + Financeiro",S.pag||"");
     if(ehFin()&&S.pag==="fin-credito"){app.innerHTML=cabecalho()+subnavFin()+`<main class="largo">${vNegs("fin")}</main>`;return;}
     if(ehFin()){app.innerHTML=cabecalho()+subnavFin()+`<main class="largo">${vFin()}</main>`;if(!S.fin)carregarFin().then(render);return;}
     S.secao=null;S.pag="hub";
