@@ -1999,7 +1999,7 @@ function vTour(){
 }
 function paintTour(){let tl=document.getElementById("tourlayer");if(!tl){tl=document.createElement("div");tl.id="tourlayer";document.body.appendChild(tl);}tl.innerHTML=vTour();}
 
-const APP_VER="20261130155142";
+const APP_VER="20261130155231";
 async function sessaoConfere(){
   try{const {data}=await sb.auth.getSession();const id=data&&data.session&&data.session.user&&data.session.user.id;
     if(S.user&&id&&id!==S.user.id){aviso("Você entrou com outro usuário neste navegador. Esta aba vai recarregar; nada foi gravado.");setTimeout(()=>location.reload(),2500);return false;}
@@ -12256,7 +12256,7 @@ function vIntRaci(){
   // hierarquia
   const filhos=id=>D.pessoas.filter(x=>x.chefe===id);
   const box=x=>{const cls=x.id==="gustavo"?"top":x.id==="rc"?"rcx":(x.seg==="B2C"||x.id==="mayane"||x.id==="laura"||x.id==="is")?"isx":"mk";
-    return `<button class="org-box ${cls} ${x.ausente?"aus":""} ${F.p===x.id?"sel":""}" data-a="raci-f" data-v="p:${F.p===x.id?"":esc(x.id)}">${x.seg?`<span class="org-seg s-${esc(x.seg.toLowerCase())}">${esc(x.seg)}</span>`:""}<strong>${esc(x.nome)}</strong><span class="meta">${esc(x.papel)}${x.desde?" · "+esc(x.desde):""}</span>${x.ausente?`<span class="meta" style="color:var(--vermelho,#c0392b)">${esc(x.ausente)}</span>`:""}${x.cobre?`<span class="meta"><strong>Cobre a supervisão do Inside Sales</strong></span>`:""}${x.qtd?`<span class="meta org-q"><strong>${esc(x.qtd)}</strong></span>`:""}${x.area?`<span class="meta"><strong>Área:</strong> ${esc(x.area)}</span>`:""}${Array.isArray(x.membros)&&x.membros.length?`<span class="org-mem">${x.membros.map(m=>`<span>${esc(m)}</span>`).join("")}</span>`:""}</button>`;};
+    return `<button class="org-box ${cls} ${x.ausente?"aus":""} ${F.p===x.id?"sel":""}" ${D.cols.includes(x.id)?`data-a="raci-f" data-v="p:${F.p===x.id?"":esc(x.id)}"`:`type="button" tabindex="-1" style="cursor:default"`}>${x.seg?`<span class="org-seg s-${esc(x.seg.toLowerCase())}">${esc(x.seg)}</span>`:""}<strong>${esc(x.nome)}</strong><span class="meta">${esc(x.papel)}${x.desde?" · "+esc(x.desde):""}</span>${x.ausente?`<span class="meta" style="color:var(--vermelho,#c0392b)">${esc(x.ausente)}</span>`:""}${x.cobre?`<span class="meta"><strong>Cobre a supervisão do Inside Sales</strong></span>`:""}${x.qtd?`<span class="meta org-q"><strong>${esc(x.qtd)}</strong></span>`:""}${x.area?`<span class="meta"><strong>Área:</strong> ${esc(x.area)}</span>`:""}${Array.isArray(x.membros)&&x.membros.length?`<span class="org-mem">${x.membros.map(m=>`<span>${esc(m)}</span>`).join("")}</span>`:""}</button>`;};
   const apoioBox=x=>{const N=(x.apoio||[]).map(a=>typeof a==="string"?{p:P[a],t:P[a]&&P[a].papel}:{p:(a.ids||[a.id]).map(i=>P[i]).filter(Boolean),t:a.t,seg:a.seg}).filter(a=>a.p&&(!Array.isArray(a.p)||a.p.length));
     return N.length?`<ul class="org-ap"><li><div class="org-box apoio"><span class="meta"><strong>Apoio no dia a dia</strong></span>${N.map(a=>{const nm=Array.isArray(a.p)?a.p.map(q=>q.nome.split(" ")[0]).join(" e "):a.p.nome;return `<span class="org-apl${a.seg?" s-"+a.seg.toLowerCase():""}"><strong>${esc(nm)}</strong> · ${esc(a.t||"")}</span>`;}).join("")}${x.apoio_txt?`<span class="meta">${esc(x.apoio_txt)}</span>`:""}</div></li></ul>`:"";};
   const arv=x=>{const f=filhos(x.id);return `<li>${box(x)}${f.length?`<ul>${f.map(arv).join("")}</ul>`:apoioBox(x)}</li>`;};
@@ -12267,7 +12267,7 @@ function vIntRaci(){
     return `<button class="raci-pc ${F.p===id?"sel":""}" data-a="raci-f" data-v="p:${F.p===id?"":esc(id)}"><strong>${esc(id==="is"?"Assessoras do Inside Sales":pp.nome)}</strong><span class="meta">${esc(pp.papel||"")}</span>
       <div class="raci-st">${["R","A","C","I"].map(k=>o[k]?`<i style="width:${o[k]/t*100}%;background:${cores[k]}"></i>`:"").join("")}</div>
       <span class="meta">${["R","A","C","I"].filter(k=>o[k]).map(k=>`${badge(k)} ${o[k]}`).join(" &nbsp; ")}</span></button>`;}).join("");
-  const areaOk=a=>!F.area||a.area===F.area;const pOk=a=>!F.p||!!a.r[F.p];
+  if(F.p&&!D.cols.includes(F.p))F.p="";const areaOk=a=>!F.area||a.area===F.area;const pOk=a=>!F.p||!!a.r[F.p];
   const L=D.ativ.filter(areaOk);const nVis=L.filter(pOk).length;
   const linhas=D.areas.filter(ar=>!F.area||ar===F.area).map(ar=>{const A=L.filter(a=>a.area===ar);if(!A.length)return "";
     return `<tr class="ar"><td colspan="${D.cols.length+2}">${esc(ar)} · ${A.length}</td></tr>`+A.map(a=>`<tr class="${pOk(a)?"":"dim"}"><td><span class="nm">${esc(a.nome)}</span>${a.conf?` ${stTag("a confirmar","amarelo")}`:""}<span class="ds">${esc(a.oque)}${a.freq?` · <strong>${esc(a.freq)}</strong>`:""}</span></td>${D.cols.map(id=>`<td class="c">${a.r[id]?badge(a.r[id]):""}</td>`).join("")}<td style="font-size:12px;min-width:120px">${(Array.isArray(a.outros)?a.outros:a.outros?[["C",String(a.outros)]]:[]).map(x=>Array.isArray(x)?`${badge(String(x[0]||"C"))} ${esc(x[1]||"")}`:esc(String(x))).join("<br>")}</td></tr>`).join("");}).join("");
