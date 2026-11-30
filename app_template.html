@@ -3449,7 +3449,8 @@ function isTiraForaMeta(){const T=S.isp&&S.isp.Time;if(!T||T._semForaMeta||((T.d
 const IS_TOB="Tobias (Leite e Tobias)";
 function isAplicaTobias(){const T=S.isp&&S.isp.Time;if(!T||!S.ispTimeBase)return;const d=JSON.parse(JSON.stringify(S.ispTimeBase));const tb=S.isp[IS_TOB];
   if(S.isSemTob&&tb){const x=JSON.parse(JSON.stringify(tb.dados||{}));["cfg","lista","ltv","ltv_lista"].forEach(k=>delete x[k]);isSubtrai(d,x);}T.dados=d;}
-function tobBar(){const tem=S.isp?!!S.isp[IS_TOB]:true;if(!tem)return "";
+/* desde 30/11/2026 não há mais a divisão com/sem o Tobias: ele conta no time em todas as áreas */
+function tobBar(){return "";
   return `<div class="filtros" style="margin:0 0 10px"><button class="chip" data-a="is-tob" data-v="com" aria-pressed="${!S.isSemTob}">Time com o Tobias</button><button class="chip" data-a="is-tob" data-v="sem" aria-pressed="${!!S.isSemTob}">Time sem o Tobias</button>${inf("O Tobias (Leite e Tobias) é RC de campo, mas as negociações dele estão em nome do Felipe no CRM e contam no time e na meta do Inside Sales desde 23/11/2026. “Sem o Tobias” tira só essas negociações dos números do time, para comparar com o histórico e com o trabalho das vendedoras. O registro diário de antes de 23/11 foi gravado sem ele.")}</div>`;}
 async function carregarISP(){
   try{const [a,b]=await Promise.all([sb.from("is_painel").select("*"),S.demo?Promise.resolve({data:false}):sb.rpc("is_ve_time")]);S.isTime=!!b.data;S.isp={};(a.data||[]).forEach(r=>{S.isp[r.pessoa]=r;});isTiraForaMeta();S.ispTimeBase=S.isp.Time?JSON.parse(JSON.stringify(S.isp.Time.dados||{})):null;isAplicaTobias();}catch(e){S.isp={};}
@@ -6452,7 +6453,7 @@ function vMeuCRMPainel(X){
   const UT=!!Q&&S.crmUn!=="rs";const tonL=k=>((Number(k)||0)/1000).toLocaleString("pt-BR",{minimumFractionDigits:1,maximumFractionDigits:1})+" t";
   const neg=(x,extra)=>`<div class="neg"><div class="l1"><span>${esc(x.n)}</span><span>${fmtK(x.rs)}</span></div><span class="meta">${esc(x.stg||"")}${x.dt?" · faturamento "+esc(x.dt):" · sem data de faturamento"} · ${estr(x.rt)}</span>${extra?`<span class="meta" style="color:#c0392b">${esc(extra)}</span>`:""}${crmLnk(x.id)}</div>`;
   return `<div><h1 class="titulo">${X?esc(X.titulo):adm?esc(alvo)+(alvo==="Inside Sales"?" · time":""):"Meu CRM"}</h1><p class="sub">${!X&&alvo==="Inside Sales"?"Soma do time: "+IS_TIME.map(x=>x[0]==="Felipe"?"Tobias (Leite e Tobias, em nome do Felipe)":x[0]).join(", ")+". ":""}Safra 26/27 no funil de vendas do CRM. Atualizado em ${fmtDataHora(r.atualizado_em)}.</p></div>
-  ${X?X.topo:""}${seletor}${fTob?`<div class="filtros" style="margin:0 0 8px"><button class="chip" data-a="is-tob" data-v="com" aria-pressed="${!S.isSemTob}">Time com o Tobias</button><button class="chip" data-a="is-tob" data-v="sem" aria-pressed="${!!S.isSemTob}">Time sem o Tobias</button>${inf("As negociações do Tobias (Leite e Tobias) estão em nome do Felipe no CRM e contam no time do Inside Sales. “Sem o Tobias” mostra o time só com as vendedoras e a supervisão.")}</div>`:""}
+  ${X?X.topo:""}${seletor}
   ${Q?`<div class="filtros" style="margin:0 0 8px"><button class="chip" data-a="crm-un" data-v="t" aria-pressed="${UT}">Em toneladas</button><button class="chip" data-a="crm-un" data-v="rs" aria-pressed="${!UT}">Em R$</button></div>`:""}
   ${Q?`<div class="filtros" style="margin:0 0 8px"><button class="chip" data-a="crm-mul" data-v="0" aria-pressed="${!S.crmMul}">Híbridos: Sabiá, Cayana e Carcará</button><button class="chip" data-a="crm-mul" data-v="1" aria-pressed="${!!S.crmMul}">Híbridos + Mulato II</button>${inf("Sabiá, Cayana e Carcará é a regra do tier do Conecta RC e do Conecta Revendas (salvo revenda com ressalva). Com o Mulato II é a visão da meta geral de híbridos da Barenbrug. O botão só muda a divisão entre híbridos e convencionais; o total não muda. Pausadas seguem sem o Mulato II.")}</div>`:""}
   ${adm?`<div class="acoes" style="margin:0 0 10px"><button class="btn sec" data-a="crm-atualizar">Atualizar do CRM agora</button><span class="meta" id="crm_prog">${esc(S.crmProg||"")}</span></div>`:""}
@@ -15916,7 +15917,7 @@ if(a==="pj-fsub"){pjColeta();const F=S.pjEd.dados.fases,i=+v;if(i>0)[F[i-1],F[i]
   if(a==="mrc-sel"){S.mrcSel=v;render();return;}
   if(a==="crm-sel"){S.crmSel=v;render();return;}
   if(a==="rcp-f"){const F=S.rcpF;const [k,x]=v.split("|");if(k==="hib")F.hib=!F.hib;else F[k]=x;F.n=60;render();return;}
-  if(a==="is-tob"){S.isSemTob=v==="sem";isAplicaTobias();render();return;}
+  if(a==="is-tob"){S.isSemTob=false;isAplicaTobias();render();return;}
   if(a==="crm-mul"){S.crmMul=v==="1";render();return;}
   if(a==="crm-un"){S.crmUn=v;render();return;}
   if(a==="mk-frente-f"){S.mkFrente=v||"";render();return;}
