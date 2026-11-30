@@ -1437,6 +1437,8 @@ label.chk{display:flex;gap:8px;align-items:flex-start;font-weight:400;margin:4px
 .cien-it{background:var(--cinza-c,#f4f6f8);border-radius:10px;padding:10px 12px;margin-top:8px}.cien-it p{margin:4px 0 0;font-size:.95em;line-height:1.45}
 .regras-rv{background:var(--branco,#fff);border-radius:12px;padding:16px 18px!important;box-shadow:0 1px 3px rgba(0,0,0,.06)}.regras-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}.regras-g h3{font-size:1rem;margin:6px 0 4px}
 .regras-rv ul{margin:0;padding-left:18px;display:grid;gap:5px;line-height:1.45}.regras-f{margin-top:12px!important;padding-top:10px;border-top:1px solid var(--linha,#e2e6ea)}
+.termo-ck{display:flex;gap:10px;align-items:flex-start;font-weight:400;background:#fff8d6;border:1px solid #f0d64a;border-radius:10px;padding:10px 12px;line-height:1.45;cursor:pointer}.termo-ck input{width:auto;margin-top:3px;flex:0 0 auto}
+.termo-ok{background:#eaf6ee;border-left:4px solid #2e7d4f;border-radius:8px;padding:8px 12px;margin:6px 0}.termo-pend{background:#fff8d6;border-left:4px solid #f0c400;border-radius:8px;padding:8px 12px;margin:6px 0}
 </style>
 </head>
 <body>
@@ -9715,6 +9717,7 @@ function vAcaoEditor(a){
     <div class="dupla"><div><label>Status (aprovação Barenbrug)</label><select id="a_status">${[["Sugerida","Sugerida pela Barenbrug (ainda não pedida)"],["Em Análise","Em análise"],["Aprovado","Aprovado"],["Reprovado","Reprovado"]].map(([s,t])=>`<option value="${s}" ${(a.status||"Em Análise")===s?"selected":""}>${t}</option>`).join("")}</select></div>
       ${(a.verba||"IGDB")==="Bônus de Performance"?`<div><label>Custo da campanha (R$)</label><input id="a_valor" type="number" step="0.01" value="${Number(a.valor_igdb)||0}"></div>`:"<div></div>"}</div>
     ${(a.verba||"IGDB")==="Bônus de Performance"?"":pgdPagForm("a",a,true)+`<p class="meta" style="margin:0">Desconta da verba hoje: <strong>${fmtR(a.valor_igdb)}</strong>.</p>`}
+    ${termoAcaoHTML(a,(a.verba||"IGDB")==="Bônus de Performance",false)}
     <div><label>Comentário de status (Barenbrug)</label><textarea id="a_coment" rows="2" placeholder="Observações sobre esta ação…">${esc(a.comentario||"")}</textarea></div>
     <div>${vAcaoArquivos(a,true)}
       <div class="dupla" style="margin-top:8px"><input id="a_anexo_nome" placeholder="Nome do link (opcional)"><input id="a_anexo_url" placeholder="Ou cole um link (https://…)"></div></div>
@@ -9777,6 +9780,7 @@ function vNovaAcao(modo,ed){
     <div><label for="na_descr">${bp?"Regra da campanha *":"O que será feito *"}</label><textarea id="na_descr" rows="3" placeholder="${bp?"Ex: R$ 4,50 por saco de híbrido vendido; os 3 melhores vendedores ganham viagem a Barretos.":"Ex: dia de campo com 40 pecuaristas na fazenda X, com área de Sabiá. Inclui almoço e transporte."}">${v(a.descricao)}</textarea></div>
     ${ed&&ed.status!=="Em Análise"&&ed.status!=="Sugerida"&&!ehAdmin()?`<div><label for="na_alt">O que foi alterado e por quê *</label><textarea id="na_alt" rows="2" maxlength="1000" placeholder="Ex.: mudamos a data para abril porque o produtor adiou o plantio; o valor subiu R$ 800 pelo transporte."></textarea><span class="meta">O Marketing lê isto para aprovar de novo mais rápido.</span></div>`:""}
     ${ed?"":`<p class="meta" style="margin:0">A ação entra como Em análise e não desconta do saldo até o Marketing aprovar. Depois de adicionar, anexe orçamento, fotos ou material em "Fotos e documentos". Se faltar alguma informação, o Marketing avisa no comentário da ação.</p>`}
+    ${termoAcaoHTML(ed,bp,true)}
     <div class="acoes"><button class="btn" type="submit">${ed?(aprov?"Salvar e enviar para nova aprovação":"Salvar alterações"):bp?"Adicionar campanha":"Adicionar ação"}</button><button class="btn sec" type="button" data-a="${ed?"editacao":"novaacao"}" data-v="fechar">Cancelar</button></div></form>`;
 }
 const PAPEIS_CANAL=["Financeiro","Marketing","Gerente Comercial","Gestor/Responsável Legal"];
@@ -9902,9 +9906,9 @@ function vCanalValidado(c,m){
 function pgdOverlay(c,a,bp){const adm=ehAdmin();
   return `<div class="pgd-ov" role="dialog" aria-modal="true" aria-label="Ação do PGD"><div class="pgd-ov-in">
    <div class="pgd-ov-top"><button class="btn sec" data-a="fecharacao">‹ Voltar ao canal</button><span class="meta">${esc(c.nome)} · ${bp?"Bônus de Performance":"IGDB"}</span></div>
-   ${adm?vAcaoEditor(a):vAcaoArquivos(a)}
+   ${adm?vAcaoEditor(a):termoAcaoHTML(a,bp,false)+vAcaoArquivos(a)}
    ${pgdHistHTML(a)}</div></div>`;}
-const PGD_CAMPO={tipo:"Tipo",categoria:"Categoria",cidade:"Cidade / quem participa",descricao:"Descrição",data_acao:"Quando",data_ini:"Início",data_fim:"Fim",valor_igdb:"Valor",valor_dinheiro:"Valor em dinheiro",valor_produto:"Valor em produto",verba:"Verba",pagamento:"Pagamento",sementes:"Sementes",desconta_verba:"Desconta da verba",status:"Situação",comentario:"Comentário da Barenbrug",alteracao_obs:"O que a revenda alterou",foto_path:"Arte",anexos:"Documentos"};
+const PGD_CAMPO={tipo:"Tipo",categoria:"Categoria",cidade:"Cidade / quem participa",descricao:"Descrição",data_acao:"Quando",data_ini:"Início",data_fim:"Fim",valor_igdb:"Valor",valor_dinheiro:"Valor em dinheiro",valor_produto:"Valor em produto",verba:"Verba",pagamento:"Pagamento",sementes:"Sementes",desconta_verba:"Desconta da verba",status:"Situação",comentario:"Comentário da Barenbrug",alteracao_obs:"O que a revenda alterou",termo_aceito_em:"Aceite do termo",termo_aceito_nome:"Quem aceitou o termo",foto_path:"Arte",anexos:"Documentos"};
 function pgdHistVal(k,v){if(v==null||v==="")return "vazio";if(k==="anexos")return v+" "+(v===1?"documento":"documentos");if(k==="foto_path")return v?"arte enviada":"sem arte";if(/^valor/.test(k))return fmtR(+v||0);if(k==="desconta_verba")return v?"sim":"não";if(k==="sementes"){try{return (Array.isArray(v)?v:[]).map(x=>(x.cult||x.cultivar||"")+" "+(x.kg||0)+" kg").join(", ")||"nenhuma";}catch(_){return "alterado";}}if(/^data_(ini|fim)$/.test(k))return mkData?mkData(v):String(v);const t=typeof v==="string"?v:JSON.stringify(v);return t.length>160?t.slice(0,160)+"…":t;}
 function pgdHistHTML(a){S.pgdHist=S.pgdHist||{};const H=S.pgdHist[a.id];
   if(H===undefined){S.pgdHist[a.id]=null;(async()=>{try{const {data}=await sb.from("acoes_pgd_hist").select("*").eq("acao_id",a.id).order("em",{ascending:true});S.pgdHist[a.id]=data||[];}catch(_){S.pgdHist[a.id]=[];}if(S.acaoSel===a.id)render();})();}
@@ -9945,6 +9949,11 @@ function pgdSomadoHTML(ig,bp,m){const pI=pgdVal(pgdPed(ig)),pB=pgdVal(pgdPed(bp)
 /* Termo de ciência da revenda: ação do PGD só é paga pelo IGDB (ou pelo Bônus de Performance) se for realizada e comprovada dentro do regulamento do Conecta. */
 const CIENCIA_TXT={igdb:{t:"IGDB",h:"Ações de IGDB",x:"Estou ciente de que, se a revenda cadastrar uma ação no PGD e ela não acontecer, ou não for comprovada dentro do regulamento do Programa Conecta Revendas, o valor não será pago pelo IGDB. Cada ação precisa ser comprovada com fotos, notas e demais documentos pedidos pelo programa."},
  bonus:{t:"Bônus de Performance",h:"Campanhas do Bônus de Performance",x:"Estou ciente de que, se a revenda cadastrar uma campanha do Bônus de Performance e ela não acontecer, ou não for comprovada dentro do regulamento do Programa Conecta Revendas, o valor não será pago pelo Bônus de Performance. Cada campanha precisa ser comprovada com os documentos pedidos pelo programa."}};
+const termoAcaoTxt=bp=>bp?"Li e aceito: se esta campanha não for realizada e comprovada dentro do regulamento do Programa Conecta Revendas, o valor não será pago pelo Bônus de Performance.":"Li e aceito: se esta ação não for realizada e comprovada dentro do regulamento do Programa Conecta Revendas, com fotos, notas fiscais e os documentos pedidos, o valor não será pago pelo IGDB.";
+function termoAcaoHTML(a,bp,campo){if(a&&a.termo_aceito_em)return `<div class="termo-ok"><strong>Termo aceito</strong> por ${esc(a.termo_aceito_nome||"gestor da revenda")} em ${fmtDataHora(a.termo_aceito_em)}.<span class="meta" style="display:block;margin-top:2px">${esc(termoAcaoTxt(bp))}</span></div>`;
+  if(veBarenbrugRV()){if(campo&&!a)return "";return `<div class="termo-pend"><strong>Termo de aceite:</strong> a revenda ainda não aceitou o termo desta ${bp?"campanha":"ação"}. Sem o aceite, ela não é paga.</div>`;}
+  if(campo)return `<label class="termo-ck"><input type="checkbox" id="na_termo" required><span>${esc(termoAcaoTxt(bp))}</span></label>`;
+  return `<div class="termo-pend"><label class="termo-ck" style="margin:0 0 8px"><input type="checkbox" id="ac_termo"><span>${esc(termoAcaoTxt(bp))}</span></label><button class="btn" data-a="termo-acao" data-v="${a.id}">Aceitar o termo</button></div>`;}
 const cienteDe=(cid,t)=>((S.ciencia||{})[cid]||{})[t]||null;
 function cienciaHTML(c,t){const x=CIENCIA_TXT[t],ok=cienteDe(c.id,t),B=veBarenbrugRV();
   if(ok)return `<div class="nota-admin" style="margin:0 0 10px;border-left-color:#2e7d4f"><strong>Termo de ciência · ${x.t}:</strong> aceito por ${esc(ok.nome||"gestor da revenda")} em ${fmtDataHora(ok.ciente_em)}.<p class="meta" style="margin:4px 0 0">${esc(x.x)}</p></div>`;
@@ -16020,6 +16029,7 @@ if(a==="secao"){if(!secaoLiberada(v)){aviso("Conclua os cursos obrigatórios par
   if(a==="editacao"){S.editAcao=v==="fechar"||S.editAcao===v?null:v;S.novaAcao=false;render();if(S.editAcao){const f=document.getElementById("f-novaacao");if(f)f.scrollIntoView({behavior:"smooth",block:"start"});}return;}
   if(a==="editarcanal"){S.editCanal=!S.editCanal;S.novaAcao=false;render();}
   if(a==="home-pedir-mkt"){const rv=!temPerfil("RC")&&!temPerfil("Franqueado Nutron")&&!!(S.profile&&S.profile.canal_id);if(rv){S.secao="conecta-revendas";S.pag="rv-meucanal";S.novaAcao=true;S.editCanal=false;}else{S.secao="acoes-mkt";S.pag="acoes-solic-nova";if(!S.mk)carregarMkt();}render();window.scrollTo(0,0);return;}
+  if(a==="termo-acao"){const ck=document.getElementById("ac_termo");if(!ck||!ck.checked){aviso("Marque a caixa do termo para aceitar.");return;}b.disabled=true;const {error}=await sb.from("acoes_pgd").update({termo_aceito_em:new Date().toISOString()}).eq("id",v);if(error){b.disabled=false;aviso("Não foi possível registrar o aceite.");return;}S.canais=null;S.pgdHist=null;render();aviso("Termo aceito.");return;}
   if(a==="ciente"){if(!S.canalSel||!podePgdArq()||veBarenbrugRV())return;b.disabled=true;const {error}=await sb.from("canal_ciencia").upsert(String(v).split(",").filter(t=>!cienteDe(S.canalSel,t)).map(t=>({canal_id:S.canalSel,tipo:t,versao:"26/27-v1"})),{onConflict:"canal_id,tipo",ignoreDuplicates:true});if(error&&!/duplicate/i.test(error.message||"")){b.disabled=false;aviso("Não foi possível registrar. Tente de novo.");return;}
     const {data:ci}=await sb.from("canal_ciencia").select("*").eq("canal_id",S.canalSel);S.ciencia=S.ciencia||{};S.ciencia[S.canalSel]={};(ci||[]).forEach(x=>{S.ciencia[S.canalSel][x.tipo]=x;});render();aviso("Ciência registrada.");return;}
   if(a==="novaacao"&&v!=="fechar"&&!veBarenbrugRV()&&!cienteDe(S.canalSel,v==="bp"?"bonus":"igdb")){aviso("Antes de propor, leia o termo e clique em Estou ciente.");const el=document.querySelector('[data-a="ciente"][data-v="'+(v==="bp"?"bonus":"igdb")+'"]');if(el)el.scrollIntoView({behavior:"smooth",block:"center"});return;}
@@ -16519,6 +16529,7 @@ document.addEventListener("submit",async ev=>{
     const dados={canal_id:S.canalSel,tipo:q("na_tipo"),categoria:bpv?null:q("na_cat")||null,cidade:q("na_cidade"),data_acao:q("na_data"),valor_igdb:bpv?mkNum(q("na_valor")):0,descricao:q("na_descr"),verba:f.dataset.verba||"IGDB",status:"Em Análise"};
     let FP=[];if(!bpv){const [o,E]=pgdPagColeta(f,"na",null,ehAdmin());Object.assign(dados,o);FP=E;}
     {const F=[];if(!bpv&&!dados.cidade)F.push("cidade");if(!dados.data_acao)F.push("quando");if(bpv&&!(dados.valor_igdb>0))F.push("valor");F.push(...FP);if(!dados.descricao)F.push(bpv?"regra da campanha":"o que será feito");if(F.length){aviso("Preencha: "+F.join(", ")+".");return;}}
+    {const tk=f.querySelector("#na_termo");if(tk){if(!tk.checked){aviso("Para enviar, marque o aceite do termo.");tk.focus();return;}dados.termo_aceito_em=new Date().toISOString();}}
     const btn=f.querySelector("button[type=submit]");btn.disabled=true;btn.textContent=f.dataset.id?"Salvando…":"Adicionando…";
     if(f.dataset.id){const ant=(S.acoesCanal[S.canalSel]||[]).find(x=>x.id===f.dataset.id)||{};delete dados.canal_id;delete dados.status;delete dados.verba;
       const altEl=f.querySelector("#na_alt");if(altEl){const t=altEl.value.trim();if(!t){btn.disabled=false;btn.textContent="Salvar e enviar para nova aprovação";aviso("Conte o que foi alterado e por quê.");altEl.focus();return;}dados.alteracao_obs=t;}
