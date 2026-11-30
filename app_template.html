@@ -9357,6 +9357,7 @@ function _pgdHistLimpa(){S.pgdHist={};}
 async function carregarCanais(){S.pgdHist={};
   const {data:cs}=await sb.from("canais").select("*");
   const {data:as}=await sb.from("acoes_pgd").select("*");
+  try{const {data:ci}=await sb.from("canal_ciencia").select("*");S.ciencia={};(ci||[]).forEach(x=>{(S.ciencia[x.canal_id]=S.ciencia[x.canal_id]||{})[x.tipo]=x;});}catch(e){S.ciencia={};}
   const porCanal={};(as||[]).forEach(a=>{(porCanal[a.canal_id]=porCanal[a.canal_id]||[]).push(a);});
   const ord={"Yellow Master":0,"Yellow Pro":1,"Yellow":2,"Blue":3};
   S.canaisAll=(cs||[]).sort((a,b)=>(ord[a.tier]??9)-(ord[b.tier]??9)||a.nome.localeCompare(b.nome));
@@ -9936,6 +9937,14 @@ function pgdSomadoHTML(ig,bp,m){const pI=pgdVal(pgdPed(ig)),pB=pgdVal(pgdPed(bp)
    </tbody><tfoot><tr><th>Somado</th><th class="val">${fmtK0(ped)}</th><th class="val">${fmtK0(pot)}</th><th class="val" style="${dif<0?"color:#c0392b":""}">${fmtK0(dif)}</th></tr></tfoot></table></div>
    ${m.mTeto?`<p class="meta" style="margin:0">O potencial somado está limitado pelo teto do programa.</p>`:""}
    <p class="meta" style="margin:0">O Bônus de Performance só é pago com 90% ou mais da meta; o IGDB acompanha as compras. "Perto do potencial" aparece a partir de 90% pedido.</p></section>`;}
+/* Termo de ciência da revenda: ação do PGD só é paga pelo IGDB (ou pelo Bônus de Performance) se for realizada e comprovada dentro do regulamento do Conecta. */
+const CIENCIA_TXT={igdb:{t:"IGDB",h:"Ações de IGDB",x:"Estou ciente de que, se a revenda cadastrar uma ação no PGD e ela não acontecer, ou não for comprovada dentro do regulamento do Programa Conecta Revendas, o valor não será pago pelo IGDB. Cada ação precisa ser comprovada com fotos, notas e demais documentos pedidos pelo programa."},
+ bonus:{t:"Bônus de Performance",h:"Campanhas do Bônus de Performance",x:"Estou ciente de que, se a revenda cadastrar uma campanha do Bônus de Performance e ela não acontecer, ou não for comprovada dentro do regulamento do Programa Conecta Revendas, o valor não será pago pelo Bônus de Performance. Cada campanha precisa ser comprovada com os documentos pedidos pelo programa."}};
+const cienteDe=(cid,t)=>((S.ciencia||{})[cid]||{})[t]||null;
+function cienciaHTML(c,t){const x=CIENCIA_TXT[t],ok=cienteDe(c.id,t),B=veBarenbrugRV();
+  if(ok)return `<div class="nota-admin" style="margin:0 0 10px;border-left-color:#2e7d4f"><strong>Termo de ciência · ${x.t}:</strong> aceito por ${esc(ok.nome||"gestor da revenda")} em ${fmtDataHora(ok.ciente_em)}.<p class="meta" style="margin:4px 0 0">${esc(x.x)}</p></div>`;
+  if(B)return `<div class="nota-admin" style="margin:0 0 10px"><strong>Termo de ciência · ${x.t}:</strong> a revenda ainda não deu o "estou ciente".</div>`;
+  return `<div class="nota-admin" style="margin:0 0 10px"><strong>Antes de cadastrar · ${x.h}</strong><p style="margin:4px 0 8px">${esc(x.x)}</p>${podePgdArq()?`<button class="btn" data-a="ciente" data-v="${t}">Estou ciente</button>`:`<p class="meta" style="margin:0">O gestor da revenda precisa dar o "estou ciente".</p>`}</div>`;}
 function vRVCanal(){
   const c=S.canais&&S.canais.find(x=>x.id===S.canalSel);
   if(!c) return `<div class="carregando">Carregando…</div>`;
@@ -9966,6 +9975,7 @@ function vRVCanal(){
   ${pgdSomadoHTML(acIG,acBP,m)}
   <section class="bloco"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><h2 class="sec">PGD · ações de IGDB (${acIG.length})</h2><div class="acoes">${adm?`<button class="btn sec" data-a="editarcanal">Editar dados do canal</button>`:""}${adm||!B?`<button class="btn" data-a="novaacao">${B?"+ Nova ação":"Propor ação"}</button>`:""}</div></div>
   ${!B?`<p class="sub" style="margin:0 0 8px">Proponha as ações de geração de demanda da sua revenda. A Barenbrug analisa cada uma; só as aprovadas usam o IGDB.</p>`:""}
+  ${cienciaHTML(c,"igdb")}
   ${pgdPedidoHTML(acIG,m.mIgdb,m.igdb,"IGDB")}
   ${m.pub?"":vPlanoXIgdb(m)}
   ${S.editCanal?vCanalEditor(c):""}
@@ -9975,6 +9985,7 @@ function vRVCanal(){
   </section>
   <section class="bloco"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><h2 class="sec">PGD · campanhas do Bônus de Performance (${acBP.length})</h2>${adm||!B?`<button class="btn" data-a="novaacao" data-v="bp">${B?"+ Nova campanha":"Propor campanha"}</button>`:""}</div>
   <p class="sub" style="margin:0 0 8px">Como o canal vai usar o Bônus de Performance: premiações, viagens e incentivo por saco vendido. Estimativa disponível: <strong>${fmtK0(m.bonus)}</strong>${m.bonus<m.bonusCheio?` (com a meta batida: ${fmtK0(m.bonusCheio)})`:""} · já comprometido em campanhas aprovadas: ${fmtK0(m.aprovBP)} · saldo ${fmtK0(m.bonus-m.aprovBP)}.</p>
+  ${cienciaHTML(c,"bonus")}
   ${pgdPedidoHTML(acBP,m.mBonus,m.bonus,"Bônus")}
   ${S.novaAcao==="bp"?vNovaAcao("bp"):""}
   ${(()=>{const e=S.editAcao&&acBP.find(x=>x.id===S.editAcao);return e?vNovaAcao("bp",e):"";})()}
@@ -15975,9 +15986,12 @@ if(a==="secao"){if(!secaoLiberada(v)){aviso("Conclua os cursos obrigatórios par
   if(a==="editacao"){S.editAcao=v==="fechar"||S.editAcao===v?null:v;S.novaAcao=false;render();if(S.editAcao){const f=document.getElementById("f-novaacao");if(f)f.scrollIntoView({behavior:"smooth",block:"start"});}return;}
   if(a==="editarcanal"){S.editCanal=!S.editCanal;S.novaAcao=false;render();}
   if(a==="home-pedir-mkt"){const rv=!temPerfil("RC")&&!temPerfil("Franqueado Nutron")&&!!(S.profile&&S.profile.canal_id);if(rv){S.secao="conecta-revendas";S.pag="rv-meucanal";S.novaAcao=true;S.editCanal=false;}else{S.secao="acoes-mkt";S.pag="acoes-solic-nova";if(!S.mk)carregarMkt();}render();window.scrollTo(0,0);return;}
+  if(a==="ciente"){if(!S.canalSel||!podePgdArq()||veBarenbrugRV())return;b.disabled=true;const {error}=await sb.from("canal_ciencia").insert({canal_id:S.canalSel,tipo:v,versao:"26/27-v1"});if(error&&!/duplicate/i.test(error.message||"")){b.disabled=false;aviso("Não foi possível registrar. Tente de novo.");return;}
+    const {data:ci}=await sb.from("canal_ciencia").select("*").eq("canal_id",S.canalSel);S.ciencia=S.ciencia||{};S.ciencia[S.canalSel]={};(ci||[]).forEach(x=>{S.ciencia[S.canalSel][x.tipo]=x;});render();aviso("Ciência registrada.");return;}
+  if(a==="novaacao"&&v!=="fechar"&&!veBarenbrugRV()&&!cienteDe(S.canalSel,v==="bp"?"bonus":"igdb")){aviso("Antes de propor, leia o termo e clique em Estou ciente.");const el=document.querySelector('[data-a="ciente"][data-v="'+(v==="bp"?"bonus":"igdb")+'"]');if(el)el.scrollIntoView({behavior:"smooth",block:"center"});return;}
   if(a==="novaacao"){S.novaAcao=v==="fechar"?false:v==="bp"?(S.novaAcao==="bp"?false:"bp"):(S.novaAcao===true?false:true);S.editCanal=false;render();}
   if(a==="fecharacao"){S.acaoSel=null;render();}
-  if(a==="pgd-aceitar"){const {error}=await sb.rpc("pgd_aceitar_sugestao",{p_id:v});if(error){aviso("Não foi possível enviar: "+error.message);return;}S.canais=null;render();aviso("Pronto: a ação foi para análise da Barenbrug.");return;}
+  if(a==="pgd-aceitar"){const ac0=((S.acoesCanal||{})[S.canalSel]||[]).find(x=>x.id===v);const tp=ac0&&(ac0.verba||"IGDB")==="Bônus de Performance"?"bonus":"igdb";if(!cienteDe(S.canalSel,tp)){aviso("Antes de enviar, leia o termo e clique em Estou ciente.");const el=document.querySelector('[data-a="ciente"][data-v="'+tp+'"]');if(el)el.scrollIntoView({behavior:"smooth",block:"center"});return;}const {error}=await sb.rpc("pgd_aceitar_sugestao",{p_id:v});if(error){aviso("Não foi possível enviar: "+error.message);return;}S.canais=null;render();aviso("Pronto: a ação foi para análise da Barenbrug.");return;}
   if(a==="delacao"){await sb.from("acoes_pgd").delete().eq("id",v);S.canais=null;S.acaoSel=null;render();aviso("Ação excluída.");}
   if(a==="delanexo"){const sel=(S.acoesCanal[S.canalSel]||[]).find(x=>x.id===S.acaoSel);if(sel){const an=Array.isArray(sel.anexos)?sel.anexos.slice():[];an.splice(+v,1);await sb.from("acoes_pgd").update({anexos:an}).eq("id",sel.id);S.canais=null;render();}}
   if(a==="reg-f"){S.regF=v||"";render();return;}
