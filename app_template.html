@@ -13560,13 +13560,14 @@ document.addEventListener("submit",async ev=>{const f=ev.target;if(!f||f.id!=="f
   S.mk=null;await carregarMkt();carregarMkCard(S.mkSel);aviso(s==="aprovar"?"Aprovada. A verba passou para aprovada.":s==="analise"?"Voltou para em análise. Saiu da verba até ser aprovada.":s==="pausar"?"Pausada. Não desconta da verba enquanto estiver pausada.":"Recusada. Saiu da verba.");},true);
 /* ---------- Ações: fonte da verba (Marketing ou verba do canal no Conecta) ---------- */
 const MK_FONTES_MKT=["Marketing (Eventos)","Marketing (Publicidade e Propaganda)"];
-const MK_FONTES=[...MK_FONTES_MKT,"IGDB do canal (Conecta)","Bônus de Performance do canal (Conecta)"];
+const MK_FONTES=[...MK_FONTES_MKT,"IGDB do canal (Conecta)","Bônus de Performance do canal (Conecta)","Outro centro de custo"];
+const mkEhOutroCC=f=>f==="Outro centro de custo";const mkOutroCC=a=>!!a&&mkEhOutroCC(a.fonte);
 const mkEhFonteMkt=f=>!f||String(f).startsWith("Marketing");
 const mkFonteMkt=a=>{const f=a&&a.fonte;return !f||f==="Marketing"?"Marketing (Eventos)":f;};
 const mkContaChave=f=>/publicidade/i.test(f)?"publicidade":/brinde/i.test(f)?"brinde":"evento";
 function mkContaDe(f){const k=mkContaChave(f);return mkContas().filter(c=>finNorm(c.conta||"").includes(k));}
-const mkFonteCanal=a=>a&&!mkEhFonteMkt(a.fonte);
-const mkVerbaMkt=a=>!mkFonteCanal(a);
+const mkFonteCanal=a=>a&&!mkEhFonteMkt(a.fonte)&&!mkEhOutroCC(a.fonte);
+const mkVerbaMkt=a=>!mkFonteCanal(a)&&!mkOutroCC(a);
 function vMkFonte(a){
   const g=ehMkt();if(a.agrupador)return "";if(!g&&!mkFonteCanal(a))return "";
   if(g&&mkFonteCanal(a)&&S.canais==null&&!S._mkCanBusy){S._mkCanBusy=1;carregarCanais().then(()=>{S._mkCanBusy=0;render();});}
@@ -13580,17 +13581,21 @@ function vMkFonte(a){
       <p class="meta" style="margin:6px 0 0">${pgd?`Lançada no PGD do canal como "${esc(pgd.status||"Em Análise")}", ${fmtK0(jaConta)}. A revenda vê a ação no plano dela.`:"Ainda não lançada no PGD do canal: o valor não está descontando a verba dele."}</p>`;}
   return `<section class="bloco"><h2 class="sec">Fonte da verba</h2>
     ${g?`<form id="f-mk-fonte" class="mk-mz"><div><label for="mkf_f">De onde sai o dinheiro</label><select id="mkf_f">${MK_FONTES.map(o=>`<option ${o===mkFonteMkt(a)?"selected":""}>${o}</option>`).join("")}</select></div>
+      <div ${mkOutroCC(a)?"":"hidden"} id="mkf_obox"><label for="mkf_o">Qual centro de custo</label><input id="mkf_o" maxlength="120" value="${esc(a.cc_outro||"")}" placeholder="Ex.: Comitê de Qualidade de Vida"></div>
       <div ${mkFonteCanal(a)?"":"hidden"} id="mkf_cbox"><label for="mkf_c">Canal do Conecta</label><select id="mkf_c"><option value="">— escolha —</option>${(S.canais||[]).map(k=>`<option value="${k.id}" ${k.id===a.canal_id?"selected":""}>${esc(k.nome)}</option>`).join("")}</select></div>
       <div style="align-self:end;display:flex;gap:8px;flex-wrap:wrap"><button class="btn sec" type="submit">Salvar fonte</button>${mkFonteCanal(a)&&c&&ehAdmin()?`<button class="btn" type="button" data-a="mk-pgd">${pgd?"Atualizar no PGD do canal":"Lançar no PGD do canal"}</button>`:""}</div></form>`
-      :`<p style="margin:0">${esc(mkFonteMkt(a))}${c?" · "+esc(c.nome):""}</p>`}
-    ${g&&!mkFonteCanal(a)?(()=>{const C=mkContaDe(mkFonteMkt(a));return `<p class="meta" style="margin:8px 0 0">${C.length?"Conta: "+C.map(x=>[x.cc?"CC "+x.cc:"",x.projeto?"projeto "+x.projeto:"",x.conta].filter(Boolean).join(" · ")).join("; "):"Conta de "+esc(mkFonteMkt(a).replace("Marketing (","").replace(")",""))+" ainda não cadastrada em Painel › De onde vem a verba."}</p>`;})():""}
+      :`<p style="margin:0">${esc(mkFonteMkt(a))}${c?" · "+esc(c.nome):""}${mkOutroCC(a)&&a.cc_outro?" · "+esc(a.cc_outro):""}</p>`}
+    ${mkOutroCC(a)?`<p class="nota-admin" style="margin:8px 0 0">Paga pela Barenbrug com o centro de custo <strong>${esc(a.cc_outro||"a informar")}</strong>. Não sai da verba de Marketing; o valor fica registrado na Gestão em "Pago por outros centros de custo", só para mapear. Informe o valor previsto ou realizado no cartão.</p>`:""}
+    ${g&&!mkFonteCanal(a)&&!mkOutroCC(a)?(()=>{const C=mkContaDe(mkFonteMkt(a));return `<p class="meta" style="margin:8px 0 0">${C.length?"Conta: "+C.map(x=>[x.cc?"CC "+x.cc:"",x.projeto?"projeto "+x.projeto:"",x.conta].filter(Boolean).join(" · ")).join("; "):"Conta de "+esc(mkFonteMkt(a).replace("Marketing (","").replace(")",""))+" ainda não cadastrada em Painel › De onde vem a verba."}</p>`;})():""}
     ${info}
     <p class="meta" style="margin:8px 0 0">Com a fonte no canal, o valor sai da verba do Conecta da revenda e não conta na verba de Marketing. Lançar no PGD registra a ação no plano do canal${bp?" como campanha do Bônus de Performance":", usando o IGDB dele"}, com o mesmo valor e situação.</p></section>`;
 }
-document.addEventListener("change",ev=>{if(ev.target&&ev.target.id==="mkf_f"){const b=document.getElementById("mkf_cbox");if(b)b.hidden=mkEhFonteMkt(ev.target.value);if(!mkEhFonteMkt(ev.target.value)&&S.canais==null){carregarCanais().then(render);}}});
+document.addEventListener("change",ev=>{if(ev.target&&ev.target.id==="mkf_f"){const v=ev.target.value,oc=mkEhOutroCC(v);const b=document.getElementById("mkf_cbox");if(b)b.hidden=mkEhFonteMkt(v)||oc;const o=document.getElementById("mkf_obox");if(o)o.hidden=!oc;if(!mkEhFonteMkt(v)&&!oc&&S.canais==null){carregarCanais().then(render);}}});
 document.addEventListener("submit",async ev=>{const f=ev.target;if(!f||f.id!=="f-mk-fonte")return;ev.preventDefault();ev.stopImmediatePropagation();if(!ehMkt())return;
-  const fo=f.querySelector("#mkf_f").value,ca=f.querySelector("#mkf_c").value||null;if(!mkEhFonteMkt(fo)&&!ca){aviso("Escolha o canal.");return;}
-  await mkSalva(S.mkSel,{fonte:fo,canal_id:mkEhFonteMkt(fo)?null:ca},mkEhFonteMkt(fo)?"Fonte salva: "+fo+".":"Fonte salva: a ação sai da verba do canal.");},true);
+  const fo=f.querySelector("#mkf_f").value,ca=f.querySelector("#mkf_c").value||null,oc=mkEhOutroCC(fo),cco=(f.querySelector("#mkf_o")||{}).value;
+  if(oc){const n=String(cco||"").trim();if(!n){aviso("Informe qual centro de custo paga esta ação.");return;}await mkSalva(S.mkSel,{fonte:fo,canal_id:null,cc_outro:n},"Fonte salva: paga pelo centro de custo "+n+", fora da verba de Marketing.");return;}
+  if(!mkEhFonteMkt(fo)&&!ca){aviso("Escolha o canal.");return;}
+  await mkSalva(S.mkSel,{fonte:fo,canal_id:mkEhFonteMkt(fo)?null:ca,cc_outro:null},mkEhFonteMkt(fo)?"Fonte salva: "+fo+".":"Fonte salva: a ação sai da verba do canal.");},true);
 document.addEventListener("click",async ev=>{const b=ev.target.closest&&ev.target.closest("[data-a='mk-pgd']");if(!b)return;ev.preventDefault();ev.stopPropagation();if(!ehAdmin())return;
   const a=(S.mk||[]).find(x=>x.id===S.mkSel);if(!a||!a.canal_id)return;b.disabled=true;
   const aprov=["A fazer","Em andamento","Concluída"].includes(a.status)&&["Aprovada","Paga","Sem custo"].includes(mkFin(a));const bp=(a.fonte||"").startsWith("Bônus");
@@ -13600,7 +13605,7 @@ document.addEventListener("click",async ev=>{const b=ev.target.closest&&ev.targe
   if(r.error||!r.data){b.disabled=false;aviso("Não foi possível lançar no PGD do canal.");return;}
   if(!a.pgd_id)await mkSalva(a.id,{pgd_id:r.data.id});S.canais=null;await carregarCanais();render();aviso(a.pgd_id?"PGD do canal atualizado.":"Lançada no PGD do canal.");},true);
 
-function mkBarraRegraHTML(L){const v=f=>L.filter(a=>mkConta(a)&&f(a)).reduce((t,a)=>t+mkCusto(a),0),n=f=>L.filter(a=>mkConta(a)&&f(a)).length;
+function mkBarraRegraHTML(L){L=L.filter(a=>mkVerbaMkt(a));const v=f=>L.filter(a=>mkConta(a)&&f(a)).reduce((t,a)=>t+mkCusto(a),0),n=f=>L.filter(a=>mkConta(a)&&f(a)).length;
   const nao=a=>!MK_NA_VERBA.includes(a.status)&&mkFin(a)!=="Aprovada"&&mkFin(a)!=="Paga",sim=a=>!nao(a);
   return `<div class="mk-regra-barra" role="note"><div class="mk-rb nao"><strong>Não consome a verba</strong><span>Solicitada · Em análise · Pausada</span><span class="meta">${n(nao)} ${n(nao)===1?"ação":"ações"} · ${fmtK0(v(nao))} aguardando aprovação</span></div><div class="mk-rb sim"><strong>Consome a verba</strong><span>A fazer · Em andamento · Concluída</span><span class="meta">${n(sim)} ${n(sim)===1?"ação":"ações"} · ${fmtK0(v(sim))} aprovados</span></div></div>
   <p class="meta" style="margin:4px 0 0">A ação passa a consumir a verba quando é aprovada e vai para A fazer. Bonificação em sementes não consome a verba: é só gerencial.</p>`;}
@@ -14020,6 +14025,10 @@ function vMkVerbaRC(AV,V){const R=AV.filter(mkEhRC);if(!R.length)return "";
    </div>
    <div class="tab"><table class="sim-t fin-t"><thead><tr><th>RC</th><th class="val">Eventos</th><th class="val">Pago</th><th class="val">A pagar</th><th class="val">Consome a verba</th><th class="val">Aguardando aprovação</th></tr></thead><tbody>${linhas.map(x=>`<tr><td>${esc(x.k)}</td><td class="val">${x.n}</td><td class="val">${fmtK0(x.p)}</td><td class="val">${fmtK0(x.a)}</td><td class="val"><strong>${fmtK0(x.p+x.a)}</strong></td><td class="val">${fmtK0(x.g)}</td></tr>`).join("")}</tbody><tfoot><tr><th>Total</th><th class="val">${R.length}</th><th class="val">${fmtK0(tP)}</th><th class="val">${fmtK0(tA)}</th><th class="val">${fmtK0(tC)}</th><th class="val">${fmtK0(tG)}</th></tr></tfoot></table></div>
    <p class="meta" style="margin:0"><button class="link" data-a="rce-ir">Ver os eventos dos RCs</button></p></section>`;}
+function vMkOutroCC(T){const X=T.filter(a=>mkConta(a)&&mkOutroCC(a));if(!X.length)return "";const v=a=>(Number(a.valor_real)||0)>0?Number(a.valor_real):(Number(a.valor_prev)||0);const tot=X.reduce((t,a)=>t+v(a),0);
+  return `<section class="bloco" style="grid-template-columns:minmax(0,1fr)"><h2 class="sec">Pago por outros centros de custo${inf("Ações que a Barenbrug paga com o centro de custo de outra área, como o Comitê de Qualidade de Vida. Não saem da verba de Marketing e não entram em nenhum número acima. Ficam aqui só para mapear quanto foi pago.")}</h2>
+   <p class="meta" style="margin:0">Fora da verba de Marketing, só para registro: <strong>${fmtK0(tot)}</strong> em ${X.length} ${X.length===1?"ação":"ações"}.</p>
+   <div class="tab"><table class="sim-t fin-t"><thead><tr><th>Ação</th><th>Centro de custo</th><th>Situação</th><th class="val">Valor</th></tr></thead><tbody>${X.map(a=>`<tr><td><button class="link" data-a="mk-abrir" data-v="${a.id}" style="text-align:left">${esc(a.titulo)}</button></td><td>${esc(a.cc_outro||"a informar")}</td><td>${esc(a.status)}${mkFinBruto(a)==="Paga"?" · paga":""}</td><td class="val">${v(a)?fmtK0(v(a)):'<span class="meta">valor a informar</span>'}</td></tr>`).join("")}</tbody></table></div></section>`;}
 function vAcoesGestao(){
   if(!S.mk)return `<div class="carregando">Carregando…</div>`;
   if(!S.precosOk&&!S._mkPrecoBusy){S._mkPrecoBusy=1;carregarPrecos().then(()=>render());}
@@ -14028,11 +14037,11 @@ function vAcoesGestao(){
   const din=a=>a.status==="Solicitada"?(Number(a.verba_pedida)||Number(a.valor_prev)||0):mkCusto(a);
   const AV=T.filter(a=>mkConta(a)&&mkVerbaMkt(a));const sf=f=>AV.filter(a=>mkFin(a)===f).reduce((t,a)=>t+mkCusto(a),0);
   const pag=sf("Paga"),apr=sf("Aprovada"),res=sf("Aguardando aprovação"),livre=V-pag-apr;
-  const bon=mkBonifResumo(T.filter(mkConta));const canal=T.filter(a=>mkConta(a)&&!mkVerbaMkt(a));
+  const bon=mkBonifResumo(T.filter(mkConta));const canal=T.filter(a=>mkConta(a)&&mkFonteCanal(a));
   const pct=x=>V>0?Math.max(0,Math.min(100,x/V*100)):0;
   const atr=T.filter(mkAtrasada);const tAtr=T.flatMap(a=>mkChk(a).atr.map(i=>({a,i})));
   const mae=id=>(S.mk||[]).find(x=>x.id===id);
-  const linha=a=>{const sem=mkSemTotal(a);return `<tr><td><button class="link" data-a="mk-abrir" data-v="${a.id}" style="text-align:left">${esc(a.titulo)}</button>${mkAtrasada(a)?` ${stTag("Atrasada","vermelho")}`:""}${!mkVerbaMkt(a)?` ${stTag("Verba do canal","cinza")}`:""}</td><td>${a.inicio?mkData(a.inicio):"sem data"}</td><td>${esc(a.responsavel_nome||"—")}</td><td>${a.status==="Solicitada"?`<span class="meta">pedido</span>`:stTag(mkFin(a),MK_FIN_COR[mkFin(a)])}</td><td class="val">${fmtK0(din(a))}</td><td class="val">${sem?`<span class="meta">${fmtK0(sem)}</span>`:"—"}</td></tr>`;};
+  const linha=a=>{const sem=mkSemTotal(a);return `<tr><td><button class="link" data-a="mk-abrir" data-v="${a.id}" style="text-align:left">${esc(a.titulo)}</button>${mkAtrasada(a)?` ${stTag("Atrasada","vermelho")}`:""}${mkFonteCanal(a)?` ${stTag("Verba do canal","cinza")}`:mkOutroCC(a)?` ${stTag("Outro centro de custo","cinza")}`:""}</td><td>${a.inicio?mkData(a.inicio):"sem data"}</td><td>${esc(a.responsavel_nome||"—")}</td><td>${a.status==="Solicitada"?`<span class="meta">pedido</span>`:stTag(mkFin(a),MK_FIN_COR[mkFin(a)])}</td><td class="val">${fmtK0(din(a))}</td><td class="val">${sem?`<span class="meta">${fmtK0(sem)}</span>`:"—"}</td></tr>`;};
   const tabela=xs=>{const soltas=xs.filter(a=>!a.mae_id),grp={};xs.filter(a=>a.mae_id).forEach(a=>{(grp[a.mae_id]=grp[a.mae_id]||[]).push(a);});
     const ord=L=>L.slice().sort((a,b)=>String(a.inicio||"9").localeCompare(String(b.inicio||"9")));
     return `<div class="tab"><table class="sim-t fin-t"><thead><tr><th>Ação</th><th>Data</th><th>Responsável</th><th>Financeiro${inf("Situação do dinheiro da ação. Aguardando aprovação: em análise ou pausada, não desconta da verba. Aprovada: passou da análise (A fazer, Em andamento ou Concluída), ainda não paga. Paga: já saiu da verba. Sem custo: não usa verba.")}</th><th class="val">Dinheiro</th><th class="val">Sementes${inf("Valor da bonificação em sementes, a preço de tabela. É só gerencial: não sai da verba em dinheiro.")}</th></tr></thead><tbody>
@@ -14060,6 +14069,7 @@ function vAcoesGestao(){
     </div>
     <p class="meta" style="margin:0">${bon.n?`Fora da verba em dinheiro: <strong>${fmtK0(bon.rs)}</strong> em sementes (${isNum(bon.kg)} kg, bonificação e áreas demonstrativas) em ${bon.n} ${bon.n===1?"ação":"ações"}, valor gerencial. `:""}${canal.length?`${canal.length} ${canal.length===1?"ação é paga":"ações são pagas"} com verba dos canais: ${fmtK0(canal.reduce((t,a)=>t+mkCusto(a),0))}.`:""}</p></section>
   ${vMkVerbaRC(AV,V)}
+  ${vMkOutroCC(T)}
   ${vUsoVerba()}
   <section class="bloco" style="grid-template-columns:minmax(0,1fr)"><h2 class="sec">2. Ações por etapa</h2>
     <div class="mk-etapas">${E.map(e=>`<div class="mk-etapa"><div class="mk-etapa-h">${stTag(e.t,e.cor)}<span><strong>${e.n}</strong> ${e.n===1?"ação":"ações"}</span><span><strong>${fmtK0(e.v)}</strong>${e.k==="sol"?" pedidos":""}</span>${e.sem?`<span class="meta">+ ${fmtK0(e.sem)} em sementes</span>`:""}</div><span class="meta">${e.d}</span></div>`).join("")}</div>
@@ -14094,7 +14104,7 @@ function vMkBonifSec(L,V,comp,pagApr){if(!S.precosOk&&!S._mkPrecoBusy){S._mkPrec
     <details class="lote"><summary>Ver as ${B.n} ${B.n===1?"ação":"ações"} com bonificação</summary><div class="tab" style="margin-top:8px"><table class="sim-t fin-t"><thead><tr><th>Ação</th><th>Status</th><th class="val">Quantidade</th><th class="val">Valor</th></tr></thead><tbody>${B.acoes.map(x=>`<tr><td><button class="link" data-a="mk-abrir" data-v="${x.a.id}" style="text-align:left">${esc(x.a.titulo)}</button></td><td>${esc(x.a.status||"")}</td><td class="val">${isNum(x.kg)} kg</td><td class="val">${fmtK0(x.rs)}</td></tr>`).join("")}</tbody><tfoot><tr><th colspan="2">Total</th><th class="val">${isNum(B.kg)} kg</th><th class="val">${fmtK0(B.rs)}</th></tr></tfoot></table></div></details></section>`;}
 function vAcoesPainel(){
   if(!S.mk)return `<div class="carregando">Carregando…</div>`;
-  const V=mkVerbaTotal(),A=S.mk.filter(a=>mkConta(a)&&mkVerbaMkt(a)&&mkDaSafra(a)),ACAN=S.mk.filter(a=>mkConta(a)&&!mkVerbaMkt(a)&&mkDaSafra(a)),PROX=S.mk.filter(a=>mkConta(a)&&mkVerbaMkt(a)&&!mkDaSafra(a)&&mkSafraA(a)>mkSafra),SOL=S.mk.filter(a=>a.status==="Solicitada");
+  const V=mkVerbaTotal(),A=S.mk.filter(a=>mkConta(a)&&mkVerbaMkt(a)&&mkDaSafra(a)),ACAN=S.mk.filter(a=>mkConta(a)&&mkFonteCanal(a)&&mkDaSafra(a)),PROX=S.mk.filter(a=>mkConta(a)&&mkVerbaMkt(a)&&!mkDaSafra(a)&&mkSafraA(a)>mkSafra),SOL=S.mk.filter(a=>a.status==="Solicitada");
   const prev=A.reduce((t,a)=>t+(Number(a.valor_prev)||0),0),real=A.reduce((t,a)=>t+(Number(a.valor_real)||0),0),comp=A.filter(a=>mkFin(a)!=="Aguardando aprovação").reduce((t,a)=>t+mkCusto(a),0),saldo=V-comp;
   const brv=Object.values(S.mkBrAcao||{}).reduce((t,v)=>t+v,0);
   const sf=f=>A.filter(a=>mkFin(a)===f).reduce((t,a)=>t+mkCusto(a),0),vPag=sf("Paga"),vApr=sf("Aprovada"),vProv=sf("Aguardando aprovação");
