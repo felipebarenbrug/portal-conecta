@@ -1418,6 +1418,7 @@ label.chk{display:flex;gap:8px;align-items:flex-start;font-weight:400;margin:4px
 .jogo-m2{max-width:640px;margin:0 auto;padding:16px;display:grid;gap:14px}.jr-lista{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:6px}.jr-li{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 10px;border:1px solid #e6eaee;border-radius:10px;background:#fff}.jr-li.eu{border-color:#00A8E2;background:#eef9fd}.jr-li:nth-child(1) .jr-pos{background:#FFDB00}.jr-pos{font-weight:900;font-size:16px;text-align:center;border-radius:8px;padding:6px 0;background:#f3f5f7}.jr-nm{display:flex;flex-direction:column;min-width:0}.jr-pt{display:flex;flex-direction:column;align-items:flex-end;line-height:1.1}.jr-pt strong{font-size:20px}.jr-sep{text-align:center;color:#8a8f98}
 .mk-anexar2{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.mk-doc{display:inline-flex;gap:6px;flex-wrap:wrap;align-items:center}.mk-doc select{min-height:40px}
 .lote.mk-regra{background:#fffbe0;border:1px solid #f0dc6a;border-radius:12px;padding:10px 14px}.mk-regra>summary{font-weight:800;cursor:pointer}.mk-regra-c{display:grid;gap:10px;margin-top:10px;max-width:900px}.mk-regra-c td,.mk-regra-c th{vertical-align:top;white-space:normal}.mk-regra-c td:last-child{min-width:220px}
+.mk-regra-barra{display:grid;grid-template-columns:2fr 3fr;border-radius:12px;overflow:hidden;margin-top:8px}.mk-rb{display:flex;flex-direction:column;gap:2px;padding:10px 14px;min-width:0}.mk-rb.nao{background:repeating-linear-gradient(135deg,#fff6cc 0 10px,#fff0b0 10px 20px);color:#5c4a00}.mk-rb.sim{background:#00557A;color:#fff}.mk-rb.sim .meta{color:#d8eef7}.mk-rb strong{font-size:15px}.mk-colv{display:inline-block;margin-top:4px;font-size:11px;font-weight:800;letter-spacing:.03em;text-transform:uppercase;border-radius:6px;padding:2px 6px}.mk-colv.sim{background:#00557A;color:#fff}.mk-colv.nao{background:#fff0b0;color:#5c4a00}@media(max-width:600px){.mk-regra-barra{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -1982,7 +1983,7 @@ function vTour(){
 }
 function paintTour(){let tl=document.getElementById("tourlayer");if(!tl){tl=document.createElement("div");tl.id="tourlayer";document.body.appendChild(tl);}tl.innerHTML=vTour();}
 
-const APP_VER="20261130105650";
+const APP_VER="20261130105933";
 async function sessaoConfere(){
   try{const {data}=await sb.auth.getSession();const id=data&&data.session&&data.session.user&&data.session.user.id;
     if(S.user&&id&&id!==S.user.id){aviso("Você entrou com outro usuário neste navegador. Esta aba vai recarregar; nada foi gravado.");setTimeout(()=>location.reload(),2500);return false;}
@@ -7819,8 +7820,9 @@ function vRCEventos(){
   const tot=X.filter(a=>a.status!=="Recusada");
   const st=a=>a.status==="Solicitada"?stTag("Aguardando o Marketing","amarelo"):a.status==="Em análise"?stTag("Em análise","azul"):a.status==="Pausada"?stTag("Pausada","cinza"):a.status==="Recusada"?stTag("Recusada","vermelho"):a.status==="Concluída"?stTag("Realizado","verde"):stTag("Aprovado · "+a.status,"verde");
   const lin=a=>`<div class="linha mk-linha"><div style="min-width:0"><button class="link" data-a="mk-abrir" data-v="${a.id}" style="text-align:left"><strong>${esc(a.titulo)}</strong></button><span class="meta">${esc([a.inicio?mkData(a.inicio)+(a.fim&&a.fim!==a.inicio?" a "+mkData(a.fim):""):"sem data",a.local||"",a.tipo||""].filter(Boolean).join(" · "))}</span><span class="bd-tags">${st(a)}${g?stTag(mkFin(a),MK_FIN_COR[mkFin(a)]||"cinza"):""}</span></div>${g?`<div style="text-align:right"><strong class="val">${fmtK0(a.status==="Solicitada"?ped(a):mkCusto(a))}</strong><span class="meta" style="display:block">${a.status==="Solicitada"?"pedido":"verba"}</span></div>`:""}</div>`;
-  return `<div><h1 class="titulo">Eventos dos RCs</h1><p class="sub">Dias de campo, feiras, dias de negócio e outras ações que os RCs pedem ao Marketing. Ficam aqui, separados do quadro interno do Marketing. A verba de cada evento continua contando na Gestão das ações. Toque no evento para abrir o cartão.</p></div>
+  return `<div><h1 class="titulo">Eventos dos RCs</h1><p class="sub">Dias de campo, feiras, dias de negócio e outras ações que os RCs pedem ao Marketing. Ficam aqui, separados do quadro interno do Marketing. A verba de cada evento segue a mesma regra das outras ações e conta na Gestão das ações: só consome a verba depois de aprovado (A fazer em diante). Toque no evento para abrir o cartão.</p></div>
   <div class="metrics" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))"><div class="metric"><span>Eventos</span><strong>${tot.length}</strong><span class="meta">${Object.keys(grp).length} ${Object.keys(grp).length===1?"RC":"RCs"}</span></div><div class="metric"><span>Em aberto</span><strong>${tot.filter(ABERTO).length}</strong></div><div class="metric"><span>Realizados</span><strong>${tot.filter(a=>a.status==="Concluída").length}</strong></div>${g?`<div class="metric"><span>Verba</span><strong>${fmtK0(tot.reduce((t,a)=>t+mkCusto(a),0))}</strong><span class="meta">aprovado e em análise</span></div>`:""}</div>
+  ${g?`<div style="margin-top:10px">${mkBarraRegraHTML(tot)}</div>`:""}
   <div class="filtros" style="margin:10px 0 0">${[["","Todos"],["ab","Em aberto"],["fe","Realizados"],["re","Recusados"]].map(([k,t])=>`<button class="chip" data-a="rce-f" data-v="${k}" aria-pressed="${fs===k}">${t}</button>`).join("")}</div>
   ${Object.keys(grp).length?Object.entries(grp).sort((a,b)=>b[1].length-a[1].length).map(([rc,xs])=>`<section class="bloco"><h2 class="sec">${esc(rc)} · ${xs.length}</h2><div class="lista">${xs.slice().sort((a,b)=>String(a.inicio||"9").localeCompare(String(b.inicio||"9"))).map(lin).join("")}</div></section>`).join(""):`<div class="vazio">Nenhum evento de RC${fs?" com este filtro":""}.</div>`}
   ${g?`<p class="meta" style="margin:10px 0 0">Para cadastrar um evento de RC, crie a ação em Ações de Marketing e preencha o campo RC envolvido. Ela aparece aqui automaticamente.</p>`:""}`;}
@@ -13598,6 +13600,10 @@ document.addEventListener("click",async ev=>{const b=ev.target.closest&&ev.targe
   if(r.error||!r.data){b.disabled=false;aviso("Não foi possível lançar no PGD do canal.");return;}
   if(!a.pgd_id)await mkSalva(a.id,{pgd_id:r.data.id});S.canais=null;await carregarCanais();render();aviso(a.pgd_id?"PGD do canal atualizado.":"Lançada no PGD do canal.");},true);
 
+function mkBarraRegraHTML(L){const v=f=>L.filter(a=>mkConta(a)&&f(a)).reduce((t,a)=>t+mkCusto(a),0),n=f=>L.filter(a=>mkConta(a)&&f(a)).length;
+  const nao=a=>!MK_NA_VERBA.includes(a.status)&&mkFin(a)!=="Aprovada"&&mkFin(a)!=="Paga",sim=a=>!nao(a);
+  return `<div class="mk-regra-barra" role="note"><div class="mk-rb nao"><strong>Não consome a verba</strong><span>Solicitada · Em análise · Pausada</span><span class="meta">${n(nao)} ${n(nao)===1?"ação":"ações"} · ${fmtK0(v(nao))} aguardando aprovação</span></div><div class="mk-rb sim"><strong>Consome a verba</strong><span>A fazer · Em andamento · Concluída</span><span class="meta">${n(sim)} ${n(sim)===1?"ação":"ações"} · ${fmtK0(v(sim))} aprovados</span></div></div>
+  <p class="meta" style="margin:4px 0 0">A ação passa a consumir a verba quando é aprovada e vai para A fazer. Bonificação em sementes não consome a verba: é só gerencial.</p>`;}
 function vAcoesQuadro(){
   if(!S.mk)return `<div class="carregando">Carregando as ações…</div>`;
   const g=ehMkt(),busca=finNorm(S.mkBusca||""),ft=S.mkTipo||"Todos";
@@ -13625,10 +13631,11 @@ function vAcoesQuadro(){
   ${nRC?`<p class="nota-admin" style="margin:6px 0 0">Os eventos dos RCs (${nRC}) ficam no <strong>Conecta RC › Eventos dos RCs</strong>. Este quadro mostra só as ações e tarefas internas do Marketing; a verba deles continua contando na Gestão. <button class="link" data-a="rce-ir">Ver eventos dos RCs</button></p>`:""}
   ${g&&frc&&frc!=="sem"?(()=>{const X=S.mk.filter(a=>!a.agrupador&&finNorm(a.rc_envolvido||"")===finNorm(frc)&&a.status!=="Recusada"&&a.status!=="Cancelada");const ped=X.reduce((t,a)=>t+(+a.verba_pedida||0),0);const an=X.filter(a=>a.status==="Em análise"||a.status==="Solicitada");const ap=X.filter(a=>!an.includes(a));const sAp=ap.reduce((t,a)=>t+mkCusto(a),0);
     return `<section class="bloco" style="margin:8px 0;box-shadow:inset 4px 0 0 var(--amarelo)"><h2 class="sec" style="margin:0 0 6px">${esc(frc)}: soma das ações com este RC envolvido</h2><div class="metrics" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))"><div class="metric"><span>Pedido pelo RC</span><strong>${fmtK0(ped)}</strong><span class="meta">${X.length} ${X.length===1?"ação":"ações"}</span></div><div class="metric"><span>Aprovado</span><strong>${fmtK0(sAp)}</strong><span class="meta">${ap.length} ${ap.length===1?"ação aprovada":"ações aprovadas"}</span></div><div class="metric"><span>Ainda em análise</span><strong>${an.length}</strong><span class="meta">${an.length?"somam "+fmtK0(an.reduce((t,a)=>t+(+a.verba_pedida||0),0))+" pedidos":"nada pendente"}</span></div></div><p class="meta" style="margin:6px 0 0">Aprovado é o valor previsto (ou realizado) de cada cartão que já saiu de Em análise. Canceladas e recusadas ficam fora da conta.</p></section>`;})():""}
+  ${g?mkBarraRegraHTML(L):""}
   <div class="mk-qw"><div class="mk-quadro">${cols.filter(st=>st!=="Concluída").map(st=>{const xs=L.filter(a=>a.status===st);const soma=xs.reduce((t,a)=>t+mkCustoQ(a),0);
-    return `<section class="mk-col" aria-label="${esc(st)}" data-mkdrop="${esc(st)}"><header><strong>${esc(st)}</strong><span class="meta">${xs.length}${g?" · "+fmtK0(soma):""}</span></header>${xs.map(mkCardHTML).join("")||`<div class="vazio" style="padding:12px">Nada aqui.</div>`}</section>`;}).join("")}</div>
+    return `<section class="mk-col" aria-label="${esc(st)}" data-mkdrop="${esc(st)}"><header><strong>${esc(st)}</strong><span class="meta">${xs.length}${g?" · "+fmtK0(soma):""}</span>${g&&st!=="Cancelada"?`<span class="mk-colv ${MK_NA_VERBA.includes(st)?"sim":"nao"}">${MK_NA_VERBA.includes(st)?"consome a verba":"não consome a verba"}</span>`:""}</header>${xs.map(mkCardHTML).join("")||`<div class="vazio" style="padding:12px">Nada aqui.</div>`}</section>`;}).join("")}</div>
   ${(()=>{const xs=L.filter(a=>a.status==="Concluída").sort((a,b)=>String(b.fim||b.inicio||"").localeCompare(String(a.fim||a.inicio||"")));const soma=xs.reduce((t,a)=>t+mkCusto(a),0);
-    return `<section class="mk-col mk-conc" aria-label="Concluída" data-mkdrop="Concluída"><header><strong>Concluída</strong><span class="meta">${xs.length}${g?" · "+fmtK0(soma):""}</span></header>${xs.length?`<ul class="mk-cl">${xs.map(a=>`<li><button data-a="mk-abrir" data-v="${a.id}"><strong>${esc(a.titulo)}</strong><span class="meta">${esc([a.inicio?mkData(a.fim||a.inicio):"",a.responsavel_nome?String(a.responsavel_nome).split(" ")[0]:""].filter(Boolean).join(" · "))}${g?" · "+fmtK0(mkCusto(a)):""}</span></button></li>`).join("")}</ul>`:`<div class="vazio" style="padding:12px">Nada concluído ainda.</div>`}</section>`;})()}</div>`;
+    return `<section class="mk-col mk-conc" aria-label="Concluída" data-mkdrop="Concluída"><header><strong>Concluída</strong><span class="meta">${xs.length}${g?" · "+fmtK0(soma):""}</span>${g?`<span class="mk-colv sim">consome a verba</span>`:""}</header>${xs.length?`<ul class="mk-cl">${xs.map(a=>`<li><button data-a="mk-abrir" data-v="${a.id}"><strong>${esc(a.titulo)}</strong><span class="meta">${esc([a.inicio?mkData(a.fim||a.inicio):"",a.responsavel_nome?String(a.responsavel_nome).split(" ")[0]:""].filter(Boolean).join(" · "))}${g?" · "+fmtK0(mkCusto(a)):""}</span></button></li>`).join("")}</ul>`:`<div class="vazio" style="padding:12px">Nada concluído ainda.</div>`}</section>`;})()}</div>`;
 }
 function mkFormHTML(a){
   const P=S.mkPessoas||[],env=new Set(a.envolvidos||[]);
@@ -13997,6 +14004,22 @@ function mkRegraVerbaHTML(){
    <p class="meta" style="margin:0">Para aprovar: abra o cartão da ação e use Aprovar no bloco de decisão. Se uma ação ainda não aprovada estiver em A fazer ou Em andamento, volte-a para Em análise: senão ela desconta da verba.</p>
   </div></details>`;}
 document.addEventListener("toggle",e=>{const d=e.target;if(d&&d.classList&&d.classList.contains("mk-regra"))S.mkRegraAberta=d.open;},true);
+function vMkVerbaRC(AV,V){const R=AV.filter(mkEhRC);if(!R.length)return "";
+  const rcDe=a=>a.rc_envolvido||((S.mk||[]).find(m=>m.id===a.mae_id)||{}).rc_envolvido||"Sem RC";
+  const sf=(L,f)=>L.filter(a=>mkFin(a)===f).reduce((t,a)=>t+mkCusto(a),0);
+  const tP=sf(R,"Paga"),tA=sf(R,"Aprovada"),tG=sf(R,"Aguardando aprovação"),tC=tP+tA;
+  const G={};R.forEach(a=>{const k=rcDe(a);(G[k]=G[k]||[]).push(a);});
+  const linhas=Object.entries(G).map(([k,L])=>({k,n:L.length,p:sf(L,"Paga"),a:sf(L,"Aprovada"),g:sf(L,"Aguardando aprovação")})).sort((x,y)=>(y.p+y.a)-(x.p+x.a)||y.g-x.g);
+  const B=mkBonifResumo(R);
+  return `<section class="bloco" style="grid-template-columns:minmax(0,1fr)"><h2 class="sec">Conecta RC · dinheiro para os eventos dos RCs${inf("Dias de campo, feiras e dias de negócio pedidos pelos RCs e pagos com a verba de Marketing. Já estão somados nos números acima; aqui é só o recorte do Conecta RC. Segue a mesma regra: só consome a verba depois de aprovado.")}</h2>
+   <div class="metrics" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
+    <div class="metric" style="box-shadow:inset 0 0 0 2px #00557A"><span>Consome a verba</span><strong>${fmtK0(tC)}</strong><span class="meta">${V?pctTxt(tC/V)+" da verba · ":""}pago ${fmtK0(tP)} · a pagar ${fmtK0(tA)}</span></div>
+    <div class="metric" style="box-shadow:inset 0 0 0 2px #E0A800"><span>Aguardando aprovação</span><strong>${fmtK0(tG)}</strong><span class="meta">não consome a verba</span></div>
+    <div class="metric"><span>Eventos</span><strong>${R.length}</strong><span class="meta">${linhas.length} ${linhas.length===1?"RC":"RCs"}</span></div>
+    ${B.n?`<div class="metric" style="background:#f7f9fa"><span>Bonificação em produto</span><strong>${fmtK0(B.rs)}</strong><span class="meta">${isNum(B.kg)} kg · não consome a verba</span></div>`:""}
+   </div>
+   <div class="tab"><table class="sim-t fin-t"><thead><tr><th>RC</th><th class="val">Eventos</th><th class="val">Pago</th><th class="val">A pagar</th><th class="val">Consome a verba</th><th class="val">Aguardando aprovação</th></tr></thead><tbody>${linhas.map(x=>`<tr><td>${esc(x.k)}</td><td class="val">${x.n}</td><td class="val">${fmtK0(x.p)}</td><td class="val">${fmtK0(x.a)}</td><td class="val"><strong>${fmtK0(x.p+x.a)}</strong></td><td class="val">${fmtK0(x.g)}</td></tr>`).join("")}</tbody><tfoot><tr><th>Total</th><th class="val">${R.length}</th><th class="val">${fmtK0(tP)}</th><th class="val">${fmtK0(tA)}</th><th class="val">${fmtK0(tC)}</th><th class="val">${fmtK0(tG)}</th></tr></tfoot></table></div>
+   <p class="meta" style="margin:0"><button class="link" data-a="rce-ir">Ver os eventos dos RCs</button></p></section>`;}
 function vAcoesGestao(){
   if(!S.mk)return `<div class="carregando">Carregando…</div>`;
   if(!S.precosOk&&!S._mkPrecoBusy){S._mkPrecoBusy=1;carregarPrecos().then(()=>render());}
@@ -14036,6 +14059,7 @@ function vAcoesGestao(){
       ${tile("Livre para novas ações",livre,livre<0?"acima da verba":"verba − pago − aprovado","Quanto ainda dá para aprovar sem passar da verba. O que está em análise ou pausado não desconta.",livre<0?"box-shadow:inset 0 0 0 2px var(--vermelho)":"box-shadow:inset 0 0 0 2px var(--amarelo)")}
     </div>
     <p class="meta" style="margin:0">${bon.n?`Fora da verba em dinheiro: <strong>${fmtK0(bon.rs)}</strong> em sementes (${isNum(bon.kg)} kg, bonificação e áreas demonstrativas) em ${bon.n} ${bon.n===1?"ação":"ações"}, valor gerencial. `:""}${canal.length?`${canal.length} ${canal.length===1?"ação é paga":"ações são pagas"} com verba dos canais: ${fmtK0(canal.reduce((t,a)=>t+mkCusto(a),0))}.`:""}</p></section>
+  ${vMkVerbaRC(AV,V)}
   ${vUsoVerba()}
   <section class="bloco" style="grid-template-columns:minmax(0,1fr)"><h2 class="sec">2. Ações por etapa</h2>
     <div class="mk-etapas">${E.map(e=>`<div class="mk-etapa"><div class="mk-etapa-h">${stTag(e.t,e.cor)}<span><strong>${e.n}</strong> ${e.n===1?"ação":"ações"}</span><span><strong>${fmtK0(e.v)}</strong>${e.k==="sol"?" pedidos":""}</span>${e.sem?`<span class="meta">+ ${fmtK0(e.sem)} em sementes</span>`:""}</div><span class="meta">${e.d}</span></div>`).join("")}</div>
