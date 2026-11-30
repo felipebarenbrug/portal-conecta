@@ -1999,7 +1999,7 @@ function vTour(){
 }
 function paintTour(){let tl=document.getElementById("tourlayer");if(!tl){tl=document.createElement("div");tl.id="tourlayer";document.body.appendChild(tl);}tl.innerHTML=vTour();}
 
-const APP_VER="20261130165647";
+const APP_VER="20261130170716";
 async function sessaoConfere(){
   try{const {data}=await sb.auth.getSession();const id=data&&data.session&&data.session.user&&data.session.user.id;
     if(S.user&&id&&id!==S.user.id){aviso("Você entrou com outro usuário neste navegador. Esta aba vai recarregar; nada foi gravado.");setTimeout(()=>location.reload(),2500);return false;}
@@ -12340,7 +12340,7 @@ function vIntRaci(){
   const filhos=id=>D.pessoas.filter(x=>x.chefe===id);
   const tamGrupo=x=>Array.isArray(x.membros)&&x.membros.length?x.membros.length:(parseInt(String(x.qtd||"").replace(/\D/g,""),10)||0);
   const cadeia=(id,vis=new Set())=>filhos(id).reduce((t,f)=>{if(vis.has(f.id))return t;vis.add(f.id);return t+(f.grupo?tamGrupo(f):1)+cadeia(f.id,vis);},0);
-  const cadeiaTxt=x=>{if(x.grupo)return "";const n=cadeia(x.id);if(!n)return "";const dir=filhos(x.id).reduce((t,f)=>t+(f.grupo?tamGrupo(f):1),0);
+  const cadeiaTxt=x=>{if(x.grupo||x.id==="gustavo")return "";const n=cadeia(x.id);if(!n)return "";const dir=filhos(x.id).reduce((t,f)=>t+(f.grupo?tamGrupo(f):1),0);
     return `<span class="meta org-q"><strong>${n} ${n===1?"pessoa responde":"pessoas respondem"} a ${x.id==="felipe"||x.id==="gustavo"?"ele":"ela"}</strong>${dir!==n?` · ${dir} direto${dir===1?"":"s"}`:""}</span>`;};
   const box=x=>{const cls=x.id==="gustavo"?"top":x.id==="rc"?"rcx":(x.seg==="B2C"||x.id==="mayane"||x.id==="laura"||x.id==="is")?"isx":"mk";
     return `<button class="org-box ${cls} ${x.ausente?"aus":""} ${F.p===x.id?"sel":""}" ${D.cols.includes(x.id)?`data-a="raci-f" data-v="p:${F.p===x.id?"":esc(x.id)}"`:`type="button" tabindex="-1" style="cursor:default"`}>${x.seg?`<span class="org-seg s-${esc(x.seg.toLowerCase())}">${esc(x.seg)}</span>`:""}<strong>${esc(x.nome)}</strong><span class="meta">${esc(x.papel)}${x.desde?" · "+esc(x.desde):""}</span>${x.ausente?`<span class="meta" style="color:var(--vermelho,#c0392b)">${esc(x.ausente)}</span>`:""}${x.cobre?`<span class="meta"><strong>Cobre a supervisão do Inside Sales</strong></span>`:""}${x.qtd?`<span class="meta org-q"><strong>${esc(x.qtd)}</strong></span>`:""}${cadeiaTxt(x)}${x.area?`<span class="meta"><strong>Área:</strong> ${esc(x.area)}</span>`:""}${Array.isArray(x.membros)&&x.membros.length?`<span class="org-mem">${x.membros.map(m=>`<span>${esc(m)}</span>`).join("")}</span>`:""}</button>`;};
