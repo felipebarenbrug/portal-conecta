@@ -47,11 +47,15 @@ h1{font-size:2.1em;line-height:1.05;margin:.15em 0 0;text-wrap:balance;font-weig
 #up{flex:1;font-size:19px!important}
 #dn,#snd{width:64px;flex:none}
 #snd{font-size:13px!important}
+.volta{align-self:flex-start;margin:0 0 8px 12px;font:800 15px/1 "Avenir Next",Avenir,"Segoe UI",Roboto,Arial,sans-serif;color:var(--padink);background:var(--padbg);text-decoration:none;border-radius:999px;padding:11px 18px;min-height:44px;display:inline-flex;align-items:center;box-shadow:0 3px 0 rgba(0,0,0,.3)}
+.volta[hidden]{display:none}
 footer{margin-top:8px;font-size:13px;font-weight:700;color:var(--foot);opacity:.8}
 @media (prefers-reduced-motion:reduce){.btn:active,#pad button:active{transform:none}}
 </style>
 </head>
 <body>
+<a id="volta" class="volta" href="../" hidden>‹ Voltar ao portal</a>
+<script>try{if(/[?&]portal=1/.test(location.search))document.getElementById("volta").hidden=false}catch(e){}</script>
 <div id="wrap">
   <canvas id="c" aria-label="Jogo Rumo ao Pasto Híbrido"></canvas>
   <div class="ov" id="start">
@@ -80,8 +84,8 @@ footer{margin-top:8px;font-size:13px;font-weight:700;color:var(--foot);opacity:.
   <button id="up" aria-label="Avançar">▲ Avançar</button>
   <button id="snd" aria-label="Som">Som ligado</button>
 </div>
-<footer>Barenbrug do Brasil · Cultive Confiança<a id="volta" href="../" hidden> · Voltar ao portal</a></footer>
-<script>try{if(/[?&]portal=1/.test(location.search)){const v=document.getElementById("volta");v.hidden=false;v.style.cssText="color:inherit;font-weight:900"}}catch(e){}</script>
+<footer>Barenbrug do Brasil · Cultive Confiança</footer>
+
 <script>
 {
 const W=360,H=600,N=8,LANE_TOP=120,LANE_H=50,START_TOP=520,CX=180,GAME_TIME=75;
@@ -324,7 +328,7 @@ function draw(){
 }
 function loop(ts){const dt=Math.min(.05,(ts-(last||ts))/1000);last=ts;update(dt);draw();requestAnimationFrame(loop)}
 function fit(){
-  const ph=pad.offsetHeight+60,aw=Math.min(innerWidth-16,560),ah=innerHeight-ph-16;
+  const vt=document.getElementById('volta'),ph=pad.offsetHeight+60+(vt&&!vt.hidden?vt.offsetHeight+8:0),aw=Math.min(innerWidth-16,560),ah=innerHeight-ph-16;
   s=Math.max(.5,Math.min(aw/W,ah/H));const dpr=Math.min(3,window.devicePixelRatio||1);k=s*dpr;
   cv.style.width=W*s+'px';cv.style.height=H*s+'px';cv.width=Math.round(W*k);cv.height=Math.round(H*k);
   wrap.style.setProperty('--s',s);pad.style.width=W*s+'px';buildBg();
