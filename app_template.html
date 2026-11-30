@@ -1423,6 +1423,7 @@ label.chk{display:flex;gap:8px;align-items:flex-start;font-weight:400;margin:4px
 .pgd-ov{position:fixed;inset:0;z-index:1200;background:var(--fundo,#f3f5f7);overflow-y:auto;-webkit-overflow-scrolling:touch;padding:calc(env(safe-area-inset-top,0px) + 12px) max(16px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 24px) max(16px,env(safe-area-inset-left,0px))}.pgd-ov-in{max-width:980px;margin:0 auto;display:grid;gap:14px}.pgd-ov-in>.form-card,.pgd-ov-in>section{max-width:none;width:100%}.pgd-ov-top{position:sticky;top:0;z-index:2;display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:var(--fundo,#f3f5f7);padding:6px 0}body.ov-aberto{overflow:hidden}.ph-l{list-style:none;margin:0;padding:0;display:grid;gap:8px}.ph-it{border-left:3px solid #d6dde3;padding:4px 0 4px 10px}.ph-h{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}.ph-m{margin:4px 0 0;padding-left:18px;display:grid;gap:2px;font-size:14px}.ph-de{text-decoration:line-through;color:#8a8f98}
 .pgd-som-b{position:relative;display:flex;height:16px;border-radius:8px;background:#dfe5ea;overflow:hidden;margin:4px 0}.pgd-som-b i{display:block;height:100%}.pgd-som-b b{position:absolute;top:0;bottom:0;width:3px;background:#c0392b}
 .ff-quem{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}.ff-quem .filtros{margin:0}.ff-quem select{min-height:40px;max-width:100%}
+.isv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px;margin-top:10px}.isv-c{background:#fff;border:1px solid #e3e8ec;border-radius:14px;padding:14px;display:grid;gap:10px;align-content:start;min-width:0}.isv-c.tot{border:2px solid #00557A;background:#f4fafd}.isv-c.ap{background:#f7f9fa}.isv-c header{display:flex;flex-direction:column;gap:2px}.isv-nm{font-size:17px;font-weight:800;text-align:left}.isv-top{display:grid;grid-template-columns:1fr 1fr;gap:10px}.isv-top>div{display:flex;flex-direction:column;gap:2px;min-width:0}.isv-top strong{font-size:24px;line-height:1.1;color:#00557A}.isv-top .isv-s{font-size:18px}.isv-bar{height:8px;border-radius:4px;background:#e8edf1;overflow:hidden}.isv-bar i{display:block;height:100%;background:#00A8E2;border-radius:4px}.isv-g{border-top:1px solid #eef1f4;padding-top:8px;display:grid;gap:4px}.isv-t{margin:0;font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:#5f6b76}.isv-l{display:flex;justify-content:space-between;gap:10px;font-size:14px}.isv-l>span:first-child{color:#4b5a62}.isv-l>span:last-child{text-align:right;font-weight:600}.isv-al{color:#c0392b;font-weight:800}.isv-h{margin:18px 0 0;font-size:16px}
 </style>
 </head>
 <body>
@@ -4326,19 +4327,43 @@ function isListaHTML(L,mostraDono){
 }
 function vISVend(cfg){
   const ms=isPeriodo(cfg);const meta=+cfg.meta_kg||60000;const P=cfg.pessoas||[];
-  const linha=(nome,rot,extra)=>{const r=S.isp[nome];if(!r)return "";const A=r.dados||{};const re=A.real||{},ab=A.ab||{};const mq=isSoma(A.mql,ms),dc=isSoma(A.dec,ms);let g=0,p=0;Object.entries(dc).forEach(([k,v])=>{if(k.endsWith("_g"))g+=v;else if(k.endsWith("_p"))p+=v;});const at=isEst(isLista(A.atrib,ms));
-    const clic=nome!=="Time"?`<button class="link" data-a="is-abrir" data-v="${esc(nome)}">${esc(rot||nome)}</button>`:`<strong>${esc(rot||nome)}</strong>`;
-    return `<tr${nome==="Time"?' class="is-tot"':""}><td>${clic}${extra?`<br><span class="meta">${extra}</span>`:""}</td><td class="val">${isN(re.n)}</td><td class="val"><strong>${isT(re.kgh)}</strong></td><td class="val">${+re.kgc?isT(re.kgc):"—"}</td><td class="val">${isR(re.rs)}</td><td class="val">${re.n?isR(re.rs/re.n):"—"}</td><td class="val">${isPct(re.kgh,meta)}</td><td class="val">${isN(ab.n)} · ${isT(ab.kgh)}${+ab.kgc?`<br><span class="meta">+ ${isT(ab.kgc)} conv.</span>`:""}</td><td class="val">${isT(ab.pond)}</td><td class="val">${isN(mq.rec)}</td><td class="val">${isTaxa(+mq.qual||0,+mq.rec||0)}</td><td class="val">${isTaxa(g,g+p)}<br><span class="meta">${isN(g)}×${isN(p)}</span></td><td class="val">${isTaxa(+mq.venda||0,+mq.rec||0)}</td><td class="val">${at?isH(at.med):"—"}</td><td class="val">${at?Math.round(100*at.mais3d)+"%":"—"}</td><td class="val">${nome==="Time"||["supervisao","fora_cobranca","fora_meta"].includes(r.papel)||nome==="Carteira com RC"?"—":isN(((A.alerta||{}).sem_tarefa||{}).n)}</td></tr>`;};
+  const dado=nome=>{const r=S.isp[nome];if(!r)return null;const A=r.dados||{};const re=A.real||{},ab=A.ab||{};const mq=isSoma(A.mql,ms),dc=isSoma(A.dec,ms);let g=0,p=0;Object.entries(dc).forEach(([k,v])=>{if(k.endsWith("_g"))g+=v;else if(k.endsWith("_p"))p+=v;});const at=isEst(isLista(A.atrib,ms));return {r,A,re,ab,mq,g,p,at};};
   const vend=P.filter(p=>p.papel==="vendedora"||p.papel==="rampagem");
-  const outros=[...P.filter(p=>p.papel==="supervisao").map(p=>[p.p,p.p+" · supervisão/carteira",""]),["Carteira com RC","Carteira com RC","negociações da supervisão com RC no campo Representante"],...P.filter(p=>p.papel==="fora_cobranca").map(p=>[p.p,p.p,"nos números, fora da cobrança"])];
+  const maxH=Math.max(1,...vend.map(p=>{const d=dado(p.p);return d?+d.re.kgh||0:0;}));
+  const card=(nome,rot,extra,tipo)=>{const d=dado(nome);if(!d)return "";const {re,ab,mq,g,p,at,A}=d;
+    const cobra=tipo==="vend";const semT=cobra?+(((A.alerta||{}).sem_tarefa||{}).n)||0:null;const m3=at?Math.round(100*at.mais3d):null;
+    const clic=nome!=="Time"?`<button class="link isv-nm" data-a="is-abrir" data-v="${esc(nome)}">${esc(rot||nome)}</button>`:`<strong class="isv-nm">${esc(rot||nome)}</strong>`;
+    const barra=tipo==="vend"?`<div class="isv-bar" aria-hidden="true"><i style="width:${Math.min(100,100*(+re.kgh||0)/maxH)}%"></i></div>`:"";
+    const lin=(t,v)=>`<div class="isv-l"><span>${t}</span><span>${v}</span></div>`;
+    return `<article class="isv-c${nome==="Time"?" tot":""}${tipo==="aparte"?" ap":""}">
+     <header>${clic}${extra?`<span class="meta">${extra}</span>`:""}</header>
+     <div class="isv-top"><div><span class="meta">Híbridos vendidos</span><strong>${isT(re.kgh)}</strong><span class="meta">${isPct(re.kgh,meta)} da meta do time</span></div><div><span class="meta">Valor</span><strong class="isv-s">${isR(re.rs)}</strong><span class="meta">${isN(re.n)} ${+re.n===1?"venda":"vendas"}${re.n?" · ticket "+isR(re.rs/re.n):""}</span></div></div>
+     ${barra}
+     <div class="isv-g"><p class="isv-t">Funil</p>
+      ${lin("Em andamento",`${isN(ab.n)} · ${isT(ab.kgh)}${+ab.kgc?" + "+isT(ab.kgc)+" conv.":""}`)}
+      ${lin("Ponderado pelas estrelas",isT(ab.pond))}
+      ${+re.kgc?lin("Convencionais vendidos",isT(re.kgc)):""}</div>
+     ${tipo==="vend"||nome==="Time"?`<div class="isv-g"><p class="isv-t">Conversão no período</p>
+      ${lin("MQL recebidos",isN(mq.rec))}
+      ${lin("MQL → SQL",isTaxa(+mq.qual||0,+mq.rec||0))}
+      ${lin("SQL → venda",`${isTaxa(g,g+p)} <span class="meta">(${isN(g)} ganhas, ${isN(p)} perdidas)</span>`)}
+      ${lin("Lead → venda",isTaxa(+mq.venda||0,+mq.rec||0))}</div>
+     <div class="isv-g"><p class="isv-t">Atendimento</p>
+      ${lin("Tempo até a atribuição (mediana)",at?isH(at.med):"—")}
+      ${lin("Leads acima de 3 dias",m3==null?"—":`<span${m3>5?' class="isv-al"':""}>${m3}%</span>`)}
+      ${semT!=null?lin("Sem próximo passo",`<span${semT>0?' class="isv-al"':""}>${isN(semT)}</span>`):""}</div>`:""}
+    </article>`;};
+  const outros=[...P.filter(p=>p.papel==="supervisao").map(p=>[p.p,p.p+" · supervisão e carteira",""]),["Carteira com RC","Carteira com RC","negociações da supervisão com RC no campo Representante"],...P.filter(p=>p.papel==="fora_cobranca").map(p=>[p.p,p.p,"nos números, fora da cobrança"])];
   const aparte=P.filter(p=>p.papel==="fora_meta").map(p=>[p.p,IS_FORA_META_ROT,"negociações em nome do Felipe no CRM · fora do Time e da meta de 60 t"]);
-  return `<section class="bloco"><h2 class="sec">Por vendedora ${isMat(ms)}</h2><div class="tab"><table class="is-tab"><thead><tr><th>Pessoa</th><th class="val">Vendas</th><th class="val">Híbridos</th><th class="val">Convencionais</th><th class="val">Valor</th><th class="val">Ticket médio</th><th class="val">% da meta</th><th class="val">Em andamento</th><th class="val">Ponderado</th><th class="val">MQL recebidos</th><th class="val">MQL → SQL</th><th class="val">SQL → Venda</th><th class="val">Lead → venda</th><th class="val">Atribuição (mediana)</th><th class="val">Acima de 3 dias</th><th class="val">Sem próximo passo</th></tr></thead><tbody>
-    ${vend.map(p=>linha(p.p,p.p,p.papel==="rampagem"&&p.ton_desde?"rampagem · tonelada a partir de "+isNomeMes(p.ton_desde.slice(0,7)):"")).join("")}
-    <tr><td colspan="16" class="meta" style="padding-top:12px">Supervisão e carteira (fora da cobrança)</td></tr>
-    ${outros.map(([n,r,e])=>linha(n,r,e)).join("")}
-    ${linha("Time","Time")}
-    ${aparte.length?`<tr><td colspan="16" class="meta" style="padding-top:12px">À parte, fora da meta de 60 t</td></tr>${aparte.map(([n,r,e])=>linha(n,r,e)).join("")}`:""}</tbody></table></div>
-    <p class="dica">Vendas, híbridos, convencionais, valor e % da meta: safra inteira (contribuição de cada pessoa para as ${isT(meta)} do time). MQL, SQL → Venda, lead → venda e atribuição: período escolhido acima. SQL → Venda mostra ganhas × perdidas. Taxa em cinza: menos de 10 casos, não serve para ranquear. Toque no nome para abrir o painel da pessoa.</p></section>`;
+  const ord=vend.slice().sort((a,b)=>{const x=dado(a.p),y=dado(b.p);return (y?+y.re.kgh||0:0)-(x?+x.re.kgh||0:0);});
+  return `<section class="bloco"><h2 class="sec">Por vendedora ${isMat(ms)}</h2>
+    <p class="sub" style="margin:0 0 4px">Uma ficha por pessoa, da que mais vendeu híbridos para a que menos. Toque no nome para abrir o painel completo da pessoa.</p>
+    <div class="isv-grid">${ord.map(p=>card(p.p,p.p,p.papel==="rampagem"&&p.ton_desde?"rampagem · tonelada a partir de "+isNomeMes(p.ton_desde.slice(0,7)):"","vend")).join("")}</div>
+    <h3 class="isv-h">Time inteiro</h3><div class="isv-grid">${card("Time","Time Inside Sales","vendedoras, supervisão e carteira juntas","tot")}</div>
+    <h3 class="isv-h">Supervisão e carteira <span class="meta">(entram nos números do time, fora da cobrança)</span></h3>
+    <div class="isv-grid">${outros.map(([n,r,e])=>card(n,r,e,"out")).join("")}</div>
+    ${aparte.length?`<h3 class="isv-h">À parte <span class="meta">(fora da meta de ${isT(meta)})</span></h3><div class="isv-grid">${aparte.map(([n,r,e])=>card(n,r,e,"aparte")).join("")}</div>`:""}
+    <p class="dica">Híbridos, valor, vendas e % da meta: safra inteira, a contribuição de cada pessoa para as ${isT(meta)} do time. Conversão e atendimento: período escolhido acima. Taxa em cinza: menos de 10 casos, não serve para comparar. Em vermelho: fora da régua (mais de 5% dos leads acima de 3 dias, ou negociação sem próximo passo).</p></section>`;
 }
 
 const ICP_DIC={"Volume (área no ano)":"Volume comprado no período. Com a taxa de 10 kg/ha usada nas propostas, vira a área plantada.","Clientes":"Número de clientes e a fatia de cada perfil no total.","Faturamento":"Valor vendido ao perfil e a fatia no faturamento B2C.","Ticket por cliente":"Faturamento dividido pelo número de clientes.","Híbrido no volume":"Parte dos kg que é Sabiá, Cayana, Carcará ou Mulato II.","Recompra":"Clientes com mais de um pedido no período.","De onde vêm":"Origens mais frequentes das vendas do perfil no CRM.","Área declarada":"Área da propriedade que o lead informa no formulário.","Conversão em venda":"Vendas dividido por vendas mais perdas, nas negociações ligadas ao lead.","Ticket médio":"Valor médio das vendas desse grupo.","Faturamento por lead":"Faturamento do grupo dividido por todos os leads da faixa. Mostra quanto vale cada lead que entra."};
