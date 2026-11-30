@@ -1435,6 +1435,8 @@ label.chk{display:flex;gap:8px;align-items:flex-start;font-weight:400;margin:4px
 .cien-ov{position:fixed;inset:0;z-index:60;background:rgba(20,30,40,.55);display:flex;align-items:center;justify-content:center;padding:16px}
 .cien-box{background:var(--branco,#fff);border-radius:14px;border-top:6px solid var(--amarelo,#ffdb00);max-width:560px;width:100%;max-height:90vh;overflow:auto;padding:20px 22px;box-shadow:0 20px 50px rgba(0,0,0,.25)}
 .cien-it{background:var(--cinza-c,#f4f6f8);border-radius:10px;padding:10px 12px;margin-top:8px}.cien-it p{margin:4px 0 0;font-size:.95em;line-height:1.45}
+.regras-rv{background:var(--branco,#fff);border-radius:12px;padding:16px 18px!important;box-shadow:0 1px 3px rgba(0,0,0,.06)}.regras-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}.regras-g h3{font-size:1rem;margin:6px 0 4px}
+.regras-rv ul{margin:0;padding-left:18px;display:grid;gap:5px;line-height:1.45}.regras-f{margin-top:12px!important;padding-top:10px;border-top:1px solid var(--linha,#e2e6ea)}
 </style>
 </head>
 <body>
@@ -9948,6 +9950,29 @@ function cienciaHTML(c,t){const x=CIENCIA_TXT[t],ok=cienteDe(c.id,t),B=veBarenbr
   if(ok)return `<div class="nota-admin" style="margin:0 0 10px;border-left-color:#2e7d4f"><strong>Termo de ciência · ${x.t}:</strong> aceito por ${esc(ok.nome||"gestor da revenda")} em ${fmtDataHora(ok.ciente_em)}.<p class="meta" style="margin:4px 0 0">${esc(x.x)}</p></div>`;
   if(B)return `<div class="nota-admin" style="margin:0 0 10px"><strong>Termo de ciência · ${x.t}:</strong> a revenda ainda não deu o "estou ciente".</div>`;
   return `<div class="nota-admin" style="margin:0 0 10px"><strong>Antes de cadastrar · ${x.h}</strong><p style="margin:4px 0 8px">${esc(x.x)}</p>${podePgdArq()?`<button class="btn" data-a="ciente" data-v="${t}">Estou ciente</button>`:`<p class="meta" style="margin:0">O gestor da revenda precisa dar o "estou ciente".</p>`}</div>`;}
+function regrasRVHTML(c){const g=RV_REGRA[c.tier]||RV_REGRA.Blue;const pc=x=>(x*100).toLocaleString("pt-BR",{maximumFractionDigits:2})+"%";
+  const li=t=>`<li>${t}</li>`;
+  return `<section class="bloco regras-rv" style="border-left:4px solid var(--amarelo,#ffdb00)"><h2 class="sec" style="margin:0">Regras do Conecta Revendas · safra 26/27</h2>
+  <p class="sub" style="margin:4px 0 6px">Leia antes de propor ações e campanhas. Estas regras valem para todas as revendas do programa.</p>
+  <div class="regras-g">
+   <div><h3>IGDB · ações de geração de demanda</h3><ul>
+    ${li(`Na categoria ${esc(c.tier||"")}, o IGDB é de <strong>${pc(g.ih)}</strong> sobre os híbridos (Sabiá, Cayana e Carcará) e <strong>${pc(g.ic)}</strong> sobre os convencionais.`)}
+    ${li(`O IGDB só é liberado depois que a revenda compra <strong>${fmtKg(RV_PISO_KG)} de híbridos</strong> na safra.`)}
+    ${li("É apurado por trimestre sobre o valor <strong>efetivamente pago</strong> pela revenda, já descontado o desconto de antecipação. Pedido não pago não gera IGDB.")}
+    ${li("Só pode ser usado em ações do PGD <strong>aprovadas pela Barenbrug</strong>, propostas com no mínimo <strong>15 dias de antecedência</strong>.")}
+    ${li("A ação precisa <strong>acontecer e ser comprovada</strong> com fotos, notas fiscais e os documentos pedidos pelo programa. <strong>Ação não realizada ou não comprovada não é paga</strong>, mesmo que tenha sido aprovada.")}
+    ${li("O pagamento é feito por reembolso, com a nota fiscal da revenda, depois da comprovação.")}
+    ${li("Saldo de IGDB não usado na safra <strong>não acumula</strong> para a próxima e não vira bônus.")}</ul></div>
+   <div><h3>Bônus de Performance</h3><ul>
+    ${li(`É de <strong>${pc(g.b)}</strong> sobre o valor dos híbridos da safra, só para híbridos.`)}
+    ${li("Depende da meta de híbridos: <strong>100% da meta ou mais</strong> = 100% do bônus; <strong>de 90% a 99,99%</strong> = 70% do bônus; <strong>abaixo de 90%</strong> = sem bônus.")}
+    ${li("Também depende do número mínimo de ações de valorização aprovadas pela Barenbrug com 15 dias de antecedência.")}
+    ${li("É usado em campanhas do PGD aprovadas e comprovadas. <strong>Campanha não realizada ou não comprovada não é paga.</strong>")}
+    ${li("A apuração é no fechamento da safra, e o pagamento acontece entre julho e agosto de 2027.")}</ul></div>
+  </div>
+  <ul class="regras-f">${li(`Teto do programa: IGDB + Bônus de Performance somam no máximo <strong>${fmtK0(RV_TETO)} por revenda na safra</strong>.`)}
+   ${li("Os valores mostrados no portal são <strong>estimativas</strong>, calculados com os pedidos do CRM. Só valem depois da validação da Barenbrug com o faturamento e o pagamento reais.")}
+   ${li("Em caso de dúvida ou diferença, prevalecem o <strong>contrato e o regulamento do Conecta Revendas</strong> assinados pela revenda.")}</ul></section>`;}
 function cienciaModal(c){if(veBarenbrugRV()||!podePgdArq()||S.verComo)return "";const falta=["igdb","bonus"].filter(t=>!cienteDe(c.id,t));if(!falta.length)return "";
   return `<div class="cien-ov" role="dialog" aria-modal="true" aria-labelledby="cien-t"><div class="cien-box"><span class="rot">Conecta Revendas · ${esc(c.nome)}</span><h2 id="cien-t" class="sec" style="margin:4px 0 8px">Antes de continuar, confirme a ciência do regulamento</h2>
    ${falta.map(t=>`<div class="cien-it"><strong>${CIENCIA_TXT[t].h}</strong><p>${esc(CIENCIA_TXT[t].x)}</p></div>`).join("")}
@@ -9980,6 +10005,7 @@ function vRVCanal(){
   ${m.pub?vCanalValidado(c,m):vCanalCRM(c,m)}
   ${vCanalAbertas(m)}
   ${B?pecasHTML(c):`<section class="bloco"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px"><div><h2 class="sec" style="margin:0">Peças exclusivas do canal</h2><p class="sub" style="margin:4px 0 0">Artes da Barenbrug com o logo da sua revenda, prontas para baixar.</p></div><button class="btn" data-a="pag" data-v="rv-pecas">Ver as peças</button></div></section>`}
+  ${regrasRVHTML(c)}
   ${pgdSomadoHTML(acIG,acBP,m)}
   <section class="bloco"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><h2 class="sec">PGD · ações de IGDB (${acIG.length})</h2><div class="acoes">${adm?`<button class="btn sec" data-a="editarcanal">Editar dados do canal</button>`:""}${adm||!B?`<button class="btn" data-a="novaacao">${B?"+ Nova ação":"Propor ação"}</button>`:""}</div></div>
   ${!B?`<p class="sub" style="margin:0 0 8px">Proponha as ações de geração de demanda da sua revenda. A Barenbrug analisa cada uma; só as aprovadas usam o IGDB.</p>`:""}
