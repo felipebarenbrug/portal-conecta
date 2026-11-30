@@ -6471,7 +6471,7 @@ function vFechFat(){
     return `<div class="neg"><div class="l1"><span>${esc(x.nome)}</span><span>${kg?ton(kg)+" · ":""}${rsF(x.rs)}</span></div><span class="meta">${fe} · ${fa}</span><span class="meta">${esc(x.etapa||"")}${x.st==="Z"?" · pausada":""} · ${estr(x.rt)} · ${x.rep?esc(x.rep):"venda direta"}${f.quem==="__todos"||f.quem==="__is"?" · "+esc(ffRot(ffQuem(x))):""}</span>${crmLnk(x.did)}</div>`;};
   const atu=D.reduce((m,x)=>x.atualizado_em>m?x.atualizado_em:m,"");
   const LIM=S.ffMais?L.length:60;
-  return `<div><h1 class="titulo">Fechamento × faturamento</h1><p class="sub">As negociações em aberto filtradas pela previsão de fechamento do CRM, com a data de faturamento ao lado. Serve para a reunião de S&amp;OP: escolha a janela, veja quanto fecha e quando fatura, e corrija no CRM as datas que não batem.${atu?" Atualizado em "+fmtDataHora(atu)+".":""}</p></div>
+  return `<div><h1 class="titulo">Fechamento × faturamento</h1><p class="sub">As negociações em aberto filtradas pela previsão de fechamento do CRM, com a data de faturamento ao lado. Serve para a reunião de S&amp;OP: escolha a janela, veja quanto fecha e quando fatura, e corrija no CRM as datas que não batem. Por segurança, os dados ficam só no portal: não há exportação.${atu?" Atualizado em "+fmtDataHora(atu)+".":""}</p></div>
   ${S.ffErro?`<div class="aviso-est">Não foi possível ler as negociações agora. Tente de novo em alguns minutos.</div>`:""}
   ${chipQ}
   <div class="filtros"><button class="chip" data-a="ff" data-k="base" data-v="prev" aria-pressed="${f.base==="prev"}">Filtrar pela previsão de fechamento</button><button class="chip" data-a="ff" data-k="base" data-v="fat" aria-pressed="${f.base==="fat"}">Filtrar pela data de faturamento</button></div>
@@ -6482,14 +6482,10 @@ function vFechFat(){
     <div class="metric"><span>Ponderado pelas estrelas${inf("Cada negociação vezes a chance de fechar pelas estrelas: 1 estrela 5%, 2 estrelas 15%, 3 estrelas 35%, 4 estrelas 70%, 5 estrelas 90%.")}</span><strong>${ton(T.pk)}</strong><span class="meta">${rsF(T.p)}</span></div>
   </div>
   ${L.length?`<section class="bloco" style="margin-top:12px"><h2 class="sec">Qualidade das datas</h2>${qual}${matriz}</section>
-  <section class="bloco"><div class="l1" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h2 class="sec" style="margin:0">Negociações</h2><button class="btn sec" data-a="ff-xls">Baixar em Excel</button></div><div class="lista">${L.slice(0,LIM).map(lin).join("")}</div>${L.length>LIM?`<button class="btn sec" data-a="ff-mais" style="margin-top:8px">Ver todas (${L.length})</button>`:""}</section>`:`<section class="bloco"><div class="vazio">Nenhuma negociação em aberto nesta janela.</div></section>`}
+  <section class="bloco"><div class="l1" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h2 class="sec" style="margin:0">Negociações</h2></div><div class="lista">${L.slice(0,LIM).map(lin).join("")}</div>${L.length>LIM?`<button class="btn sec" data-a="ff-mais" style="margin-top:8px">Ver todas (${L.length})</button>`:""}</section>`:`<section class="bloco"><div class="vazio">Nenhuma negociação em aberto nesta janela.</div></section>`}
   <p class="meta" style="margin:10px 0 0">Previsão de fechamento é o campo nativo da negociação no CRM; data de faturamento é o campo personalizado. Entram as negociações em aberto do funil de vendas criadas a partir de junho de 2026, sem bonificação. A leitura do CRM roda duas vezes por dia.</p>`;
 }
-async function ffExcel(){const f=ffEstado();const L=ffFiltrar(S.ffD||[],f);try{await loLib();}catch(e){S.ffErro=true;render();return;}
-  const br=d=>d?d.split("-").reverse().join("/"):"";
-  const linhas=L.map(x=>({"Negociação":x.nome,"Responsável":ffRot(ffQuem(x)),"Representante":x.rep||"venda direta","Etapa":x.etapa||"","Estrelas":x.rt,"Previsão de fechamento":br(x.prev),"Data de faturamento":br(x.fat),"Dias entre fechamento e faturamento":ffGap(x),"Kg híbridos":Number(x.kg_h)||0,"Kg convencionais":Number(x.kg_c)||0,"Valor (R$)":Math.round(Number(x.rs)||0),"Pausada":x.st==="Z"?"sim":"","Link no CRM":"https://crm.rdstation.com/app/deals/"+x.did}));
-  const ws=XLSX.utils.json_to_sheet(linhas);const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"Fechamento x faturamento");XLSX.writeFile(wb,"fechamento_x_faturamento_"+new Date().toISOString().slice(0,10)+".xlsx");}
-function vMeuCRMPainel(X){
+async function vMeuCRMPainel(X){
   const rows=X?[X.r]:(S.crm&&(ehAdmin()?S.crm.filter(x=>!String(x.dono).startsWith("IS: ")):S.crm));if(rows==null)return `<div class="carregando">Carregando seu CRM…</div>`;
   const adm=X?false:ehAdmin();const fmtN=n=>(Number(n)||0).toLocaleString("pt-BR");
   const fmtK=n=>"R$ "+Math.round(Number(n)||0).toLocaleString("pt-BR");
@@ -15409,7 +15405,7 @@ const GUIA_PERFIL={
   comece:[["acoes-mkt","","Ações de Marketing"],["time-mkt","","Time de Marketing"],["brindes","","Brindes de Marketing"]],
   secs:["acoes-mkt","brindes","vitrines","time-mkt","enxoval","conecta-revendas","academia","mural","duvidas","mercado"]},
  "Supply Chain":{t:"Supply Chain",serve:"O portal dá ao Supply Chain a visão do que o comercial deve fechar e faturar, do que já faturou e do estoque nas revendas, para o S&OP. Tudo é só leitura.",
-  rotina:["Antes do S&OP: Meu CRM › Fechamento × faturamento, filtrado pelos próximos 30, 45 ou 60 dias, e baixe o Excel.","Todo mês: Meu CRM › Faturado por mês, em toneladas por cultivar.","Quando precisar: Conecta Revendas mostra o estoque informado por cada revenda."],
+  rotina:["Antes do S&OP: Meu CRM › Fechamento × faturamento, filtrado pelos próximos 30, 45 ou 60 dias.","Todo mês: Meu CRM › Faturado por mês, em toneladas por cultivar.","Quando precisar: Conecta Revendas mostra o estoque informado por cada revenda."],
   comece:[["meu-crm","","Meu CRM"]],
   secs:["meu-crm","conecta-revendas","duvidas"]},
  "Financeiro":{t:"Financeiro",serve:"O portal dá ao Financeiro a estimativa de comissões do Conecta RC e do Inside Sales e a provisão do Conecta Revendas mês a mês.",
@@ -16105,7 +16101,7 @@ if(a==="pj-fsub"){pjColeta();const F=S.pjEd.dados.fases,i=+v;if(i>0)[F[i-1],F[i]
   if(a==="crm-vista"){S.crmVista=v;S.mapaPin=null;render();return;}
   if(a==="ff"){const f=ffEstado();f[b.dataset.k]=v;S.ffMais=false;render();return;}
   if(a==="ff-mais"){S.ffMais=true;render();return;}
-  if(a==="ff-xls"){ffExcel();return;}
+  
   if(a==="im-modo"){S.imModo=v;S.mapaPin=null;render();return;}
   if(a==="cobb-canal"){const F=S.cobB||(S.cobB={st:"Ambos",raio:"100",dono:null,grp:"Todos"});F.canal=v||null;if(v)F.dono=null;render();if(v)setTimeout(()=>{const d=document.querySelector(".cob-det-canal");if(d)d.scrollIntoView({behavior:"smooth",block:"nearest"});},50);return;}
   if(a==="cob-fil-rm"){if(!ehAdmin())return;const {error}=await sb.from("canal_filiais").delete().eq("id",v);if(error){aviso("Não foi possível remover.");return;}S.imFil=(S.imFil||[]).filter(f=>String(f.id)!==String(v));S.canais=null;render();aviso("Filial removida.");return;}
