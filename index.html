@@ -1420,6 +1420,7 @@ label.chk{display:flex;gap:8px;align-items:flex-start;font-weight:400;margin:4px
 .lote.mk-regra{background:#fffbe0;border:1px solid #f0dc6a;border-radius:12px;padding:10px 14px}.mk-regra>summary{font-weight:800;cursor:pointer}.mk-regra-c{display:grid;gap:10px;margin-top:10px;max-width:900px}.mk-regra-c td,.mk-regra-c th{vertical-align:top;white-space:normal}.mk-regra-c td:last-child{min-width:220px}
 .mk-regra-barra{display:grid;grid-template-columns:2fr 3fr;border-radius:12px;overflow:hidden;margin-top:8px}.mk-rb{display:flex;flex-direction:column;gap:2px;padding:10px 14px;min-width:0}.mk-rb.nao{background:repeating-linear-gradient(135deg,#fff6cc 0 10px,#fff0b0 10px 20px);color:#5c4a00}.mk-rb.sim{background:#00557A;color:#fff}.mk-rb.sim .meta{color:#d8eef7}.mk-rb strong{font-size:15px}.mk-colv{display:inline-block;margin-top:4px;font-size:11px;font-weight:800;letter-spacing:.03em;text-transform:uppercase;border-radius:6px;padding:2px 6px}.mk-colv.sim{background:#00557A;color:#fff}.mk-colv.nao{background:#fff0b0;color:#5c4a00}@media(max-width:600px){.mk-regra-barra{grid-template-columns:1fr}}
 .pgd-ov{position:fixed;inset:0;z-index:1200;background:var(--fundo,#f3f5f7);overflow-y:auto;-webkit-overflow-scrolling:touch;padding:calc(env(safe-area-inset-top,0px) + 12px) max(16px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 24px) max(16px,env(safe-area-inset-left,0px))}.pgd-ov-in{max-width:980px;margin:0 auto;display:grid;gap:14px}.pgd-ov-in>.form-card,.pgd-ov-in>section{max-width:none;width:100%}.pgd-ov-top{position:sticky;top:0;z-index:2;display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:var(--fundo,#f3f5f7);padding:6px 0}body.ov-aberto{overflow:hidden}.ph-l{list-style:none;margin:0;padding:0;display:grid;gap:8px}.ph-it{border-left:3px solid #d6dde3;padding:4px 0 4px 10px}.ph-h{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}.ph-m{margin:4px 0 0;padding-left:18px;display:grid;gap:2px;font-size:14px}.ph-de{text-decoration:line-through;color:#8a8f98}
+.pgd-som-b{position:relative;display:flex;height:16px;border-radius:8px;background:#dfe5ea;overflow:hidden;margin:4px 0}.pgd-som-b i{display:block;height:100%}.pgd-som-b b{position:absolute;top:0;bottom:0;width:3px;background:#c0392b}
 </style>
 </head>
 <body>
@@ -1984,7 +1985,7 @@ function vTour(){
 }
 function paintTour(){let tl=document.getElementById("tourlayer");if(!tl){tl=document.createElement("div");tl.id="tourlayer";document.body.appendChild(tl);}tl.innerHTML=vTour();}
 
-const APP_VER="20261130114415";
+const APP_VER="20261130115141";
 async function sessaoConfere(){
   try{const {data}=await sb.auth.getSession();const id=data&&data.session&&data.session.user&&data.session.user.id;
     if(S.user&&id&&id!==S.user.id){aviso("Você entrou com outro usuário neste navegador. Esta aba vai recarregar; nada foi gravado.");setTimeout(()=>location.reload(),2500);return false;}
@@ -9759,6 +9760,30 @@ function pgdHistHTML(a){S.pgdHist=S.pgdHist||{};const H=S.pgdHist[a.id];
   return `<section class="bloco pgd-hist"><h2 class="sec">Histórico da ação${inf("Cada movimento fica registrado: quem preencheu, quem alterou o quê (antes e depois), quem aprovou ou não aprovou, com dia e hora. Ninguém consegue apagar este histórico.")}</h2>
    ${H==null?`<div class="carregando">Carregando o histórico…</div>`:H.length?`<ol class="ph-l">${H.map(it).join("")}</ol>`:`<div class="vazio">Sem movimentos registrados.</div>`}</section>`;}
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&S.acaoSel&&document.querySelector(".pgd-ov")){S.acaoSel=null;render();}});
+/* PGD: pedido pelo canal × potencial (IGDB, Bônus e somado) */
+const pgdVal=L=>L.reduce((x,a)=>x+(Number(a.valor_igdb)||0),0);
+const pgdPed=L=>L.filter(a=>(a.status||"Em Análise")!=="Reprovado");
+function pgdPedidoHTML(L,pot,ger,rot){const st=k=>L.filter(a=>(a.status||"Em Análise")===k);const A=st("Aprovado"),E=st("Em Análise"),R=st("Reprovado");const ped=pgdVal(A)+pgdVal(E),dif=(pot||0)-ped;
+  return `<div class="metrics" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin:0 0 10px">
+   <div class="metric"><span>Pedido em ${rot}${inf("Soma das ações aprovadas e em análise. As não aprovadas ficam fora.")}</span><strong>${fmtK0(ped)}</strong><span class="meta">${A.length+E.length} ${A.length+E.length===1?"ação":"ações"}</span></div>
+   <div class="metric"><span>Potencial de ${rot} na meta${inf("Quanto o canal terá se bater a meta de híbridos, dentro do teto do programa. Entre parênteses, o que já gerou com as compras até hoje.")}</span><strong>${fmtK0(pot||0)}</strong><span class="meta">gerado até agora ${fmtK0(ger||0)}</span></div>
+   <div class="metric" style="box-shadow:inset 0 0 0 2px ${dif<0?"#c0392b":"#2E8B57"}"><span>${dif<0?"Pediu a mais":"Ainda disponível"}</span><strong style="${dif<0?"color:#c0392b":""}">${fmtK0(Math.abs(dif))}</strong><span class="meta">${pot?pctTxt(ped/pot)+" do potencial pedido":"sem potencial calculado"}</span></div>
+   <div class="metric" style="box-shadow:inset 0 0 0 2px #2E8B57"><span>Aprovadas</span><strong>${A.length}</strong><span class="meta">${fmtK0(pgdVal(A))}</span></div>
+   <div class="metric"><span>Em análise</span><strong>${E.length}</strong><span class="meta">${fmtK0(pgdVal(E))}</span></div>
+   <div class="metric"><span>Não aprovadas</span><strong>${R.length}</strong><span class="meta">${fmtK0(pgdVal(R))}</span></div></div>`;}
+function pgdSomadoHTML(ig,bp,m){const pI=pgdVal(pgdPed(ig)),pB=pgdVal(pgdPed(bp)),ped=pI+pB,pot=m.mTotal||((m.mIgdb||0)+(m.mBonus||0)),dif=pot-ped,pc=pot>0?ped/pot:0;
+  const sit=dif<0?["Pediu a mais","vermelho",`passa o potencial em ${fmtK0(-dif)}`]:pc>=.9?["Perto do potencial","amarelo",`sobram ${fmtK0(dif)}`]:["Dentro do potencial","verde",`sobram ${fmtK0(dif)}`];
+  const ap=pgdVal(ig.filter(a=>a.status==="Aprovado"))+pgdVal(bp.filter(a=>a.status==="Aprovado"));const w=x=>pot>0?Math.max(0,Math.min(100,x/Math.max(pot,ped)*100)):0;
+  return `<section class="bloco"><h2 class="sec">PGD somado · pedido × potencial${inf("IGDB e Bônus de Performance juntos. Pedido = ações aprovadas e em análise. Potencial = o que o canal terá se bater a meta, já limitado pelo teto do programa.")}</h2>
+   <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${stTag(sit[0],sit[1])}<span class="meta">Pedido ${fmtK0(ped)} de ${fmtK0(pot)} de potencial (${pot?pctTxt(pc):"—"}) · ${sit[2]}</span></div>
+   <div class="pgd-som-b" role="img" aria-label="Pedido somado sobre o potencial"><i style="width:${w(ap)}%;background:#2E8B57" title="Aprovado"></i><i style="width:${w(ped-ap)}%;background:#E0A800" title="Em análise"></i>${pot>0&&ped>pot?`<b style="left:${w(pot)}%" title="Potencial"></b>`:""}</div>
+   <div class="mk-leg"><span><i style="background:#2E8B57"></i>Aprovado ${fmtK0(ap)}</span><span><i style="background:#E0A800"></i>Em análise ${fmtK0(ped-ap)}</span><span><i style="background:#dfe5ea"></i>Ainda disponível</span>${ped>pot?`<span><i style="background:#c0392b"></i>Linha do potencial</span>`:""}</div>
+   <div class="tab"><table class="sim-t fin-t"><thead><tr><th></th><th class="val">Pedido</th><th class="val">Potencial na meta</th><th class="val">Diferença</th></tr></thead><tbody>
+    <tr><td>IGDB</td><td class="val">${fmtK0(pI)}</td><td class="val">${fmtK0(m.mIgdb||0)}</td><td class="val" style="${(m.mIgdb||0)-pI<0?"color:#c0392b;font-weight:700":""}">${fmtK0((m.mIgdb||0)-pI)}</td></tr>
+    <tr><td>Bônus de Performance</td><td class="val">${fmtK0(pB)}</td><td class="val">${fmtK0(m.mBonus||0)}</td><td class="val" style="${(m.mBonus||0)-pB<0?"color:#c0392b;font-weight:700":""}">${fmtK0((m.mBonus||0)-pB)}</td></tr>
+   </tbody><tfoot><tr><th>Somado</th><th class="val">${fmtK0(ped)}</th><th class="val">${fmtK0(pot)}</th><th class="val" style="${dif<0?"color:#c0392b":""}">${fmtK0(dif)}</th></tr></tfoot></table></div>
+   ${m.mTeto?`<p class="meta" style="margin:0">O potencial somado está limitado pelo teto do programa.</p>`:""}
+   <p class="meta" style="margin:0">O Bônus de Performance só é pago com 90% ou mais da meta; o IGDB acompanha as compras. "Perto do potencial" aparece a partir de 90% pedido.</p></section>`;}
 function vRVCanal(){
   const c=S.canais&&S.canais.find(x=>x.id===S.canalSel);
   if(!c) return `<div class="carregando">Carregando…</div>`;
@@ -9784,10 +9809,10 @@ function vRVCanal(){
   ${m.pub?vCanalValidado(c,m):vCanalCRM(c,m)}
   ${vCanalAbertas(m)}
   ${B?pecasHTML(c):`<section class="bloco"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px"><div><h2 class="sec" style="margin:0">Peças exclusivas do canal</h2><p class="sub" style="margin:4px 0 0">Artes da Barenbrug com o logo da sua revenda, prontas para baixar.</p></div><button class="btn" data-a="pag" data-v="rv-pecas">Ver as peças</button></div></section>`}
+  ${pgdSomadoHTML(acIG,acBP,m)}
   <section class="bloco"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><h2 class="sec">PGD · ações de IGDB (${acIG.length})</h2><div class="acoes">${adm?`<button class="btn sec" data-a="editarcanal">Editar dados do canal</button>`:""}${adm||!B?`<button class="btn" data-a="novaacao">${B?"+ Nova ação":"Propor ação"}</button>`:""}</div></div>
   ${!B?`<p class="sub" style="margin:0 0 8px">Proponha as ações de geração de demanda da sua revenda. A Barenbrug analisa cada uma; só as aprovadas usam o IGDB.</p>`:""}
-  ${acIG.length?(()=>{const st=k=>acIG.filter(a=>(a.status||"Em Análise")===k);const t=L=>fmtK0(L.reduce((x,a)=>x+(Number(a.valor_igdb)||0),0));const A=st("Aprovado"),E=st("Em Análise"),R=st("Reprovado");
-    return `<div class="metrics" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin:0 0 10px"><div class="metric" style="box-shadow:inset 0 0 0 2px #2E8B57"><span>Aprovadas</span><strong>${A.length}</strong><span class="meta">${t(A)}</span></div><div class="metric"><span>Em análise</span><strong>${E.length}</strong><span class="meta">${t(E)}</span></div><div class="metric"><span>Não aprovadas</span><strong>${R.length}</strong><span class="meta">${t(R)}</span></div></div>`;})():""}
+  ${pgdPedidoHTML(acIG,m.mIgdb,m.igdb,"IGDB")}
   ${m.pub?"":vPlanoXIgdb(m)}
   ${S.editCanal?vCanalEditor(c):""}
   ${S.novaAcao&&S.novaAcao!=="bp"?vNovaAcao():""}
@@ -9796,6 +9821,7 @@ function vRVCanal(){
   </section>
   <section class="bloco"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><h2 class="sec">PGD · campanhas do Bônus de Performance (${acBP.length})</h2>${adm||!B?`<button class="btn" data-a="novaacao" data-v="bp">${B?"+ Nova campanha":"Propor campanha"}</button>`:""}</div>
   <p class="sub" style="margin:0 0 8px">Como o canal vai usar o Bônus de Performance: premiações, viagens e incentivo por saco vendido. Estimativa disponível: <strong>${fmtK0(m.bonus)}</strong>${m.bonus<m.bonusCheio?` (com a meta batida: ${fmtK0(m.bonusCheio)})`:""} · já comprometido em campanhas aprovadas: ${fmtK0(m.aprovBP)} · saldo ${fmtK0(m.bonus-m.aprovBP)}.</p>
+  ${pgdPedidoHTML(acBP,m.mBonus,m.bonus,"Bônus")}
   ${S.novaAcao==="bp"?vNovaAcao("bp"):""}
   ${(()=>{const e=S.editAcao&&acBP.find(x=>x.id===S.editAcao);return e?vNovaAcao("bp",e):"";})()}
   ${acBP.length?`<div class="acoes-grid">${acBP.map(cardFn).join("")}</div>`:`<div class="vazio">Nenhuma campanha de Bônus de Performance cadastrada.</div>`}
