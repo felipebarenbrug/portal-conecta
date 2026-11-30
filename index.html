@@ -1417,6 +1417,7 @@ label.chk{display:flex;gap:8px;align-items:flex-start;font-weight:400;margin:4px
 .kb-nome{text-align:left;padding:0;color:inherit;text-decoration:none}.kb-nome:hover strong{text-decoration:underline}
 .jogo-m2{max-width:640px;margin:0 auto;padding:16px;display:grid;gap:14px}.jr-lista{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:6px}.jr-li{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 10px;border:1px solid #e6eaee;border-radius:10px;background:#fff}.jr-li.eu{border-color:#00A8E2;background:#eef9fd}.jr-li:nth-child(1) .jr-pos{background:#FFDB00}.jr-pos{font-weight:900;font-size:16px;text-align:center;border-radius:8px;padding:6px 0;background:#f3f5f7}.jr-nm{display:flex;flex-direction:column;min-width:0}.jr-pt{display:flex;flex-direction:column;align-items:flex-end;line-height:1.1}.jr-pt strong{font-size:20px}.jr-sep{text-align:center;color:#8a8f98}
 .mk-anexar2{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.mk-doc{display:inline-flex;gap:6px;flex-wrap:wrap;align-items:center}.mk-doc select{min-height:40px}
+.lote.mk-regra{background:#fffbe0;border:1px solid #f0dc6a;border-radius:12px;padding:10px 14px}.mk-regra>summary{font-weight:800;cursor:pointer}.mk-regra-c{display:grid;gap:10px;margin-top:10px;max-width:900px}.mk-regra-c td,.mk-regra-c th{vertical-align:top;white-space:normal}.mk-regra-c td:last-child{min-width:220px}
 </style>
 </head>
 <body>
@@ -1981,7 +1982,7 @@ function vTour(){
 }
 function paintTour(){let tl=document.getElementById("tourlayer");if(!tl){tl=document.createElement("div");tl.id="tourlayer";document.body.appendChild(tl);}tl.innerHTML=vTour();}
 
-const APP_VER="20261130104911";
+const APP_VER="20261130105303";
 async function sessaoConfere(){
   try{const {data}=await sb.auth.getSession();const id=data&&data.session&&data.session.user&&data.session.user.id;
     if(S.user&&id&&id!==S.user.id){aviso("Você entrou com outro usuário neste navegador. Esta aba vai recarregar; nada foi gravado.");setTimeout(()=>location.reload(),2500);return false;}
@@ -13979,6 +13980,23 @@ function vUsoVerba(){
       <div class="uv-kpis"><div><span>Planejado em ações</span><strong>${fmtK0(usC)}</strong><span class="meta">IGDB ${fmtK0(tIG)} · bônus ${fmtK0(tBP)}</span></div><div><span>Gerado até agora${inf("IGDB e bônus calculados sobre o que os canais já compraram, com o fator da meta de hoje, dentro do teto do programa.")}</span><strong>${fmtK0(gIG+gBP)}</strong><span class="meta">IGDB ${fmtK0(gIG)} · bônus ${fmtK0(gBP)}</span></div><div><span>Potencial na meta${inf("Quanto os canais terão de IGDB e bônus se todos baterem a meta de híbridos, dentro do teto.")}</span><strong>${fmtK0(potC)}</strong><span class="meta">${CA.length} canais</span></div></div>`}</div>
    </div>
    <p class="meta" style="margin:0">Ações do portal contam pelo valor realizado ou, enquanto não houver, pelo previsto. Bonificação em sementes não entra: é só gerencial. A verba dos canais é dinheiro das revendas no programa, separado da verba de Marketing.</p></section>`;}
+function mkRegraVerbaHTML(){
+  const L=[["Solicitada","Não","Pedido de um RC, revenda ou do Comercial. Ainda não foi avaliado.","cinza"],["Em análise","Não","O Marketing está avaliando. O valor aparece em Aguardando aprovação, fora do saldo.","amarelo"],["Pausada","Não","Adiada porque depende de algo específico. Também fica em Aguardando aprovação.","cinza"],["A fazer","Sim","Aprovada. A partir daqui o valor desconta da verba como Aprovado, a pagar.","azul"],["Em andamento","Sim","Aprovada e acontecendo. Continua descontando.","azul"],["Concluída","Sim","Realizada. Conta pelo valor realizado; sem ele, pelo previsto.","verde"],["Cancelada ou Recusada","Não","Sai do quadro e da verba.","vermelho"]];
+  return `<details class="lote mk-regra"${S.mkRegraAberta===false?"":" open"}><summary>Como a verba é contada</summary>
+  <div class="mk-regra-c">
+   <p style="margin:0"><strong>A regra:</strong> só desconta da verba o que passou da análise. Enquanto a ação está em análise ou pausada, ela não come a verba. Ela passa a contar quando é aprovada e vai para <strong>A fazer</strong>.</p>
+   <div class="tab"><table class="sim-t"><thead><tr><th>Etapa da ação</th><th>Desconta da verba?</th><th>O que significa</th></tr></thead><tbody>${L.map(([e,d,t,c])=>`<tr><td>${stTag(e,c)}</td><td><strong style="color:${d==="Sim"?"var(--azul-escuro,#00557A)":"var(--cinza-texto,#5f6b76)"}">${d}</strong></td><td>${t}</td></tr>`).join("")}</tbody></table></div>
+   <p style="margin:0"><strong>Como ler os quadros:</strong></p>
+   <ul style="margin:0;padding-left:18px;display:grid;gap:4px">
+    <li><strong>Pago</strong>: o pagamento já saiu. É quando a ação está marcada como Paga no financeiro do cartão.</li>
+    <li><strong>Aprovado, a pagar</strong>: ações em A fazer, Em andamento ou Concluída que ainda não foram pagas. É compromisso assumido.</li>
+    <li><strong>Aguardando aprovação</strong>: ações em análise ou pausadas. Mostra quanto sobraria (ou passaria) se tudo fosse aprovado, mas não mexe no saldo.</li>
+    <li><strong>Livre para novas ações</strong>: verba da safra menos o pago e menos o aprovado.</li>
+   </ul>
+   <p class="meta" style="margin:0">Valor da ação: conta o realizado; enquanto não houver, o previsto. Ações "Sem custo" e as pagas com IGDB ou Bônus de Performance das revendas não entram na verba de Marketing. A bonificação em sementes é só gerencial e também não desconta. A verba é da safra: julho de 2026 a junho de 2027.</p>
+   <p class="meta" style="margin:0">Para aprovar: abra o cartão da ação e use Aprovar no bloco de decisão. Se uma ação ainda não aprovada estiver em A fazer ou Em andamento, volte-a para Em análise: senão ela desconta da verba.</p>
+  </div></details>`;}
+document.addEventListener("toggle",e=>{const d=e.target;if(d&&d.classList&&d.classList.contains("mk-regra"))S.mkRegraAberta=d.open;},true);
 function vAcoesGestao(){
   if(!S.mk)return `<div class="carregando">Carregando…</div>`;
   if(!S.precosOk&&!S._mkPrecoBusy){S._mkPrecoBusy=1;carregarPrecos().then(()=>render());}
@@ -14004,6 +14022,7 @@ function vAcoesGestao(){
   const tile=(t,v,m,tip,st)=>`<div class="metric" ${st?`style="${st}"`:""}><span>${t}${inf(tip)}</span><strong>${fmtK0(v)}</strong><span class="meta">${m}</span></div>`;
   return `<div><h1 class="titulo">Gestão das ações · safra ${mkSafra}</h1>
     <p class="sub">Como ler: cada ação passa por quatro etapas: <strong>solicitada → em análise → aprovada → realizada</strong>. Uma ação também pode ficar <strong>pausada</strong> quando depende de algo específico; o valor dela não desconta da verba enquanto estiver pausada. Só desconta o que passou da análise (A fazer, Em andamento ou Concluída). A verba em dinheiro é uma coisa; as sementes da bonificação são outra, só para acompanhamento, e não descontam da verba. Pedidos agrupados, como os eventos de um RC, aparecem juntos, mas cada evento conta separado.</p></div>
+  ${mkRegraVerbaHTML()}
   <section class="bloco" style="grid-template-columns:minmax(0,1fr)"><h2 class="sec">1. Verba de Marketing em dinheiro${inf("Só ações pagas com a verba de Marketing desta safra (julho de 2026 a junho de 2027). Ações pagas com IGDB ou bônus das revendas não entram aqui.")}</h2>
     <div class="mk-barra-verba" role="img" aria-label="Uso da verba"><i style="width:${pct(pag)}%;background:#2E8B57" title="Pago"></i><i style="width:${pct(apr)}%;background:#0090D0" title="Aprovado, a pagar"></i></div>
     <div class="mk-leg"><span><i style="background:#2E8B57"></i>Pago</span><span><i style="background:#0090D0"></i>Aprovado, a pagar</span><span><i style="background:#dfe5ea"></i>Livre</span></div>
@@ -14058,6 +14077,7 @@ function vAcoesPainel(){
   const por=k=>{const o={};A.forEach(a=>{const c=a[k]||"—";const x=o[c]||(o[c]={k:c,n:0,v:0});x.n++;x.v+=mkCusto(a);});return Object.values(o).sort((a,b)=>b.v-a.v);};
   const tab=(t,xs)=>`<div style="min-width:0"><h3 class="pgd-h">${t}</h3><div class="tab"><table class="sim-t fin-t"><thead><tr><th></th><th class="val">Ações</th><th class="val">Valor</th><th class="val">% da verba</th></tr></thead><tbody>${xs.map(x=>`<tr><td>${esc(x.k)}</td><td class="val">${x.n}</td><td class="val">${fmtK0(x.v)}</td><td class="val">${V?pctTxt(x.v/V):"—"}</td></tr>`).join("")}</tbody></table></div></div>`;
   return `<div><h1 class="titulo">Verba e cenários · safra ${mkSafra}</h1><p class="sub">A verba é definida pelo Marketing. Só desconta da verba o que passou da análise: ações em A fazer, Em andamento ou Concluída. Em análise e pausadas ficam fora do saldo até você aprovar. Cada ação conta pelo valor realizado; enquanto não houver, pelo previsto.</p></div>
+  ${mkRegraVerbaHTML()}
   ${vUsoVerba()}
   ${vMkVerbaContas(V)}${vMkPorConta(A)}${S.mkVerba&&S.mkVerba.atualizado_em?`<span class="meta">Atualizada em ${fmtDataHora(S.mkVerba.atualizado_em)}</span>`:""}</form>
   ${vMkFila(A)}
