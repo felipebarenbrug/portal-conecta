@@ -13174,7 +13174,7 @@ const veBrindes=()=>!S.demo&&(ehMkt()||temPerfil("Comercial Barenbrug")||meusAce
 const MK_STATUS=["Em análise","A fazer","Em andamento","Concluída","Cancelada"];
 const MK_COLS=["Em análise","Pausada","A fazer","Em andamento","Concluída","Cancelada"];
 const MK_SIT_F=[["","Todas as situações"],["aprovadas","Aprovadas (verba aprovada ou paga)"],["analise","Em análise (provisionadas)"],["pausadas","Pausadas (provisionadas)"],["prov","Todas as provisionadas"],["pagas","Pagas"]];
-const mkSitOk=(a,k)=>!k||(k==="aprovadas"?(mkFin(a)==="Aprovada"||mkFin(a)==="Paga"):k==="analise"?a.status==="Em análise":k==="pausadas"?a.status==="Pausada":k==="prov"?mkFin(a)==="Provisionada":k==="pagas"?mkFin(a)==="Paga":true);
+const mkSitOk=(a,k)=>!k||(k==="aprovadas"?(mkFin(a)==="Aprovada"||mkFin(a)==="Paga"):k==="analise"?a.status==="Em análise":k==="pausadas"?a.status==="Pausada":k==="prov"?mkFin(a)==="Aguardando aprovação":k==="pagas"?mkFin(a)==="Paga":true);
 
 const MK_MIMES=["image/jpeg","image/png","image/webp","image/heic","image/heif","application/pdf","application/msword","application/vnd.openxmlformats-officedocument.wordprocessingml.document","application/vnd.ms-excel","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","application/vnd.ms-powerpoint","application/vnd.openxmlformats-officedocument.presentationml.presentation","text/plain"];
 const BD_LOCAIS=["Estoque UPI Guaíra","Escritório RP"];
@@ -13187,10 +13187,14 @@ const mkCusto=a=>a.fin==="Sem custo"?0:(Number(a.valor_real)||0)>0?Number(a.valo
 /* investimento para o resultado do evento: o valor da ação mesmo quando ela não consome a verba da safra (Sem custo) */
 const mkInvest=a=>(Number(a.valor_real)||0)>0?Number(a.valor_real):(Number(a.valor_prev)||0);
 const MK_FIN=["Provisionada","Aprovada","Paga","Sem custo"];
-const MK_FIN_COR={"Provisionada":"amarelo","Aprovada":"azul","Paga":"verde","Sem custo":"cinza"};
-const MK_FIN_TXT={"Provisionada":"reservada na verba, ainda não aprovada","Aprovada":"aprovada, ainda não paga","Paga":"já debitada da verba","Sem custo":"não usa verba"};
+/* Entra na verba só o que passou da análise: status A fazer, Em andamento ou Concluída (ou já aprovado/pago no financeiro). Em análise, pausada e pedidos não descontam. */
+const MK_NA_VERBA=["A fazer","Em andamento","Concluída"];
+const MK_FIN_ROT=f=>f==="Provisionada"?"Aguardando aprovação":f;
+const MK_FIN_COR={"Provisionada":"amarelo","Aguardando aprovação":"amarelo","Aprovada":"azul","Paga":"verde","Sem custo":"cinza"};
+const MK_FIN_TXT={"Provisionada":"ainda não aprovada, não desconta da verba","Aguardando aprovação":"ainda não aprovada, não desconta da verba","Aprovada":"aprovada, ainda não paga","Paga":"já debitada da verba","Sem custo":"não usa verba"};
 const mkHoje=()=>{const d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);};
-const mkFin=a=>a.fin||"Provisionada";
+const mkFinBruto=a=>a.fin||"Provisionada";
+const mkFin=a=>{const f=mkFinBruto(a);if(f==="Paga"||f==="Sem custo"||f==="Aprovada")return f;return MK_NA_VERBA.includes(a.status)?"Aprovada":"Aguardando aprovação";};
 const mkAberta=a=>a.status==="Em análise"||a.status==="A fazer"||a.status==="Em andamento";
 const mkAtrasada=a=>{const f=a.fim||a.inicio;return mkAberta(a)&&!!f&&f<mkHoje();};
 const mkChk=a=>{const L=Array.isArray(a.checklist)?a.checklist:[],h=mkHoje();return {L,n:L.length,f:L.filter(i=>i.feito).length,atr:L.filter(i=>!i.feito&&i.prazo&&i.prazo<h)};};
@@ -13518,7 +13522,7 @@ function vMkGrupo(a){
   return `<section class="bloco"><h2 class="sec">Pedidos deste grupo · ${R.F.length}</h2>
     <div class="metrics"><div class="metric"><span>Pedido</span><strong>${fmtK0(R.ped)}</strong><span class="meta">${R.F.length} eventos</span></div>
       <div class="metric" style="box-shadow:inset 0 0 0 2px var(--azul)"><span>Aprovado</span><strong>${fmtK0(R.apr)}</strong><span class="meta">${R.ped?pctTxt(R.apr/R.ped)+" do pedido":""}</span></div>
-      <div class="metric"><span>Em análise</span><strong>${fmtK0(R.ana)}</strong><span class="meta">reservado como provisionado</span></div>
+      <div class="metric"><span>Em análise</span><strong>${fmtK0(R.ana)}</strong><span class="meta">não desconta da verba</span></div>
       <div class="metric"><span>Aguardando decisão</span><strong>${fmtK0(R.pedPend)}</strong><span class="meta">${R.pend.length} pedidos${R.rec.length?` · ${R.rec.length} recusados`:""}</span></div></div>
     <div class="tab" style="margin-top:10px"><table class="sim-t fin-t"><thead><tr><th>Evento</th><th>Quando</th><th class="val">Pedido</th><th class="val">Aprovado</th><th>Situação</th></tr></thead><tbody>
       ${R.F.map(x=>`<tr><td><button class="link" data-a="mk-abrir" data-v="${x.id}">${esc(x.titulo)}</button><br><span class="meta">${esc(x.local||"")}</span></td><td>${x.inicio?mkData(x.inicio)+(x.fim&&x.fim!==x.inicio?" a "+mkData(x.fim):""):"—"}</td><td class="val">${fmtK0(x.verba_pedida)}</td><td class="val">${mkFoiAprov(x)?fmtK0(mkCusto(x)):x.status==="Em análise"?`<span class="meta">${fmtK0(mkCusto(x))} reservado</span>`:"—"}</td><td>${st(x)}</td></tr>`).join("")}
@@ -13535,7 +13539,7 @@ document.addEventListener("submit",async ev=>{const f=ev.target;if(!f||f.id!=="f
   [...f.querySelectorAll("button")].forEach(b=>b.disabled=true);let ok=0;
   for(const x of R.pend){const v=Math.round((Number(x.verba_pedida)||0)*pct)/100;
     const r=modo==="an"?await sb.rpc("mkt_em_analise",{p_id:x.id,p_valor:v,p_obs:obs}):await sb.rpc("mkt_decidir",{p_id:x.id,p_ok:true,p_valor:v,p_obs:obs});if(!r.error)ok++;}
-  S.mk=null;await carregarMkt();carregarMkCard(a.id);aviso(modo==="an"?`${ok} pedidos em análise, com ${pct}% reservado na verba.`:`${ok} pedidos aprovados com ${pct}% do valor pedido.`);},true);
+  S.mk=null;await carregarMkt();carregarMkCard(a.id);aviso(modo==="an"?`${ok} pedidos em análise, com ${pct}% indicado (não desconta até aprovar).`:`${ok} pedidos aprovados com ${pct}% do valor pedido.`);},true);
 
 function mkDecisaoHTML(a){
   if(!ehMkt()||a.agrupador||a.status==="Solicitada"||a.status==="Em análise")return "";
@@ -13545,12 +13549,12 @@ function mkDecisaoHTML(a){
     <form id="f-mk-sit" class="mk-dec-f"><input id="msit_v" inputmode="decimal" aria-label="Verba (R$)" value="${a.valor_prev?esc(String(a.valor_prev).replace(".",",")):""}" placeholder="Verba (R$)"><input id="msit_o" maxlength="300" placeholder="Motivo (opcional)" aria-label="Motivo">
     ${aprov?"":`<button class="btn" type="submit" data-s="aprovar">Aprovar</button>`}<button class="btn sec" type="submit" data-s="analise">${a.status==="Pausada"?"Retomar (em análise)":"Voltar para em análise"}</button>${a.status!=="Pausada"&&a.status!=="Concluída"?`<button class="btn sec" type="submit" data-s="pausar">Pausar</button>`:""}${a.status!=="Recusada"?`<button class="btn sec perigo-t" type="submit" data-s="recusar">Recusar</button>`:""}</form></div>
     ${a.status==="Pausada"&&a.decisao_obs?`<p class="meta" style="margin:6px 0 0"><strong>Motivo da pausa:</strong> ${esc(a.decisao_obs)}</p>`:""}
-    <p class="meta" style="margin:6px 0 0">Situação e financeiro são separados. Pausada = adiada porque depende de uma situação específica; o valor continua reservado. Provisionada = valor reservado na verba, ainda sem aprovação. Aprovada = compromisso assumido. Paga = já saiu da verba. Cada mudança fica registrada nos comentários.</p></section>`;
+    <p class="meta" style="margin:6px 0 0">Situação e financeiro são separados. Pausada = adiada porque depende de uma situação específica; não desconta da verba. Aguardando aprovação = em análise, não desconta da verba. Aprovada (A fazer em diante) = compromisso assumido. Paga = já saiu da verba. Cada mudança fica registrada nos comentários.</p></section>`;
 }
 document.addEventListener("submit",async ev=>{const f=ev.target;if(!f||f.id!=="f-mk-sit")return;ev.preventDefault();ev.stopImmediatePropagation();if(!ehMkt())return;
   const s=(ev.submitter&&ev.submitter.dataset.s)||"aprovar";const v=mkNum(f.querySelector("#msit_v").value);const o=f.querySelector("#msit_o").value.trim()||null;
   const {error}=await sb.rpc("mkt_situacao",{p_id:S.mkSel,p_acao:s,p_valor:v||null,p_obs:o});if(error){aviso("Não foi possível registrar.");return;}
-  S.mk=null;await carregarMkt();carregarMkCard(S.mkSel);aviso(s==="aprovar"?"Aprovada. A verba passou para aprovada.":s==="analise"?"Voltou para em análise, com a verba provisionada.":s==="pausar"?"Pausada. O valor continua reservado na verba como provisionado.":"Recusada. Saiu da verba.");},true);
+  S.mk=null;await carregarMkt();carregarMkCard(S.mkSel);aviso(s==="aprovar"?"Aprovada. A verba passou para aprovada.":s==="analise"?"Voltou para em análise. Saiu da verba até ser aprovada.":s==="pausar"?"Pausada. Não desconta da verba enquanto estiver pausada.":"Recusada. Saiu da verba.");},true);
 /* ---------- Ações: fonte da verba (Marketing ou verba do canal no Conecta) ---------- */
 const MK_FONTES_MKT=["Marketing (Eventos)","Marketing (Publicidade e Propaganda)"];
 const MK_FONTES=[...MK_FONTES_MKT,"IGDB do canal (Conecta)","Bônus de Performance do canal (Conecta)"];
@@ -13644,7 +13648,7 @@ function mkFormHTML(a){
     ${mkArqCampo("mk_arqs")}
     <div class="mk-so-tarefa"><label for="mk_entrega">Entrega${inf("O que sai desta tarefa: o link do vídeo, o PDF do plano, a data em que foi publicado. É o registro de que a tarefa foi feita, no lugar da medição de vendas das ações.")}</label><textarea id="mk_entrega" rows="2" maxlength="1000" placeholder="Ex.: plano de dezembro aprovado e publicado; link do vídeo final">${esc((a.resultado&&a.resultado.entrega)||"")}</textarea></div>
     <label class="check mk-so-tarefa"><input type="checkbox" id="mk_temcusto" data-a="mk-custo" ${C0?"checked":""}> Esta tarefa tem custo <span class="meta">(produção, fornecedor, compra)</span></label>
-    <div class="mk-custo"><div class="dupla"><div><label for="mk_fin">Situação financeira</label><select id="mk_fin">${MK_FIN.map(t=>`<option ${t===mkFin(a)?"selected":""}>${t}</option>`).join("")}</select><span class="meta">Provisionada: reservada · Aprovada: a pagar · Paga: já debitada da verba</span></div>
+    <div class="mk-custo"><div class="dupla"><div><label for="mk_fin">Situação financeira</label><select id="mk_fin">${MK_FIN.map(t=>`<option value="${t}" ${t===(mkFin(a)==="Aguardando aprovação"?"Provisionada":mkFin(a))?"selected":""}>${MK_FIN_ROT(t)}</option>`).join("")}</select><span class="meta">Aguardando aprovação: não desconta · Aprovada: a pagar · Paga: já debitada da verba</span></div>
       <div><label for="mk_pg">Pago em</label><input id="mk_pg" type="date" value="${esc(a.pago_em||"")}"></div></div>
     ${mkLinhas(a).length?`<p class="meta" style="margin:0"><strong>Os valores abaixo ficam travados porque vêm dos custos lançados no cartão da ação.</strong> Para mudar, abra o cartão e edite o custo na lista de custos.</p>`:""}<div class="dupla"><div><label for="mk_vp">Valor previsto (R$)</label><input id="mk_vp" inputmode="decimal" ${mkLinhas(a).length?"readonly":""} value="${a.valor_prev?esc(String(a.valor_prev).replace(".",",")):""}"></div>
       <div><label for="mk_vr">Valor realizado (R$)</label><input id="mk_vr" inputmode="decimal" ${mkLinhas(a).length?"readonly":""} value="${a.valor_real?esc(String(a.valor_real).replace(".",",")):""}"><span class="meta">Preencha quando a ação tiver custo fechado.</span></div></div></div>
@@ -13679,7 +13683,7 @@ function vAcoesSolic(){
     return `<div class="filtros" style="margin:4px 0 0">${op.map(([k,t,n])=>`<button class="chip" data-a="mk-sol-f" data-v="${k}" aria-pressed="${F===k}">${t} · ${n}</button>`).join("")}</div>`;})()}
   ${(!S.mkSolF||S.mkSolF==="ag")?bl(g?"Aguardando sua análise":"Aguardando o Marketing",ag,"Nada aguardando."):""}
   ${(!S.mkSolF&&an.length)||S.mkSolF==="an"?bl(g?"Em análise pelo Marketing · já no quadro, etapa Em análise":"Em análise pelo Marketing",an,"Nada em análise."):""}
-  ${(!S.mkSolF&&pz.length)||S.mkSolF==="pz"?bl("Pausadas · o valor segue reservado na verba",pz,"Nenhuma pausada."):""}
+  ${(!S.mkSolF&&pz.length)||S.mkSolF==="pz"?bl("Pausadas · não descontam da verba",pz,"Nenhuma pausada."):""}
   ${!S.mkSolF||S.mkSolF==="ok"?bl("Aprovadas",ok,"Nenhuma aprovada ainda."):""}
   ${(!S.mkSolF&&nao2.length)||S.mkSolF==="no"?bl("Recusadas e canceladas",nao2,"Nenhuma."):""}`;
 }
@@ -13772,7 +13776,7 @@ function mkPainelHTML(a){
       ${pn==="aprovar"&&!semL.length?`<details><summary class="meta" style="cursor:pointer">Incluir bonificação em sementes</summary><div class="mk-custo-l" style="margin-top:6px"><div><label for="md_sc">Cultivar</label><select id="md_sc"><option value="">Sem bonificação</option>${MK_SEM_CULT.map(c=>`<option>${c}</option>`).join("")}</select></div><div><label for="md_sf">Para quê</label><select id="md_sf">${MK_SEM_FIN.map(c=>`<option>${c}</option>`).join("")}</select></div><div><label for="md_sk">Quantidade (kg)</label><input id="md_sk" inputmode="numeric" placeholder="Ex.: 50"></div></div></details>`:""}`
     :`<div><label for="md_obs">${pn==="pausar"?"Do que ela depende para seguir":"Motivo da recusa"} (opcional)</label><input id="md_obs" maxlength="500" placeholder="${pn==="pausar"?"Ex.: aguardando confirmação da data":"Ex.: fora do foco da safra"}"></div>`}
     <div class="acoes" style="margin:0"><button class="btn${pn==="recusar"?" perigo":""}" type="submit">${{aprovar:"Confirmar aprovação",analise:"Confirmar: Em análise",pausar:"Confirmar pausa",recusar:"Confirmar recusa"}[pn]}</button><button class="btn sec" type="button" data-a="mk-pn" data-v="">Cancelar</button></div>
-    <p class="meta" style="margin:0">${{aprovar:"A ação vai para A fazer e a verba fica aprovada.",analise:"A ação fica na etapa Em análise, com o valor reservado (provisionado).",pausar:"A ação sai da fila de decisão e o valor continua reservado na verba.",recusar:"A ação sai do quadro e da verba. Quem pediu vê o motivo."}[pn]}</p></form>`;
+    <p class="meta" style="margin:0">${{aprovar:"A ação vai para A fazer e a verba fica aprovada.",analise:"A ação fica na etapa Em análise. Não desconta da verba até ser aprovada.",pausar:"A ação sai da fila de decisão e não desconta da verba.",recusar:"A ação sai do quadro e da verba. Quem pediu vê o motivo."}[pn]}</p></form>`;
   return `<section class="bloco mk-pn"><ol class="mk-etapas">${passos}</ol>${lado}
     ${a.decidido_nome?`<p class="meta" style="margin:0">Última decisão: ${esc(a.decidido_nome)} em ${fmtDataHora(a.decidido_em)}</p>`:""}
     <div class="acoes mk-pn-b">${pri}</div>${conf}${mais}</section>`;
@@ -13801,7 +13805,7 @@ function mkSolBlocoHTML(a){
     ${a.brindes_pedidos?`<p style="margin:4px 0 0"><strong>Brindes pedidos:</strong> ${esc(a.brindes_pedidos)}</p>`:""}
     ${a.status==="Solicitada"||(a.status==="Em análise"&&g)?(g?`<p class="meta" style="margin:8px 0 0">Decida pelo painel no topo do cartão: Aprovar, Pausar ou Recusar.</p>`:`<div class="nota-admin" style="margin-top:8px">Aguardando análise do Marketing. Use os comentários abaixo para conversar e os anexos para mandar orçamento ou proposta.${eu?` <button class="link perigo" data-a="mk-sol-canc" data-v="${a.id}">Cancelar solicitação</button>`:""}</div>`)
     :a.status==="Em análise"?`<div class="nota-admin" style="margin-top:8px">Em análise pelo Marketing${a.decidido_nome?" ("+esc(a.decidido_nome)+")":""} desde ${fmtDataHora(a.decidido_em||a.atualizado_em)}. A decisão final sai depois da análise; acompanhe pelos comentários.</div>`
-    :a.status==="Pausada"?`<div class="nota-admin" style="margin-top:8px">Pausada pelo Marketing${a.decidido_nome?" ("+esc(a.decidido_nome)+")":""} em ${fmtDataHora(a.decidido_em||a.atualizado_em)}${a.decisao_obs?": "+esc(a.decisao_obs):"."} A ação depende de uma situação específica; o valor continua reservado na verba.${g?" Para retomar ou aprovar, use o bloco de decisão abaixo.":""}</div>`
+    :a.status==="Pausada"?`<div class="nota-admin" style="margin-top:8px">Pausada pelo Marketing${a.decidido_nome?" ("+esc(a.decidido_nome)+")":""} em ${fmtDataHora(a.decidido_em||a.atualizado_em)}${a.decisao_obs?": "+esc(a.decisao_obs):"."} A ação depende de uma situação específica; enquanto isso, não desconta da verba.${g?" Para retomar ou aprovar, use o bloco de decisão abaixo.":""}</div>`
     :a.status==="Recusada"?`<div class="nota-admin" style="margin-top:8px">Recusada por ${esc(a.decidido_nome||"")} em ${fmtDataHora(a.decidido_em)}${a.decisao_obs?": "+esc(a.decisao_obs):"."}</div>`
     :a.status==="Cancelada"?`<div class="nota-admin" style="margin-top:8px">Solicitação cancelada.</div>`
     :`<div class="nota-admin" style="margin-top:8px">Aprovada por ${esc(a.decidido_nome||"")} em ${fmtDataHora(a.decidido_em)} com verba de ${fmtK0(a.valor_prev)}${a.decisao_obs?". "+esc(a.decisao_obs):"."}</div>`}
@@ -13867,7 +13871,7 @@ function vMkFila(A){
   const blocos=MK_FONTES_MKT.map(f=>{const C=mkContaDe(f);if(!C.length)return "";const livre=C.reduce((t,c)=>t+(mkSaldoConta(c)||0),0);
     const X=A.filter(a=>mkFonteMkt(a)===f),firme=X.filter(a=>["Aprovada","Paga"].includes(mkFin(a))).reduce((t,a)=>t+mkCusto(a),0);
     const disp=livre-firme;
-    const F=X.filter(a=>a.status==="Em análise"&&mkFin(a)==="Provisionada").map(a=>({a,s:mkScore(a.matriz),v:mkCusto(a)}));
+    const F=X.filter(a=>a.status==="Em análise"&&mkFin(a)==="Aguardando aprovação").map(a=>({a,s:mkScore(a.matriz),v:mkCusto(a)}));
     if(!F.length)return "";
     const ok=x=>x.s&&x.s.rec!=="Nota incompleta";
     F.sort((x,y)=>(ok(y)-ok(x))||((y.s&&y.s.sc||0)-(x.s&&x.s.sc||0))||(x.v-y.v));
@@ -13882,8 +13886,8 @@ function vMkFila(A){
   if(!blocos)return "";
   return `<section class="bloco"><h2 class="sec">Fila de decisão · o que cabe na verba</h2>
   <p class="sub" style="margin:0 0 6px">As ações em análise em ordem de nota da matriz (empate: a mais barata primeiro). O valor vai somando de cima para baixo até acabar o saldo de cada conta, já descontado o que foi aprovado e pago. É uma sugestão para decidir; quem aprova continua sendo o Marketing.</p>${blocos}</section>`;}
-function vMkPorConta(A){const L=MK_FONTES_MKT.map(f=>{const C=mkContaDe(f),v=C.reduce((t,c)=>t+(mkSaldoConta(c)||0),0),X=A.filter(a=>mkFonteMkt(a)===f),sf=k=>X.filter(a=>mkFin(a)===k).reduce((t,a)=>t+mkCusto(a),0);const pag=sf("Paga"),apr=sf("Aprovada"),prov=sf("Provisionada");return {f,v,n:X.length,pag,apr,prov,saldo:v-pag-apr-prov,tem:C.length>0,semSaldo:C.length>0&&C.every(c=>mkSaldoConta(c)==null)};});
-  return `<div class="tab" style="margin-top:10px"><table class="sim-t fin-t"><thead><tr><th>Fonte da verba</th><th class="val">Saldo da conta</th><th class="val">Ações</th><th class="val">Pago</th><th class="val">Aprovado</th><th class="val">Provisionado</th><th class="val">Sobra</th></tr></thead><tbody>${L.map(x=>`<tr><td>${esc(x.f)}</td><td class="val">${!x.tem?'<span class="meta">sem conta</span>':x.semSaldo?'<span class="meta">a informar</span>':fmtK0(x.v)}</td><td class="val">${x.n}</td><td class="val">${fmtK0(x.pag)}</td><td class="val">${fmtK0(x.apr)}</td><td class="val">${fmtK0(x.prov)}</td><td class="val" style="${x.saldo<0?"color:#c0392b;font-weight:600":""}">${fmtK0(x.saldo)}</td></tr>`).join("")}</tbody></table></div>
+function vMkPorConta(A){const L=MK_FONTES_MKT.map(f=>{const C=mkContaDe(f),v=C.reduce((t,c)=>t+(mkSaldoConta(c)||0),0),X=A.filter(a=>mkFonteMkt(a)===f),sf=k=>X.filter(a=>mkFin(a)===k).reduce((t,a)=>t+mkCusto(a),0);const pag=sf("Paga"),apr=sf("Aprovada"),prov=sf("Aguardando aprovação");return {f,v,n:X.length,pag,apr,prov,saldo:v-pag-apr,tem:C.length>0,semSaldo:C.length>0&&C.every(c=>mkSaldoConta(c)==null)};});
+  return `<div class="tab" style="margin-top:10px"><table class="sim-t fin-t"><thead><tr><th>Fonte da verba</th><th class="val">Saldo da conta</th><th class="val">Ações</th><th class="val">Pago</th><th class="val">Aprovado</th><th class="val">Aguardando aprovação</th><th class="val">Sobra</th></tr></thead><tbody>${L.map(x=>`<tr><td>${esc(x.f)}</td><td class="val">${!x.tem?'<span class="meta">sem conta</span>':x.semSaldo?'<span class="meta">a informar</span>':fmtK0(x.v)}</td><td class="val">${x.n}</td><td class="val">${fmtK0(x.pag)}</td><td class="val">${fmtK0(x.apr)}</td><td class="val">${fmtK0(x.prov)}</td><td class="val" style="${x.saldo<0?"color:#c0392b;font-weight:600":""}">${fmtK0(x.saldo)}</td></tr>`).join("")}</tbody></table></div>
   <p class="meta" style="margin:4px 0 0">Cada ação desconta da conta escolhida em "Fonte da verba" no cartão. A conta é ligada pela descrição: "Eventos" ou "Publicidade". Brindes (conta 1221) ficam no Painel de brindes.</p>`;}
 function mkVcLer(){const C=S.mkVerbaEd||[],g=id=>{const e=document.getElementById(id);return e?e.value.trim():"";},nn=id=>{const t=g(id);return t===""?null:mkNum(t);};return C.map((c,i)=>{const x={num:g("vc_num_"+i),conta:g("vc_ct_"+i),cc:g("vc_cc_"+i),projeto:g("vc_pj_"+i),orcado:nn("vc_o_"+i),gasto_antes:nn("vc_g_"+i)};if(C[i]&&C[i].sub)x.sub=C[i].sub;x.valor=mkSaldoConta(x);return x;});}
 function vAcoesCal(){
@@ -13907,7 +13911,7 @@ function vAcoesCal(){
   return `<div><h1 class="titulo">Calendário de ações</h1><p class="sub">As ações pela data. Eventos de até ${MK_CAL_MAX} dias aparecem nos dias; períodos longos ficam na faixa abaixo do calendário. A cor mostra a situação financeira: amarelo provisionada, azul aprovada, verde paga, cinza sem custo. Borda vermelha: atrasada.</p></div>
   ${ppHTML()}
   <div class="mk-barra"><button class="btn sec" data-a="mk-mes" data-v="${mv(-1)}" aria-label="Mês anterior">‹</button><strong style="align-self:center;min-width:150px;text-align:center">${esc(nomeMes)}</strong><button class="btn sec" data-a="mk-mes" data-v="${mv(1)}" aria-label="Próximo mês">›</button><button class="link" data-a="mk-mes" data-v="${h.slice(0,7)}">hoje</button>
-    <div class="filtros" style="margin:0">${["Todas",...MK_FIN,"Atrasadas"].map(t=>`<button class="chip" data-a="mk-calf" data-v="${t}" aria-pressed="${t===ff}">${t}</button>`).join("")}</div>${g?`<button class="btn" data-a="mk-nova">+ Nova ação</button>`:""}</div>
+    <div class="filtros" style="margin:0">${["Todas","Aguardando aprovação","Aprovada","Paga","Sem custo","Atrasadas"].map(t=>`<button class="chip" data-a="mk-calf" data-v="${t}" aria-pressed="${t===ff}">${t}</button>`).join("")}</div>${g?`<button class="btn" data-a="mk-nova">+ Nova ação</button>`:""}</div>
   <div class="mk-cal"><div class="mk-sem">${["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"].map(x=>`<span>${x}</span>`).join("")}</div><div class="mk-grade">${cel.join("")}</div></div>
   ${perHTML}
   <section class="bloco"><h2 class="sec">No mês · ${doMes.length} ${doMes.length===1?"ação":"ações"}${g?" · "+fmtK0(doMes.reduce((t,a)=>t+mkCusto(a),0)):""}</h2>
@@ -13921,8 +13925,8 @@ function mkLinhaHTML(a){const c=mkChk(a),g=ehMkt();
     ${g?`<strong class="val">${fmtK0(mkCusto(a))}</strong>`:""}</div>`;}
 const MK_ETAPAS=[
   {k:"sol",t:"Solicitadas",cor:"cinza",d:"Pedidos que chegaram (de RCs, comerciais ou revendas) e o Marketing ainda não analisou. Não reservam verba.",f:a=>a.status==="Solicitada"},
-  {k:"ana",t:"Em análise",cor:"amarelo",d:"O Marketing está avaliando. O valor fica reservado na verba até a decisão, mas ainda não está aprovado.",f:a=>a.status==="Em análise"},
-  {k:"pau",t:"Pausadas",cor:"cinza",d:"Adiadas porque dependem de uma situação específica. O valor continua reservado na verba até a ação ser retomada, aprovada ou recusada.",f:a=>a.status==="Pausada"},
+  {k:"ana",t:"Em análise",cor:"amarelo",d:"O Marketing está avaliando. Ainda não desconta da verba: só entra quando for aprovada.",f:a=>a.status==="Em análise"},
+  {k:"pau",t:"Pausadas",cor:"cinza",d:"Adiadas porque dependem de uma situação específica. Não desconta da verba enquanto estiver pausada.",f:a=>a.status==="Pausada"},
   {k:"apr",t:"Aprovadas, a realizar",cor:"azul",d:"Aprovadas pelo Marketing e com data marcada (a fazer ou em andamento). O valor é compromisso assumido.",f:a=>a.status==="A fazer"||a.status==="Em andamento"},
   {k:"rea",t:"Realizadas",cor:"verde",d:"A ação já aconteceu. O valor sai da verba quando o pagamento é marcado como pago.",f:a=>a.status==="Concluída"}];
 /* ===== Uso da verba: rosca gerencial da verba de Marketing e da verba dos canais (IGDB + Bônus de Performance) ===== */
@@ -13935,12 +13939,12 @@ function uvLegenda(fat,base){return `<div class="uv-leg">${fat.filter(x=>x.v>0).
 const uvCurto=v=>{v=Number(v)||0;const a=Math.abs(v);return "R$ "+(a>=1e6?(v/1e6).toLocaleString("pt-BR",{maximumFractionDigits:2})+" mi":a>=1e3?Math.round(v/1e3).toLocaleString("pt-BR")+" mil":Math.round(v).toLocaleString("pt-BR"));};
 function vUsoVerba(){
   if(!S.mk)return "";if(!S.md&&typeof carregarMidia==="function")carregarMidia();
-  const modo=S.uvModo||"todo";
+  const modo=S.uvModo||"firme";
   const vb=S.mkVerba||{},C=mkContas();const orcC=C.reduce((t,c)=>t+(Number(c.orcado)||0),0);const base=Number(vb.grupo_orcado)||orcC;
-  const A=S.mk.filter(a=>mkConta(a)&&mkVerbaMkt(a)&&mkDaSafra(a)&&(modo==="todo"||["Aprovada","Paga"].includes(mkFin(a))));
+  const A=S.mk.filter(a=>mkConta(a)&&mkVerbaMkt(a)&&mkDaSafra(a)&&(modo==="todo"||mkFin(a)!=="Aguardando aprovação"));
   const porT={};A.forEach(a=>{const k=acaoTipoNorm(a.tipo)||"Outros";porT[k]=(porT[k]||0)+mkCusto(a);});
   const fat=[];
-  const pub=C.find(c=>mkEhPub(c));const md=pub?mkMidia(pub):0,mp=pub&&modo==="todo"?mkMidiaProj(pub):0;
+  const pub=C.find(c=>mkEhPub(c));const md=pub?mkMidia(pub):0,mp=pub?mkMidiaProj(pub):0;
   if(md)fat.push({k:"Mídia digital · Meta Ads",v:md,cor:"#00A8E2",d:"já gasta na safra"});
   if(mp)fat.push({k:"Mídia digital · projetada",v:mp,cor:"#00A8E2",claro:true,d:"verba diária atual até 30/06/2027"});
   C.forEach(c=>{(Array.isArray(c.sub)?c.sub:[]).forEach(x=>{if(!x.midia&&Number(x.gasto)>0)fat.push({k:x.nome,v:Number(x.gasto),cor:"#7FD3F0"});});});
@@ -13961,11 +13965,11 @@ function vUsoVerba(){
   const fatC=Object.entries(pt).map(([k,o])=>({k,v:o.ig+o.bp,ig:o.ig,bp:o.bp})).filter(x=>x.v>0).sort((a,b)=>b.v-a.v).map(x=>({...x,cor:CC[q++%CC.length],d:[x.ig?"IGDB "+fmtK0(x.ig):"",x.bp?"bônus "+fmtK0(x.bp):""].filter(Boolean).join(" · ")}));
   fatC.forEach(x=>{tIG+=x.ig;tBP+=x.bp;});const usC=tIG+tBP,potC=mIG+mBP;
   const fatCL=potC>usC?[...fatC,{k:"Ainda sem plano de ação",v:potC-usC,cor:"#e6eaee",d:"IGDB + bônus na meta, sem PGD"}]:fatC;
-  const tog=(campo,val,t)=>`<button class="chip" data-a="uv-modo" data-k="${campo}" data-v="${val}" aria-pressed="${(S[campo]||"todo")===val}">${t}</button>`;
+  const tog=(campo,val,t)=>`<button class="chip" data-a="uv-modo" data-k="${campo}" data-v="${val}" aria-pressed="${(S[campo]||(campo==="uvModo"?"firme":"todo"))===val}">${t}</button>`;
   return `<section class="bloco uv" style="grid-template-columns:minmax(0,1fr)"><h2 class="sec">Onde a verba está sendo usada${inf("Visão gerencial da safra. A rosca mostra para onde foi ou vai cada real: mídia, eventos, dias de campo, feiras e as outras frentes. O que sobra aparece em cinza claro.")}</h2>
    <div class="uv-g">
     <div class="uv-card"><div class="uv-h"><strong>Verba de Marketing · safra ${esc(mkSafra)}</strong><span class="meta">${esc(vb.grupo_nome||"Orçamento")} · ${fmtK0(base)}</span></div>
-      <div class="uv-tog">${tog("uvModo","todo","Com o que está em análise")}${tog("uvModo","firme","Só pago e aprovado")}</div>
+      <div class="uv-tog">${tog("uvModo","firme","Pago e aprovado")}${tog("uvModo","todo","Se aprovar o que está em análise")}</div>
       <div class="uv-corpo">${uvRosca(fatL,base,uvCurto(usado),base?pctTxt(usado/base).replace(/,(\d)\d%/,",$1%")+" da verba":"")}${uvLegenda(fatL,Math.max(base,usado))}</div>
       <div class="uv-kpis"><div><span>Usado e comprometido</span><strong>${fmtK0(usado)}</strong></div><div><span>${livre<0?"Acima da verba":"Livre"}</span><strong style="${livre<0?"color:var(--vermelho)":""}">${fmtK0(Math.abs(livre))}</strong></div>${top?`<div><span>Maior frente</span><strong style="font-size:15px">${esc(top.k)}</strong><span class="meta">${base?pctTxt(top.v/base).replace(/,(\d)\d%/,",$1%")+" da verba":""}</span></div>`:""}</div>
       ${livre<0?`<p class="meta" style="margin:0;color:var(--vermelho)"><strong>O comprometido passa a verba em ${fmtK0(-livre)}.</strong> A rosca mostra a divisão sobre o total usado.</p>`:""}</div>
@@ -13982,7 +13986,7 @@ function vAcoesGestao(){
   const T=S.mk.filter(a=>daSafra(a)&&a.status!=="Cancelada"&&a.status!=="Recusada");
   const din=a=>a.status==="Solicitada"?(Number(a.verba_pedida)||Number(a.valor_prev)||0):mkCusto(a);
   const AV=T.filter(a=>mkConta(a)&&mkVerbaMkt(a));const sf=f=>AV.filter(a=>mkFin(a)===f).reduce((t,a)=>t+mkCusto(a),0);
-  const pag=sf("Paga"),apr=sf("Aprovada"),res=sf("Provisionada"),livre=V-pag-apr-res;
+  const pag=sf("Paga"),apr=sf("Aprovada"),res=sf("Aguardando aprovação"),livre=V-pag-apr;
   const bon=mkBonifResumo(T.filter(mkConta));const canal=T.filter(a=>mkConta(a)&&!mkVerbaMkt(a));
   const pct=x=>V>0?Math.max(0,Math.min(100,x/V*100)):0;
   const atr=T.filter(mkAtrasada);const tAtr=T.flatMap(a=>mkChk(a).atr.map(i=>({a,i})));
@@ -13990,7 +13994,7 @@ function vAcoesGestao(){
   const linha=a=>{const sem=mkSemTotal(a);return `<tr><td><button class="link" data-a="mk-abrir" data-v="${a.id}" style="text-align:left">${esc(a.titulo)}</button>${mkAtrasada(a)?` ${stTag("Atrasada","vermelho")}`:""}${!mkVerbaMkt(a)?` ${stTag("Verba do canal","cinza")}`:""}</td><td>${a.inicio?mkData(a.inicio):"sem data"}</td><td>${esc(a.responsavel_nome||"—")}</td><td>${a.status==="Solicitada"?`<span class="meta">pedido</span>`:stTag(mkFin(a),MK_FIN_COR[mkFin(a)])}</td><td class="val">${fmtK0(din(a))}</td><td class="val">${sem?`<span class="meta">${fmtK0(sem)}</span>`:"—"}</td></tr>`;};
   const tabela=xs=>{const soltas=xs.filter(a=>!a.mae_id),grp={};xs.filter(a=>a.mae_id).forEach(a=>{(grp[a.mae_id]=grp[a.mae_id]||[]).push(a);});
     const ord=L=>L.slice().sort((a,b)=>String(a.inicio||"9").localeCompare(String(b.inicio||"9")));
-    return `<div class="tab"><table class="sim-t fin-t"><thead><tr><th>Ação</th><th>Data</th><th>Responsável</th><th>Financeiro${inf("Situação do dinheiro da ação. Provisionada: reservada na verba, ainda sem aprovação. Aprovada: aprovada, ainda não paga. Paga: já saiu da verba. Sem custo: não usa verba.")}</th><th class="val">Dinheiro</th><th class="val">Sementes${inf("Valor da bonificação em sementes, a preço de tabela. É só gerencial: não sai da verba em dinheiro.")}</th></tr></thead><tbody>
+    return `<div class="tab"><table class="sim-t fin-t"><thead><tr><th>Ação</th><th>Data</th><th>Responsável</th><th>Financeiro${inf("Situação do dinheiro da ação. Aguardando aprovação: em análise ou pausada, não desconta da verba. Aprovada: passou da análise (A fazer, Em andamento ou Concluída), ainda não paga. Paga: já saiu da verba. Sem custo: não usa verba.")}</th><th class="val">Dinheiro</th><th class="val">Sementes${inf("Valor da bonificação em sementes, a preço de tabela. É só gerencial: não sai da verba em dinheiro.")}</th></tr></thead><tbody>
       ${ord(soltas).map(linha).join("")}
       ${Object.entries(grp).map(([m,L])=>{const M=mae(+m);return `<tr class="mk-grp"><td colspan="6"><strong>Pedido agrupado:</strong> ${M?`<button class="link" data-a="mk-abrir" data-v="${M.id}">${esc(M.titulo)}</button>`:"—"} <span class="meta">· ${L.length} ${L.length===1?"evento nesta etapa":"eventos nesta etapa"} · ${fmtK0(L.reduce((t,a)=>t+din(a),0))}</span></td></tr>${ord(L).map(linha).join("")}`;}).join("")}
       </tbody></table></div>`;};
@@ -13999,17 +14003,17 @@ function vAcoesGestao(){
   const outras=S.mk.filter(a=>!a.agrupador&&mkConta(a)&&!mkDaSafra(a));const fora=S.mk.filter(a=>!a.agrupador&&(a.status==="Cancelada"||a.status==="Recusada"));
   const tile=(t,v,m,tip,st)=>`<div class="metric" ${st?`style="${st}"`:""}><span>${t}${inf(tip)}</span><strong>${fmtK0(v)}</strong><span class="meta">${m}</span></div>`;
   return `<div><h1 class="titulo">Gestão das ações · safra ${mkSafra}</h1>
-    <p class="sub">Como ler: cada ação passa por quatro etapas: <strong>solicitada → em análise → aprovada → realizada</strong>. Uma ação também pode ficar <strong>pausada</strong> quando depende de algo específico; o valor dela segue reservado. A verba em dinheiro é uma coisa; as sementes da bonificação são outra, só para acompanhamento, e não descontam da verba. Pedidos agrupados, como os eventos de um RC, aparecem juntos, mas cada evento conta separado.</p></div>
+    <p class="sub">Como ler: cada ação passa por quatro etapas: <strong>solicitada → em análise → aprovada → realizada</strong>. Uma ação também pode ficar <strong>pausada</strong> quando depende de algo específico; o valor dela não desconta da verba enquanto estiver pausada. Só desconta o que passou da análise (A fazer, Em andamento ou Concluída). A verba em dinheiro é uma coisa; as sementes da bonificação são outra, só para acompanhamento, e não descontam da verba. Pedidos agrupados, como os eventos de um RC, aparecem juntos, mas cada evento conta separado.</p></div>
   <section class="bloco" style="grid-template-columns:minmax(0,1fr)"><h2 class="sec">1. Verba de Marketing em dinheiro${inf("Só ações pagas com a verba de Marketing desta safra (julho de 2026 a junho de 2027). Ações pagas com IGDB ou bônus das revendas não entram aqui.")}</h2>
-    <div class="mk-barra-verba" role="img" aria-label="Uso da verba"><i style="width:${pct(pag)}%;background:#2E8B57" title="Pago"></i><i style="width:${pct(apr)}%;background:#0090D0" title="Aprovado, a pagar"></i><i style="width:${pct(res)}%;background:#E0A800" title="Reservado em análise"></i></div>
-    <div class="mk-leg"><span><i style="background:#2E8B57"></i>Pago</span><span><i style="background:#0090D0"></i>Aprovado, a pagar</span><span><i style="background:#E0A800"></i>Reservado (em análise)</span><span><i style="background:#dfe5ea"></i>Livre</span></div>
+    <div class="mk-barra-verba" role="img" aria-label="Uso da verba"><i style="width:${pct(pag)}%;background:#2E8B57" title="Pago"></i><i style="width:${pct(apr)}%;background:#0090D0" title="Aprovado, a pagar"></i></div>
+    <div class="mk-leg"><span><i style="background:#2E8B57"></i>Pago</span><span><i style="background:#0090D0"></i>Aprovado, a pagar</span><span><i style="background:#dfe5ea"></i>Livre</span></div>
     <div class="metrics" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
       ${tile("Verba da safra",V,`<button class="link" data-a="pag" data-v="acoes-painel">editar e ver cenários</button>`,"Valor total que o Marketing tem para as ações desta safra.")}
       ${tile("Pago",pag,V?pctTxt(pag/V)+" da verba":"","Já saiu da verba: o pagamento foi feito.")}
       ${tile("Aprovado, a pagar",apr,V?pctTxt(apr/V)+" da verba":"","O Marketing aprovou e a Barenbrug se comprometeu a pagar, mas o pagamento ainda não saiu.")}
-      ${tile("Reservado",res,(V?pctTxt(res/V)+" da verba":"")+(()=>{const pz=AV.filter(a=>a.status==="Pausada"&&mkFin(a)==="Provisionada");return pz.length?` · ${fmtK0(pz.reduce((t,a)=>t+mkCusto(a),0))} de ${pz.length} pausada${pz.length>1?"s":""}`:"";})(),"Valor das ações em análise ou pausadas, ainda sem aprovação financeira. Fica separado para não estourar a verba, mas pode cair se a ação for recusada.")}
+      ${tile("Aguardando aprovação",res,(V?(V-pag-apr-res<0?"se aprovar tudo, passa a verba em "+fmtK0(-(V-pag-apr-res)):"se aprovar tudo, sobram "+fmtK0(V-pag-apr-res)):"")+" · não desconta","Ações em análise ou pausadas. Não descontam da verba: só entram quando você aprova e a ação vai para A fazer.","box-shadow:inset 0 0 0 2px #E0A800")}
       ${(()=>{const bm=mkBonifResumo(AV).rs,tt=pag+apr+res+bm;return bm?tile("Dinheiro + bonificação",tt,V?`${pctTxt(tt/V)} da verba · ${tt>V?"passaria em "+fmtK0(tt-V):"sobraria "+fmtK0(V-tt)}`:"","Conta gerencial: dinheiro comprometido somado ao valor das sementes bonificadas nas ações da verba de Marketing. Mostra se, contando o produto, o total caberia na verba aprovada. O saldo oficial continua só em dinheiro.",tt>V?"box-shadow:inset 0 0 0 2px var(--vermelho)":""):"";})()}
-      ${tile("Livre para novas ações",livre,livre<0?"acima da verba":"verba − pago − a pagar − reservado","Quanto ainda dá para aprovar sem passar da verba, já descontando o que está reservado.",livre<0?"box-shadow:inset 0 0 0 2px var(--vermelho)":"box-shadow:inset 0 0 0 2px var(--amarelo)")}
+      ${tile("Livre para novas ações",livre,livre<0?"acima da verba":"verba − pago − aprovado","Quanto ainda dá para aprovar sem passar da verba. O que está em análise ou pausado não desconta.",livre<0?"box-shadow:inset 0 0 0 2px var(--vermelho)":"box-shadow:inset 0 0 0 2px var(--amarelo)")}
     </div>
     <p class="meta" style="margin:0">${bon.n?`Fora da verba em dinheiro: <strong>${fmtK0(bon.rs)}</strong> em sementes (${isNum(bon.kg)} kg, bonificação e áreas demonstrativas) em ${bon.n} ${bon.n===1?"ação":"ações"}, valor gerencial. `:""}${canal.length?`${canal.length} ${canal.length===1?"ação é paga":"ações são pagas"} com verba dos canais: ${fmtK0(canal.reduce((t,a)=>t+mkCusto(a),0))}.`:""}</p></section>
   ${vUsoVerba()}
@@ -14027,16 +14031,16 @@ function mkBonifResumo(L){const R={rs:0,kg:0,n:0,cult:{},fin:{},acoes:[]};L.forE
 function vMkBonifSec(L,V,comp,pagApr){if(!S.precosOk&&!S._mkPrecoBusy){S._mkPrecoBusy=1;carregarPrecos().then(()=>render());}const B=mkBonifResumo(L);if(!B.n)return "";
   const BM=mkBonifResumo(L.filter(mkVerbaMkt)),BC=B.rs-BM.rs;const tot=(comp||0)+BM.rs,dif=(V||0)-tot,tot2=(pagApr||0)+BM.rs;
   const pc=x=>V>0?Math.max(0,Math.min(100,x/V*100)):0;const estouro=tot>V&&V>0;
-  const cmp=V?`<div class="mk-bon-cmp"><h3 class="pgd-h" style="margin:0">Dinheiro + bonificação × verba aprovada${inf("Visão gerencial: soma o dinheiro comprometido (pago, aprovado e reservado) com o valor das sementes bonificadas nas ações da verba de Marketing, para saber se, contando o produto, o total ainda caberia na verba aprovada. Não muda o saldo da verba, que continua só em dinheiro.")}</h3>
+  const cmp=V?`<div class="mk-bon-cmp"><h3 class="pgd-h" style="margin:0">Dinheiro + bonificação × verba aprovada${inf("Visão gerencial: soma o dinheiro comprometido (pago, aprovado e o que aguarda aprovação) com o valor das sementes bonificadas nas ações da verba de Marketing, para saber se, contando o produto, o total ainda caberia na verba aprovada. Não muda o saldo da verba, que continua só em dinheiro.")}</h3>
     <div class="mk-barra-verba" style="height:16px"><i style="width:${pc(comp)}%;background:#0090D0" title="Dinheiro"></i><i style="width:${pc(BM.rs)}%;background:#E0A800" title="Bonificação"></i></div>
     <div class="mk-leg"><span><i style="background:#0090D0"></i>Dinheiro comprometido</span><span><i style="background:#E0A800"></i>Bonificação em sementes</span><span><i style="background:#dfe5ea"></i>Sobra da verba</span></div>
     <div class="metrics" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
       <div class="metric"><span>Verba aprovada</span><strong>${fmtK0(V)}</strong></div>
-      <div class="metric"><span>Dinheiro comprometido</span><strong>${fmtK0(comp)}</strong><span class="meta">pago, aprovado e reservado · ${pctTxt(comp/V)}</span></div>
+      <div class="metric"><span>Dinheiro comprometido</span><strong>${fmtK0(comp)}</strong><span class="meta">pago, aprovado e aguardando aprovação · ${pctTxt(comp/V)}</span></div>
       <div class="metric"><span>Bonificação, não descontada</span><strong>${fmtK0(BM.rs)}</strong><span class="meta">${isNum(BM.kg)} kg · ${pctTxt(BM.rs/V)} da verba</span></div>
       <div class="metric" style="box-shadow:inset 0 0 0 2px ${estouro?"var(--vermelho)":"#2E8B57"}"><span>Dinheiro + bonificação</span><strong>${fmtK0(tot)}</strong><span class="meta">${pctTxt(tot/V)} da verba · ${estouro?"passaria em "+fmtK0(-dif):"sobraria "+fmtK0(dif)}</span></div>
     </div>
-    <p class="meta" style="margin:0">${estouro?"Contando a bonificação, o total passa da verba aprovada.":"Mesmo contando a bonificação, o total fica dentro da verba aprovada."} Só com o já pago e aprovado (sem o reservado): ${fmtK0(tot2)}, ${pctTxt(tot2/V)} da verba.${BC>0?` As sementes de ações pagas com verba dos canais (${fmtK0(BC)}) ficam fora desta conta.`:""}</p></div>`:"";
+    <p class="meta" style="margin:0">${estouro?"Contando a bonificação, o total passa da verba aprovada.":"Mesmo contando a bonificação, o total fica dentro da verba aprovada."} Só com o já pago e aprovado (sem o que aguarda aprovação): ${fmtK0(tot2)}, ${pctTxt(tot2/V)} da verba.${BC>0?` As sementes de ações pagas com verba dos canais (${fmtK0(BC)}) ficam fora desta conta.`:""}</p></div>`:"";
   const lin=o=>Object.entries(o).sort((x,y)=>y[1].rs-x[1].rs).map(([k,x])=>`<tr><td>${esc(k)}</td><td class="val">${isNum(x.kg)} kg</td><td class="val">${fmtK0(x.rs)}</td></tr>`).join("");
   return `<section class="bloco"><h2 class="sec">Bonificação de produto · valor gerencial${inf("Soma das sementes lançadas como bonificação ou para área demonstrativa em todas as ações da safra (verba de Marketing e verba dos canais), a preço de tabela. É só para acompanhamento: não entra no comprometido nem tira do saldo da verba.")}</h2>
     <p class="sub" style="margin:0">${fmtK0(B.rs)} em ${isNum(B.kg)} kg de sementes, em ${B.n} ${B.n===1?"ação":"ações"}. Não consome a verba disponível.</p>
@@ -14047,13 +14051,13 @@ function vMkBonifSec(L,V,comp,pagApr){if(!S.precosOk&&!S._mkPrecoBusy){S._mkPrec
 function vAcoesPainel(){
   if(!S.mk)return `<div class="carregando">Carregando…</div>`;
   const V=mkVerbaTotal(),A=S.mk.filter(a=>mkConta(a)&&mkVerbaMkt(a)&&mkDaSafra(a)),ACAN=S.mk.filter(a=>mkConta(a)&&!mkVerbaMkt(a)&&mkDaSafra(a)),PROX=S.mk.filter(a=>mkConta(a)&&mkVerbaMkt(a)&&!mkDaSafra(a)&&mkSafraA(a)>mkSafra),SOL=S.mk.filter(a=>a.status==="Solicitada");
-  const prev=A.reduce((t,a)=>t+(Number(a.valor_prev)||0),0),real=A.reduce((t,a)=>t+(Number(a.valor_real)||0),0),comp=A.reduce((t,a)=>t+mkCusto(a),0),saldo=V-comp;
+  const prev=A.reduce((t,a)=>t+(Number(a.valor_prev)||0),0),real=A.reduce((t,a)=>t+(Number(a.valor_real)||0),0),comp=A.filter(a=>mkFin(a)!=="Aguardando aprovação").reduce((t,a)=>t+mkCusto(a),0),saldo=V-comp;
   const brv=Object.values(S.mkBrAcao||{}).reduce((t,v)=>t+v,0);
-  const sf=f=>A.filter(a=>mkFin(a)===f).reduce((t,a)=>t+mkCusto(a),0),vPag=sf("Paga"),vApr=sf("Aprovada"),vProv=sf("Provisionada");
-  const cen=[["Só o que já foi pago",vPag,"o que já saiu da verba"],["Pago + aprovado",vPag+vApr,"o que a Barenbrug já se comprometeu a pagar"],["Pago + aprovado + provisionado",vPag+vApr+vProv,"se tudo o que está planejado acontecer"]];
+  const sf=f=>A.filter(a=>mkFin(a)===f).reduce((t,a)=>t+mkCusto(a),0),vPag=sf("Paga"),vApr=sf("Aprovada"),vProv=sf("Aguardando aprovação");
+  const cen=[["Só o que já foi pago",vPag,"o que já saiu da verba"],["Pago + aprovado",vPag+vApr,"o que a Barenbrug já se comprometeu a pagar"],["Pago + aprovado + aguardando aprovação",vPag+vApr+vProv,"se você aprovar tudo o que está em análise e pausado"]];
   const por=k=>{const o={};A.forEach(a=>{const c=a[k]||"—";const x=o[c]||(o[c]={k:c,n:0,v:0});x.n++;x.v+=mkCusto(a);});return Object.values(o).sort((a,b)=>b.v-a.v);};
   const tab=(t,xs)=>`<div style="min-width:0"><h3 class="pgd-h">${t}</h3><div class="tab"><table class="sim-t fin-t"><thead><tr><th></th><th class="val">Ações</th><th class="val">Valor</th><th class="val">% da verba</th></tr></thead><tbody>${xs.map(x=>`<tr><td>${esc(x.k)}</td><td class="val">${x.n}</td><td class="val">${fmtK0(x.v)}</td><td class="val">${V?pctTxt(x.v/V):"—"}</td></tr>`).join("")}</tbody></table></div></div>`;
-  return `<div><h1 class="titulo">Verba e cenários · safra ${mkSafra}</h1><p class="sub">A verba é definida pelo Marketing. Cada ação conta pelo valor realizado; enquanto não houver, pelo valor previsto. Ações canceladas não entram.</p></div>
+  return `<div><h1 class="titulo">Verba e cenários · safra ${mkSafra}</h1><p class="sub">A verba é definida pelo Marketing. Só desconta da verba o que passou da análise: ações em A fazer, Em andamento ou Concluída. Em análise e pausadas ficam fora do saldo até você aprovar. Cada ação conta pelo valor realizado; enquanto não houver, pelo previsto.</p></div>
   ${vUsoVerba()}
   ${vMkVerbaContas(V)}${vMkPorConta(A)}${S.mkVerba&&S.mkVerba.atualizado_em?`<span class="meta">Atualizada em ${fmtDataHora(S.mkVerba.atualizado_em)}</span>`:""}</form>
   ${vMkFila(A)}
@@ -14067,17 +14071,17 @@ function vAcoesPainel(){
   <div class="metrics" style="margin-top:10px">
     <div class="metric"><span>Pago</span><strong>${fmtK0(vPag)}</strong><span class="meta">já saiu da verba</span></div>
     <div class="metric"><span>Aprovado, a pagar</span><strong>${fmtK0(vApr)}</strong><span class="meta">compromisso assumido</span></div>
-    <div class="metric"><span>Provisionado</span><strong>${fmtK0(vProv)}</strong><span class="meta">reservado, ainda sem aprovação${(()=>{const ea=A.filter(a=>a.status==="Em análise");return ea.length?` · ${ea.length} em análise: ${fmtK0(ea.reduce((t,a)=>t+mkCusto(a),0))}`:"";})()}${(()=>{const pz=A.filter(a=>a.status==="Pausada");return pz.length?` · ${pz.length} pausada${pz.length>1?"s":""}: ${fmtK0(pz.reduce((t,a)=>t+mkCusto(a),0))}`:"";})()}</span></div>
+    <div class="metric"><span>Aguardando aprovação</span><strong>${fmtK0(vProv)}</strong><span class="meta">em análise ou pausada: não desconta da verba${(()=>{const ea=A.filter(a=>a.status==="Em análise");return ea.length?` · ${ea.length} em análise: ${fmtK0(ea.reduce((t,a)=>t+mkCusto(a),0))}`:"";})()}${(()=>{const pz=A.filter(a=>a.status==="Pausada");return pz.length?` · ${pz.length} pausada${pz.length>1?"s":""}: ${fmtK0(pz.reduce((t,a)=>t+mkCusto(a),0))}`:"";})()}</span></div>
     ${(()=>{const B=mkBonifResumo(S.mk.filter(a=>mkConta(a)&&mkDaSafra(a)));return B.rs?`<div class="metric" style="box-shadow:inset 0 0 0 2px var(--amarelo)"><span>Bonificação de produto · gerencial</span><strong>${fmtK0(B.rs)}</strong><span class="meta">${isNum(B.kg)} kg em ${B.n} ${B.n===1?"ação":"ações"} · não sai da verba</span></div>`:"";})()}
     ${ACAN.length?`<div class="metric"><span>Com verba dos canais (Conecta)</span><strong>${fmtK0(ACAN.reduce((t,x)=>t+mkCusto(x),0))}</strong><span class="meta">${ACAN.length} ações pagas com IGDB ou bônus das revendas, fora da verba de Marketing</span></div>`:""}
     <div class="metric"><span>Saldo só com o aprovado</span><strong>${fmtK0(V-vPag-vApr)}</strong><span class="meta">verba menos pago e aprovado; com a provisão: ${fmtK0(saldo)}</span></div>
   </div>
-  ${vMkBonifSec(S.mk.filter(a=>mkConta(a)&&mkDaSafra(a)),V,comp,vPag+vApr)}
+  ${vMkBonifSec(S.mk.filter(a=>mkConta(a)&&mkDaSafra(a)),V,comp+vProv,vPag+vApr)}
   ${finBarra(V?comp/V:null,"da verba comprometida")}
   ${SOL.length?`<div class="nota-admin"><strong>${SOL.length} ${SOL.length===1?"solicitação aguarda":"solicitações aguardam"} sua análise</strong> · ${fmtK0(SOL.reduce((t,a)=>t+(Number(a.verba_pedida)||0),0))} de verba pedida, fora dos cenários até você aprovar. <button class="link" data-a="pag" data-v="acoes-solic">Ver solicitações</button></div>`:""}
-  <section class="bloco"><h2 class="sec">Cenários da verba</h2><p class="sub" style="margin:0 0 8px">Paga: já debitada · Aprovada: a pagar · Provisionada: reservada, ainda não aprovada. Ações "Sem custo" não entram.</p>
+  <section class="bloco"><h2 class="sec">Cenários da verba</h2><p class="sub" style="margin:0 0 8px">Paga: já debitada · Aprovada: a pagar (tudo que está em A fazer, Em andamento ou Concluída) · Aguardando aprovação: em análise ou pausada, não desconta da verba. Ações "Sem custo" não entram.</p>
   <div class="tab"><table class="sim-t fin-t"><thead><tr><th>Cenário</th><th class="val">Usado</th><th class="val">% da verba</th><th class="val">Saldo</th></tr></thead><tbody>${cen.map(([t,v,d])=>`<tr><td><strong>${t}</strong><br><span class="meta">${d}</span></td><td class="val">${fmtK0(v)}</td><td class="val">${V?pctTxt(v/V):"—"}</td><td class="val" style="${V-v<0?"color:var(--vermelho);font-weight:700":""}">${fmtK0(V-v)}</td></tr>`).join("")}</tbody></table></div>
-  <div class="metrics" style="margin-top:10px"><div class="metric"><span>Pago</span><strong>${fmtK0(vPag)}</strong></div><div class="metric"><span>Aprovado</span><strong>${fmtK0(vApr)}</strong></div><div class="metric"><span>Provisionado</span><strong>${fmtK0(vProv)}</strong></div></div></section>
+  <div class="metrics" style="margin-top:10px"><div class="metric"><span>Pago</span><strong>${fmtK0(vPag)}</strong></div><div class="metric"><span>Aprovado</span><strong>${fmtK0(vApr)}</strong></div><div class="metric"><span>Aguardando aprovação</span><strong>${fmtK0(vProv)}</strong><span class="meta">fora do saldo</span></div></div></section>
   ${brv?`<p class="meta">Brindes do estoque vinculados às ações: ${fmtK0(brv)} (requisições aprovadas). Não entram no comprometido, porque o estoque já foi comprado.</p>`:""}
   <section class="bloco"><div class="int-2">${tab("Por status",por("status"))}${tab("Por tipo",por("tipo"))}</div></section>
   <section class="bloco"><h2 class="sec">Ações por valor</h2><div class="tab"><table class="sim-t fin-t"><thead><tr><th>Ação</th><th>Status</th><th>Financeiro</th><th class="val">Previsto</th><th class="val">Realizado</th><th class="val">Conta</th></tr></thead><tbody>${A.slice().sort((a,b)=>mkCusto(b)-mkCusto(a)).map(a=>`<tr><td><button class="link" data-a="mk-abrir" data-v="${a.id}">${esc(a.titulo)}</button><br><span class="meta">${esc(a.tipo||"")}</span></td><td>${esc(a.status)}</td><td>${stTag(mkFin(a),MK_FIN_COR[mkFin(a)])}</td><td class="val">${fmtK0(a.valor_prev)}</td><td class="val">${Number(a.valor_real)>0?fmtK0(a.valor_real):"—"}</td><td class="val"><strong>${fmtK0(mkCusto(a))}</strong></td></tr>`).join("")||`<tr><td colspan="6">Nenhuma ação.</td></tr>`}</tbody></table></div></section>
@@ -14670,14 +14674,14 @@ document.addEventListener("submit",async ev=>{
     else if(a0.status==="Solicitada"&&s0==="analise")r=await sb.rpc("mkt_em_analise",{p_id:S.mkSel,p_valor:v||0,p_obs:obs});
     else r=await sb.rpc("mkt_situacao",{p_id:S.mkSel,p_acao:s0,p_valor:v||null,p_obs:obs});
     if(r.error){if(btn)btn.disabled=false;aviso("Não foi possível registrar: "+(r.error.message||"erro"));return;}
-    S.mkPn=null;S.mk=null;await carregarMkt();carregarMkCard(S.mkSel);aviso({aprovar:"Aprovada. A ação está em A fazer e a verba ficou aprovada.",analise:"Em análise, com o valor reservado na verba.",pausar:"Pausada. O valor continua reservado na verba.",recusar:"Recusada. Saiu do quadro e da verba."}[s0]);return;}
+    S.mkPn=null;S.mk=null;await carregarMkt();carregarMkCard(S.mkSel);aviso({aprovar:"Aprovada. A ação está em A fazer e a verba ficou aprovada.",analise:"Em análise. Não desconta da verba até ser aprovada.",pausar:"Pausada. Não desconta da verba.",recusar:"Recusada. Saiu do quadro e da verba."}[s0]);return;}
   if(f.id==="f-mk-decidir"){if(!ehMkt())return;const okv=(ev.submitter&&ev.submitter.dataset.ok);const ok=okv==="1";const v=mkNum(val("md_val"));
     const sc=val("md_sc"),sk=parseInt(String(val("md_sk")).replace(/\D/g,""))||0;if(sc&&!sk&&okv!=="0"){aviso("Informe a quantidade de sementes em kg.");return;}
     if(sc&&sk&&okv!=="0"){const a0=(S.mk||[]).find(x=>x.id===S.mkSel);if(a0){if(!S.precosOk)await carregarPrecos();const L=[...mkSem(a0),{id:Date.now().toString(36),cult:sc,fin:val("md_sf"),kg:sk,preco:mkSemPreco(sc)||null,obs:""}];const pt={sementes:L};if(!a0.pagamento)pt.pagamento=(v||0)>0?"Dinheiro e produto":"Produto (bonificação)";const {error:e2}=await sb.from("mkt_acoes").update(pt).eq("id",S.mkSel);if(e2){aviso("A bonificação não foi gravada. Lance de novo em Bonificação de produto.");}}}
     if(okv==="pausa"){const {error}=await sb.rpc("mkt_situacao",{p_id:S.mkSel,p_acao:"pausar",p_valor:v||null,p_obs:val("md_obs")||null});if(error){aviso("Não foi possível pausar: "+(error.message||"erro"));return;}
-      S.mk=null;await carregarMkt();carregarMkCard(S.mkSel);aviso("Pausada. O valor continua reservado na verba como provisionado.");return;}
+      S.mk=null;await carregarMkt();carregarMkCard(S.mkSel);aviso("Pausada. Não desconta da verba enquanto estiver pausada.");return;}
     if(okv==="an"){const {error}=await sb.rpc("mkt_em_analise",{p_id:S.mkSel,p_valor:v||0,p_obs:val("md_obs")||null});if(error){aviso("Não foi possível registrar: "+(error.message||"erro"));return;}
-      S.mk=null;await carregarMkt();carregarMkCard(S.mkSel);aviso("Em análise. Ela entrou no quadro e o valor ficou reservado na verba como provisionado.");return;}
+      S.mk=null;await carregarMkt();carregarMkCard(S.mkSel);aviso("Em análise. Ela entrou no quadro; a verba só desconta quando você aprovar.");return;}
     const {error}=await sb.rpc("mkt_decidir",{p_id:S.mkSel,p_ok:ok,p_valor:ok?(v||0):null,p_obs:val("md_obs")||null});if(error){aviso("Não foi possível registrar a decisão.");return;}
     S.mk=null;await carregarMkt();carregarMkCard(S.mkSel);aviso(ok?"Solicitação aprovada. Ela está no quadro como A fazer.":"Solicitação recusada.");return;}
   if(f.id==="f-mk-chk"){const t=val("mkc_t");if(!t)return;if(btn)btn.disabled=true;const {data,error}=await sb.rpc("mkt_checklist",{p_acao:S.mkSel,p_op:"add",p_id:null,p_txt:t,p_resp:val("mkc_r")||null,p_prazo:val("mkc_p")||null});
