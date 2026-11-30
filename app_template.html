@@ -8752,6 +8752,84 @@ function vRVValidacao(){
   ${up}${regras}`;
 }
 
+/* ===== Conecta Revendas · Rentabilidade por canal (só administrador master). Dados de margem ficam no banco (canal_gm), nunca no código. ===== */
+async function carregarGM(){if(S.gmBusy)return;S.gmBusy=true;
+  try{const [l,p,c]=await Promise.all([sb.from("canal_gm").select("*"),sb.from("canal_gm_param").select("*"),sb.from("canal_gm_cfg").select("*")]);
+    const ids=[...new Set((l.data||[]).map(x=>x.canal_id).filter(Boolean))];
+    const [cn,pg]=ids.length?await Promise.all([sb.from("canais").select("id,nome,tier,meta_kg,mulato_hibrido").in("id",ids),sb.from("acoes_pgd").select("canal_id,status,valor_igdb").in("canal_id",ids)]):[{data:[]},{data:[]}];
+    S.gm={L:l.data||[],P:Object.fromEntries((p.data||[]).map(x=>[x.canal_id,x])),cfg:Object.fromEntries((c.data||[]).map(x=>[x.k,x.v])),C:cn.data||[],PGD:pg.data||[]};}
+  catch(e){S.gm={L:[],P:{},cfg:{},C:[],PGD:[],erro:true};}S.gmBusy=false;render();}
+const GM_HIB=["Sabiá","Cayana","Carcará"];
+function gmCalc(c,linhas,par,cfg){
+  const reg=RV_REGRA[c.tier]||RV_REGRA["Yellow Master"];const ehH=v=>GM_HIB.includes(v)||(c.mulato_hibrido&&v==="Mulato II");
+  const s=k=>linhas.reduce((t,x)=>t+(Number(x[k])||0),0);const fatH=linhas.filter(x=>ehH(x.variedade)).reduce((t,x)=>t+(+x.fat||0),0),kgH=linhas.filter(x=>ehH(x.variedade)).reduce((t,x)=>t+(+x.kg||0),0);
+  const fat=s("fat"),kg=s("kg"),fatC=fat-fatH;const meta=Number(c.meta_kg)||0;const at=meta?kgH/meta:0;
+  const fAuto=at>=1?1:at>=.9?.7:0;const fB=par&&par.bonus_fator!=null?Number(par.bonus_fator):fAuto;
+  const igdb=reg.ih*fatH+reg.ic*fatC,bonus=reg.b*fatH*fB;const conecta=Math.min(igdb+bonus,RV_TETO);
+  const modo=(cfg.base||{}).modo||"todo";const prov=Number((cfg.base||{}).rebate_prov)||.0175;
+  const rebRel=s("rebate");const rebSai=modo==="todo"?rebRel:Math.min(rebRel,prov*fat);
+  const repPct=par&&par.rep_pct!=null&&!par.rep_ja_incluso?Number(par.rep_pct):0;const rep=repPct*fat;
+  const gmRel=s("gm");const gmFim=gmRel+rebSai-conecta-rep;
+  const pgdPed=PGDsum(c.id,null),pgdAp=PGDsum(c.id,"Aprovado");
+  return {fat,kg,fatH,kgH,fatC,meta,at,fAuto,fB,igdb,bonus,conecta,teto:igdb+bonus>RV_TETO,rebRel,rebSai,rep,repPct,gmRel,gmFim,
+    produtos:s("produtos"),frete:s("frete"),com:s("comissoes"),outros:s("ajustes")+s("royalties")+s("exportacao")+s("cambial"),pgdPed,pgdAp,
+    gmH:linhas.filter(x=>ehH(x.variedade)).reduce((t,x)=>t+(+x.gm||0),0)};}
+const PGDsum=(id,st)=>((S.gm&&S.gm.PGD)||[]).filter(a=>a.canal_id===id&&(st?a.status===st:a.status!=="Reprovado")).reduce((t,a)=>t+(Number(a.valor_igdb)||0),0);
+function vRVRentab(){
+  if(!ehMaster())return `<div class="vazio">Área restrita ao administrador master.</div>`;
+  if(!S.gm){carregarGM();return `<div class="carregando">Carregando a rentabilidade…</div>`;}
+  const {L,P,cfg,C}=S.gm;if(!L.length)return `<div><h1 class="titulo">Rentabilidade por canal</h1></div><div class="vazio">Nenhum relatório de margem carregado ainda.</div>`;
+  const rs=n=>fmtK0(n),pc=x=>isFinite(x)?(x*100).toLocaleString("pt-BR",{minimumFractionDigits:1,maximumFractionDigits:1})+"%":"—",kgt=n=>(Math.round((n||0)/100)/10).toLocaleString("pt-BR")+" t";
+  const R=C.map(c=>({c,r:gmCalc(c,L.filter(x=>x.canal_id===c.id),P[c.id],cfg)})).sort((a,b)=>b.r.gmFim/b.r.fat-a.r.gmFim/a.r.fat);
+  const T=k=>R.reduce((t,x)=>t+(x.r[k]||0),0);const modo=(cfg.base||{}).modo||"todo";
+  const semRep=R.filter(x=>/jupar/i.test(x.c.nome)&&(!P[x.c.id]||P[x.c.id].rep_pct==null));
+  const linha=({c,r})=>`<tr${S.gmSel===c.id?' class="rvv-on"':""}><td><button class="link" data-a="gm-sel" data-v="${esc(S.gmSel===c.id?"":c.id)}" style="text-align:left"><strong>${esc(c.nome)}</strong></button><br><span class="meta">${esc(c.tier||"")} · híbridos ${pc(r.fatH/r.fat)} do faturamento</span></td>
+    <td class="val">${rs(r.fat)}<br><span class="meta">${kgt(r.kg)}</span></td><td class="val">${pc(r.gmRel/r.fat)}<br><span class="meta">${rs(r.gmRel)}</span></td>
+    <td class="val">+${rs(r.rebSai)}</td><td class="val">−${rs(r.conecta)}<br><span class="meta">${pc(r.conecta/r.fat)}${r.teto?" · teto":""}</span></td><td class="val">${r.rep?"−"+rs(r.rep):"—"}</td>
+    <td class="val"><strong>${pc(r.gmFim/r.fat)}</strong><br><span class="meta">${rs(r.gmFim)}</span></td><td class="val">${"R$ "+(r.gmFim/r.kg).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2})}</td></tr>`;
+  const sel=R.find(x=>x.c.id===S.gmSel);
+  const det=sel?(()=>{const {c,r}=sel;const p=P[c.id]||{};const st=(t,v,neg,m)=>`<tr><td>${t}${m?`<br><span class="meta">${m}</span>`:""}</td><td class="val">${neg?"−":""}${rs(Math.abs(v))}</td><td class="val">${pc(v/r.fat)}</td></tr>`;
+    const linhas=L.filter(x=>x.canal_id===c.id);const porVar={};linhas.forEach(x=>{const k=x.variedade;const o=porVar[k]=porVar[k]||{kg:0,fat:0,gm:0};o.kg+=+x.kg||0;o.fat+=+x.fat||0;o.gm+=+x.gm||0;});
+    return `<section class="bloco" style="grid-template-columns:minmax(0,1fr)"><h2 class="sec">${esc(c.nome)} · da receita à margem final</h2>
+     <div class="tab"><table class="sim-t fin-t"><thead><tr><th>Linha</th><th class="val">R$</th><th class="val">% do faturamento</th></tr></thead><tbody>
+      ${st("Faturamento líquido",r.fat,false,"faturado + carteira, safra 26/27")}${st("Custo do produto",r.produtos,true)}${st("Frete",r.frete,true)}${st("Comissões do relatório",r.com,true)}${st("Ajustes, royalties, câmbio e exportação",r.outros,true)}${st("Rebate do relatório",r.rebRel,true,"provisão do BI")}
+      <tr><th>Margem do relatório (GM)</th><th class="val">${rs(r.gmRel)}</th><th class="val">${pc(r.gmRel/r.fat)}</th></tr>
+      ${st(modo==="todo"?"Devolve o rebate do relatório":"Devolve a provisão de "+pc(Number((cfg.base||{}).rebate_prov)||.0175),r.rebSai,false,"no lugar dele entra o Conecta real")}
+      ${st("IGDB do Conecta",r.igdb,true,`${pc((RV_REGRA[c.tier]||{}).ih)} sobre híbridos e ${pc((RV_REGRA[c.tier]||{}).ic)} sobre convencionais`)}
+      ${st("Bônus de Performance",r.bonus,true,`${pc((RV_REGRA[c.tier]||{}).b)} sobre híbridos × ${pc(r.fB)} · híbridos ${kgt(r.kgH)} para meta de ${kgt(r.meta)} (${pc(r.at)})`)}
+      ${r.teto?st("Corte do teto do programa",r.igdb+r.bonus-r.conecta,false,"IGDB + bônus limitado a "+rs(RV_TETO)):""}
+      ${r.rep?st("Comissão do representante do canal",r.rep,true,pc(r.repPct)+" sobre a venda"):""}
+      <tr><th>Margem final para a Barenbrug</th><th class="val">${rs(r.gmFim)}</th><th class="val">${pc(r.gmFim/r.fat)}</th></tr></tbody></table></div>
+     <p class="meta" style="margin:6px 0 0">PGD: ${rs(r.pgdAp)} aprovado e ${rs(r.pgdPed)} pedido (sem os reprovados). O IGDB paga o PGD aprovado até o saldo; se o canal não usar, o custo real fica menor que o da tabela.</p>
+     <div class="dupla" style="margin-top:10px;align-items:end">
+      <div><label for="gm_rep">Comissão do representante do canal (% sobre a venda)</label><input id="gm_rep" inputmode="decimal" placeholder="ex.: 3" value="${p.rep_pct!=null?String(+(p.rep_pct*100).toFixed(3)).replace(".",","):""}"></div>
+      <div><label for="gm_bf">Bônus de Performance</label><select id="gm_bf"><option value="">Pela meta (${pc(r.fAuto)})</option>${[[1,"100% do bônus"],[.7,"70% do bônus"],[0,"Sem bônus"]].map(([v,t])=>`<option value="${v}"${p.bonus_fator!=null&&Number(p.bonus_fator)===v?" selected":""}>${t}</option>`).join("")}</select></div></div>
+     <label style="display:flex;gap:8px;align-items:center;margin-top:6px;font-weight:400"><input type="checkbox" id="gm_inc" style="width:auto"${p.rep_ja_incluso?" checked":""}> A comissão do representante já está na coluna Comissões do relatório</label>
+     <div class="acoes" style="margin-top:6px"><button class="btn sec" data-a="gm-par" data-v="${c.id}">Salvar premissas do canal</button></div>
+     <h3 class="pgd-h" style="margin:14px 0 6px">Margem do relatório por cultivar</h3>
+     <div class="tab"><table class="sim-t fin-t"><thead><tr><th>Cultivar</th><th class="val">Volume</th><th class="val">Faturamento</th><th class="val">GM do relatório</th></tr></thead><tbody>${Object.entries(porVar).sort((a,b)=>b[1].fat-a[1].fat).map(([k,o])=>`<tr><td>${esc(k)}</td><td class="val">${fmtKg(Math.round(o.kg))}</td><td class="val">${rs(o.fat)}</td><td class="val">${pc(o.gm/o.fat)}</td></tr>`).join("")}</tbody></table></div></section>`;})():"";
+  const melhor=R[0],pior=R[R.length-1];
+  return `<div><h1 class="titulo">Rentabilidade por canal</h1><p class="sub">Quanto sobra de margem para a Barenbrug em cada revenda Yellow Master depois de custo, frete, comissões, ajustes e do Conecta Revendas calculado pela regra real do programa. Visível só para o administrador master.</p>
+   <p class="meta">Fonte: ${esc((cfg.base||{}).fonte||"relatório de margem")}. Faturado e carteira juntos, valores líquidos.</p></div>
+  ${semRep.length?`<div class="nota-admin" style="margin-bottom:10px"><strong>Falta a comissão do representante da ${esc(semRep.map(x=>x.c.nome).join(", "))}.</strong> Abra o canal na tabela e informe o percentual; até lá a margem dele está sem esse custo.</div>`:""}
+  <div class="metrics" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr));margin-bottom:12px">
+   <div class="metric"><span>Faturamento dos ${R.length} canais</span><strong>${rs(T("fat"))}</strong><span class="meta">${kgt(T("kg"))}, ${pc(T("fatH")/T("fat"))} em híbridos</span></div>
+   <div class="metric"><span>Margem do relatório</span><strong>${pc(T("gmRel")/T("fat"))}</strong><span class="meta">${rs(T("gmRel"))}</span></div>
+   <div class="metric"><span>Conecta real (IGDB + bônus)</span><strong>${rs(T("conecta"))}</strong><span class="meta">${pc(T("conecta")/T("fat"))} do faturamento · rebate do relatório ${rs(T("rebRel"))}</span></div>
+   <div class="metric" style="box-shadow:inset 0 0 0 2px var(--amarelo,#ffdb00)"><span>Margem final</span><strong>${pc(T("gmFim")/T("fat"))}</strong><span class="meta">${rs(T("gmFim"))} · mais rentável: ${esc(melhor.c.nome)} (${pc(melhor.r.gmFim/melhor.r.fat)}); menos: ${esc(pior.c.nome)} (${pc(pior.r.gmFim/pior.r.fat)})</span></div></div>
+  ${det}
+  <section class="bloco" style="grid-template-columns:minmax(0,1fr)"><h2 class="sec">Canais, do mais ao menos rentável</h2><p class="meta" style="margin:0">Toque no canal para ver a cascata, as premissas e a margem por cultivar.</p>
+   <div class="tab"><table class="sim-t fin-t rvv-t"><thead><tr><th>Canal</th><th class="val">Faturamento</th><th class="val">GM do relatório</th><th class="val">Devolve rebate</th><th class="val">Conecta real</th><th class="val">Representante</th><th class="val">Margem final</th><th class="val">Margem por kg</th></tr></thead>
+   <tbody>${R.map(linha).join("")}</tbody>
+   <tfoot><tr><th>Total</th><th class="val">${rs(T("fat"))}</th><th class="val">${pc(T("gmRel")/T("fat"))}</th><th class="val">+${rs(T("rebSai"))}</th><th class="val">−${rs(T("conecta"))}</th><th class="val">${T("rep")?"−"+rs(T("rep")):"—"}</th><th class="val">${pc(T("gmFim")/T("fat"))}</th><th class="val">${"R$ "+(T("gmFim")/T("kg")).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2})}</th></tr></tfoot></table></div></section>
+  <details class="lote"><summary>Como o cálculo é feito</summary><ul class="meta" style="margin:8px 0 0;padding-left:18px;display:grid;gap:4px">
+   <li>Margem do relatório (GM) = faturamento líquido − produto − frete − exportação − câmbio − rebate − comissões − royalties − ajustes, como no Power BI.</li>
+   <li>O relatório provisiona rebate para todos os clientes. Para os Yellow Master o custo real é o Conecta: ${modo==="todo"?"o rebate inteiro do relatório é devolvido":"só a provisão de "+pc(Number((cfg.base||{}).rebate_prov)||.0175)+" do faturamento é devolvida; o que passar disso continua como custo"} e entra o IGDB + Bônus de Performance pela regra do tier (Yellow Master: IGDB 3,5% híbridos e 1,5% convencionais; bônus 3,5% sobre híbridos com a meta batida, 70% entre 90% e 99,99%), com teto de ${rs(RV_TETO)} por canal.</li>
+   <li>Híbridos = Sabiá, Cayana e Carcará; Mulato II conta como híbrido onde existe a ressalva do canal (Juparanã). Meta em kg de híbridos, do cadastro do canal.</li>
+   <li>Supõe que todo o IGDB vira ação aprovada do PGD. Bonificações em produto fora do relatório não entram.</li>
+   <li>Comissão do representante: quando informada e não marcada como já incluída, sai do faturamento do canal.</li></ul>
+   <div class="acoes" style="margin-top:8px"><button class="btn sec" data-a="gm-modo" data-v="${modo==="todo"?"prov":"todo"}">${modo==="todo"?"Devolver só a provisão de 1,75%":"Devolver o rebate inteiro do relatório"}</button></div></details>`;}
+
 /* ===== Conecta Revendas · Reembolso do saldo (NF da revenda, aprovacao e pagamento pela Barenbrug) ===== */
 const RB_ST={"Enviado":["Enviado","azul"],"Em análise":["Em análise","amarelo"],"Correção":["Correção pedida","vermelho"],"Aprovado":["Aprovado","verde"],"Recusado":["Não aprovado","vermelho"],"Pago":["Pago","verde"],"Cancelado":["Cancelado","cinza"]};
 const RB_MIMES=["application/pdf","image/jpeg","image/png","image/webp","text/xml","application/xml"];
@@ -9218,7 +9296,7 @@ function subnavRV(){
   add("Comece aqui",[["rv-apresentacao","Apresentação"],["rv-curso","Curso"],["rv-faq","Perguntas frequentes"]]);
   if(veBarenbrugRV()){
     add("Acompanhar",[["rv-painel","Painel do programa"],["rv-canais","Canais"],["rv-anos","Canais ano a ano"],veMetaRV()&&["rv-meta","Metas dos canais"],["rv-cal","Calendário"]]);
-    add("Validar e pagar",[ehMaster()&&["rv-validacao","Validação"],ehAdmin()&&["rv-reembolsos","Reembolsos"]]);
+    add("Validar e pagar",[ehMaster()&&["rv-validacao","Validação"],ehMaster()&&["rv-rentab","Rentabilidade por canal"],ehAdmin()&&["rv-reembolsos","Reembolsos"]]);
   }else if(ehRevenda()){
     add("Seu canal",[["rv-meucanal","Meu canal"],["rv-pecas","Peças do canal"],["rv-cal","Calendário"],temPerfil("Gestor de Revenda")&&!ehAdmin()&&["rv-reembolso","Reembolso"]]);
   }
@@ -15676,7 +15754,8 @@ function renderApp(){
   }
   if(S.secao==="conecta-revendas"){
     if(ehSupply()){app.innerHTML=cabecalho()+subnavSimples("Estoque das revendas")+`<main class="largo">${vEstoqueSupply()}</main>`;return;}
-    if(S.pag==="rv-validacao"&&!ehMaster())S.pag="rv-painel";
+    if((S.pag==="rv-validacao"||S.pag==="rv-rentab")&&!ehMaster())S.pag="rv-painel";
+    if(S.pag==="rv-rentab"){app.innerHTML=cabecalho()+subnavRV()+`<main class="largo">${vRVRentab()}</main>`;return;}
     if(S.pag==="rv-nps"){if(!cnVeAba("conecta_rv"))S.pag="rv-apresentacao";else{app.innerHTML=cabecalho()+subnavRV()+`<main>${vCnNps("conecta_rv")}</main>`;return;}}
     if(S.pag==="rv-canais"||S.pag==="rv-canal"||S.pag==="rv-painel"||S.pag==="rv-validacao"){
       if(!veBarenbrugRV()){S.pag=ehRevenda()?"rv-meucanal":"rv-apresentacao";}
@@ -16006,6 +16085,12 @@ if(a==="secao"){if(!secaoLiberada(v)){aviso("Conclua os cursos obrigatórios par
   if(a==="pr-doc-del"){const d=(S.prD||[]).find(x=>x.id===+v);if(!d)return;const {error}=await sb.from("premio_docs").delete().eq("id",d.id);if(error){aviso("Não foi possível remover.");return;}if(ehAdmin())await sb.storage.from("premio").remove([d.path]);S.prD=S.prD.filter(x=>x.id!==d.id);const w=window.scrollY;render();window.scrollTo(0,w);aviso("Documento removido da ficha.");return;}
   if(a==="rcc-abrir"){if(!v)return;try{const {data}=await sb.storage.from("rc-cadastro").createSignedUrl(v,600);if(data&&data.signedUrl)window.open(data.signedUrl,"_blank","noopener");else aviso("Não foi possível abrir o arquivo.");}catch(e){aviso("Não foi possível abrir o arquivo.");}return;}
   if(a==="rcc-ver"){S.rcCadSel=v||null;render();window.scrollTo(0,0);return;}
+  if(a==="gm-sel"){S.gmSel=v||null;render();return;}
+  if(a==="gm-par"){if(!ehMaster())return;const t=((document.getElementById("gm_rep")||{}).value||"").replace(",",".").trim();const bf=(document.getElementById("gm_bf")||{}).value;const inc=!!(document.getElementById("gm_inc")||{}).checked;
+    const rep=t===""?null:Number(t)/100;if(t!==""&&!(rep>=0&&rep<1)){aviso("Informe a comissão em %, por exemplo 3.");return;}b.disabled=true;
+    const {error}=await sb.from("canal_gm_param").upsert({canal_id:v,rep_pct:rep,rep_ja_incluso:inc,bonus_fator:bf===""?null:Number(bf),atualizado_em:new Date().toISOString(),atualizado_por:S.profile.id});
+    if(error){b.disabled=false;aviso("Não foi possível salvar.");return;}S.gm=null;render();aviso("Premissas salvas.");return;}
+  if(a==="gm-modo"){if(!ehMaster())return;const base={...((S.gm&&S.gm.cfg.base)||{}),modo:v};const {error}=await sb.from("canal_gm_cfg").upsert({k:"base",v:base,atualizado_em:new Date().toISOString()});if(error){aviso("Não foi possível salvar.");return;}S.gm=null;render();return;}
   if(a==="rcpj-ver"){S.rcPjSel=v||null;render();window.scrollTo(0,0);return;}
   if(a==="rcpj-f"){S.rcPjF=v;render();return;}
   if(a==="rcpj-ligar"){if(!rcCadGestor())return;const id=(document.getElementById("rcpj_user")||{}).value;if(!id){aviso("Escolha o acesso do RC.");return;}b.disabled=true;const {error}=await sb.from("rc_cadastro_pj").update({user_id:id,atualizado_em:new Date().toISOString()}).eq("cnpj",v);if(error){b.disabled=false;aviso("Não foi possível ligar.");return;}S.rcCads=null;render();aviso("Cadastro ligado ao acesso do RC.");return;}
