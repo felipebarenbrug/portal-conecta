@@ -1809,7 +1809,7 @@ const RC_FAQ=[
  ["O que a exclusividade cobre?","Híbridos forrageiros Barenbrug (Sabiá, Cayana, Carcará e Cynodon). É vedado representar cultivares híbridos forrageiros concorrentes dessas espécies."],
  ["Como o programa é formalizado?","Por um Contrato de Representação Comercial 26/27, apresentado pelo Responsável Comercial, que reúne a mecânica, as alíquotas e as regras de exclusividade."]
 ];
-const PERFIS=["RC","Comercial Barenbrug","Customer Service","Gestor de Revenda","Vendedor de Revenda","Exportação","Franqueado Nutron","Assessor de Vendas Digital","Inside Sales","Marketing","Financeiro","Administrador"];
+const PERFIS=["RC","Comercial Barenbrug","Customer Service","Gestor de Revenda","Vendedor de Revenda","Exportação","Franqueado Nutron","Assessor de Vendas Digital","Inside Sales","Marketing","Financeiro","Supply Chain","Administrador"];
 const VENDEDORAS_IS=["Laura","Maria Giulia","Thaís","Maria Eduarda","Mayane"];
 const UFS=["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 const OPC={
@@ -1935,7 +1935,7 @@ const CURSOS_OBRIG=[["hibridos","Academia de Híbridos","Trilha e provas de Sabi
 const CURSO_DESDE={playbook_is:"2026-11-18"};
 const cursosObrigDe=pf=>Array.isArray(pf&&pf.cursos_obrig)?pf.cursos_obrig:(pf&&pf.exige_curso===false?[]:["hibridos"]);
 const cursoOk=id=>id==="hibridos"?cursoFeito():S.feitas.includes(id);
-function cursosPend(){if(!S.profile||ehAdmin()||temPerfil("Financeiro"))return [];return CURSOS_OBRIG.filter(c=>cursosObrigDe(S.profile).includes(c[0])&&!cursoOk(c[0]));}
+function cursosPend(){if(!S.profile||ehAdmin()||temPerfil("Financeiro")||ehSupply())return [];return CURSOS_OBRIG.filter(c=>cursosObrigDe(S.profile).includes(c[0])&&!cursoOk(c[0]));}
 function prazoCursoTxt(){const d=S.profile&&S.profile.acesso_desde?Date.parse(S.profile.acesso_desde):NaN;return isNaN(d)?"":new Date(d+PRAZO_CURSO_DIAS*86400000).toLocaleDateString("pt-BR");}
 function bloqueadoCurso(){return cursosPend().some(c=>{const d0=c[0]==="hibridos"&&HIB_ANTIGOS.every(id=>S.feitas.includes(id))?HIB_NOVOS_DESDE:CURSO_DESDE[c[0]];if(!d0)return diasDesdeAcesso()>PRAZO_CURSO_DIAS;return Math.min(diasDesdeAcesso(),Math.floor((Date.now()-Date.parse(d0))/86400000))>PRAZO_CURSO_DIAS;});}
 function secaoLiberada(v){if(!bloqueadoCurso())return true;if(v==="academia"||v==="mensagens")return true;return cursosPend().some(c=>c[3]===v);}
@@ -6378,7 +6378,30 @@ function crmMulato(r,alvo){const Q=r&&r.qtd;if(!Q||!S.crmMul)return null;if(S.cr
   const meu=x=>/^IS: /.test(alvo)?(x.dono==="Inside Sales"&&x.resp===alvo.slice(4)):alvo==="Inside Sales"?(x.dono==="Inside Sales"&&x.resp!=="Felipe"):x.dono===alvo;
   (S.crmMulA||[]).filter(meu).forEach(x=>{const k=+x.cults["Mulato II"]||0;const ab=(r.abertas||[]).find(y=>String(y[0])===String(x.nome||"").slice(0,70)&&Math.round(+y[1]||0)===Math.round(+x.rs||0));p+=k*(CRM_PESO[ab?ab[4]:1]||.05);});
   return {v,a,p};}
+/* ===== Supply Chain: faturado por mês e estoque das revendas (só leitura) ===== */
+function vFatMes(){
+  if(S.fatMes===undefined){S.fatMes=null;(async()=>{try{let L=[],de=0;for(;;){const {data,error}=await sb.from("crm_mapa").select("dono,kg_h,kg_c,rs,fat,cults,exp").eq("st","V").gte("fat","2026-07-01").lte("fat","2027-06-30").range(de,de+999);if(error)throw error;L=L.concat(data||[]);if(!data||data.length<1000)break;de+=1000;}S.fatMes=L;}catch(_){S.fatMes=[];}render();})();}
+  if(!S.fatMes)return `<section class="bloco"><div class="carregando">Carregando os pedidos faturados…</div></section>`;
+  const N=x=>Number(x)||0,ton=k=>(N(k)/1000).toLocaleString("pt-BR",{minimumFractionDigits:1,maximumFractionDigits:1});
+  const M={},C={};S.fatMes.forEach(d=>{const m=String(d.fat||"").slice(0,7);if(!m)return;const g=M[m]=M[m]||{};const cs=d.cults&&Object.keys(d.cults).length?d.cults:{"Sem cultivar lançada":N(d.kg_h)+N(d.kg_c)};Object.entries(cs).forEach(([c,k])=>{g[c]=(g[c]||0)+N(k);C[c]=(C[c]||0)+N(k);});});
+  const ms=Object.keys(M).sort(),cs=Object.keys(C).sort((a,b)=>C[b]-C[a]);const nm=m=>{const [a,b]=m.split("-");return ["jan","fev","mar","abr","mai","jun","jul","ago","set","out","nov","dez"][+b-1]+"/"+a.slice(2);};
+  const tot=m=>cs.reduce((t,c)=>t+(M[m][c]||0),0);
+  return `<section class="bloco"><h2 class="sec">Faturado por mês · safra 26/27</h2><p class="sub" style="margin:0 0 8px">Pedidos ganhos no CRM com data de faturamento de julho de 2026 a junho de 2027, em toneladas por cultivar. Para o que ainda vai faturar, use Fechamento × faturamento.</p>
+   ${ms.length?`<div class="tab"><table class="sim-t fin-t"><thead><tr><th>Cultivar</th>${ms.map(m=>`<th class="val">${nm(m)}</th>`).join("")}<th class="val">Total</th></tr></thead><tbody>${cs.map(c=>`<tr><td>${esc(c)}</td>${ms.map(m=>`<td class="val">${M[m][c]?ton(M[m][c]):"–"}</td>`).join("")}<td class="val"><strong>${ton(C[c])}</strong></td></tr>`).join("")}</tbody><tfoot><tr><th>Total (t)</th>${ms.map(m=>`<th class="val">${ton(tot(m))}</th>`).join("")}<th class="val">${ton(cs.reduce((t,c)=>t+C[c],0))}</th></tr></tfoot></table></div>`:`<div class="vazio">Nenhum pedido faturado na safra ainda.</div>`}</section>`;}
+function vEstoqueSupply(){
+  if(S.estSup===undefined){S.estSup=null;(async()=>{try{const [{data:cs},{data:es}]=await Promise.all([sb.from("canais").select("id,nome,tier"),sb.from("canal_estoque").select("canal_id,cultivar,quantidade_kg,data,obs").order("data",{ascending:false}).limit(5000)]);S.estSup={cs:cs||[],es:es||[]};}catch(_){S.estSup={cs:[],es:[]};}render();})();}
+  if(!S.estSup)return `<div class="carregando">Carregando o estoque das revendas…</div>`;
+  const {cs,es}=S.estSup;const N=x=>Number(x)||0;const kg=n=>Math.round(n).toLocaleString("pt-BR")+" kg";const br=d=>d?String(d).split("-").reverse().join("/"):"—";
+  const ult={};es.forEach(e=>{const k=e.canal_id+"|"+e.cultivar;if(!ult[k])ult[k]=e;});
+  const porCanal={};Object.values(ult).forEach(e=>{(porCanal[e.canal_id]=porCanal[e.canal_id]||[]).push(e);});
+  const porCult={};Object.values(ult).forEach(e=>{porCult[e.cultivar]=(porCult[e.cultivar]||0)+N(e.quantidade_kg);});
+  const L=cs.filter(c=>porCanal[c.id]).sort((a,b)=>a.nome.localeCompare(b.nome));const sem=cs.filter(c=>!porCanal[c.id]);
+  return `<div><span class="rot">Supply Chain · só leitura</span><h1 class="titulo">Estoque das revendas</h1><p class="sub">Última posição de estoque informada por cada revenda do Conecta, por cultivar. Cada revenda atualiza no próprio portal; a data mostra quando foi a última contagem.</p></div>
+   <section class="bloco"><h2 class="sec">Total nas revendas</h2>${Object.keys(porCult).length?`<div class="metrics" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">${Object.entries(porCult).sort((a,b)=>b[1]-a[1]).map(([c,k])=>`<div class="metric"><span>${esc(c)}</span><strong>${kg(k)}</strong></div>`).join("")}</div>`:`<div class="vazio">Nenhuma revenda informou estoque ainda.</div>`}</section>
+   ${L.length?`<section class="bloco"><h2 class="sec">Por revenda</h2><div class="tab"><table class="sim-t fin-t"><thead><tr><th>Revenda</th><th>Cultivar</th><th class="val">Estoque</th><th>Contagem</th></tr></thead><tbody>${L.map(c=>porCanal[c.id].sort((a,b)=>String(a.cultivar).localeCompare(String(b.cultivar))).map((e,i)=>`<tr><td>${i?"":`<strong>${esc(c.nome)}</strong>`}</td><td>${esc(e.cultivar||"")}</td><td class="val">${kg(e.quantidade_kg)}</td><td>${br(e.data)}${e.obs?` <span class="meta">· ${esc(e.obs)}</span>`:""}</td></tr>`).join("")).join("")}</tbody></table></div></section>`:""}
+   ${sem.length?`<p class="meta">Sem estoque informado: ${sem.map(c=>esc(c.nome)).join(", ")}.</p>`:""}`;}
 function vMeuCRM(){
+  if(ehSupply()){if(S.crmVista!=="fatmes")S.crmVista="fechfat";return `<div class="filtros" style="margin-bottom:4px"><button class="chip" data-a="crm-vista" data-v="fechfat" aria-pressed="${S.crmVista==="fechfat"}">Fechamento × faturamento</button><button class="chip" data-a="crm-vista" data-v="fatmes" aria-pressed="${S.crmVista==="fatmes"}">Faturado por mês</button></div>`+(S.crmVista==="fatmes"?vFatMes():vFechFat());}
   const m=S.crmVista==="mapa";
   return `<div class="filtros" style="margin-bottom:4px"><button class="chip" data-a="crm-vista" data-v="painel" aria-pressed="${!m}">Painel</button><button class="chip" data-a="crm-vista" data-v="mapa" aria-pressed="${m}">Mapa</button><button class="chip" data-a="crm-vista" data-v="fechfat" aria-pressed="${S.crmVista==="fechfat"}">Fechamento × faturamento</button>${veRecompra()?`<button class="chip" data-a="crm-vista" data-v="recompra" aria-pressed="${S.crmVista==="recompra"}">Recompra</button>`:""}</div>`+(S.crmVista==="fechfat"?vFechFat():S.crmVista==="recompra"&&veRecompra()?vRecompra():m?vMapaGeo("crm"):vMeuCRMPainel());
 }
@@ -6927,7 +6950,9 @@ function traduzES(root){
 }
 window.esFaltando=()=>[...ES_FALTA];
 
-function secoesVisiveis(){const acessos=Array.isArray(S.profile&&S.profile.acessos)&&S.profile.acessos.length?S.profile.acessos:["academia"];
+const ehSupply=()=>!ehAdmin()&&temPerfil("Supply Chain")&&!["Comercial Barenbrug","Marketing","Inside Sales","Financeiro"].some(p=>temPerfil(p));
+const SUPPLY_SEC=["meu-crm","conecta-revendas","guia","duvidas","jogo","mural"];
+function secoesVisiveis(){if(S.profile&&ehSupply()&&LANG()!=="es")return SECOES.filter(x=>SUPPLY_SEC.includes(x.id)).filter(x=>!secOculta(x.id));const acessos=Array.isArray(S.profile&&S.profile.acessos)&&S.profile.acessos.length?S.profile.acessos:["academia"];
   if(LANG()==="es")return SECOES.filter(x=>x.id==="academia"||x.id==="enxoval");
   return SECOES.filter(x=>x.id==="financeiro"?(ehFin()&&!S.demo):x.id==="inteligencia"?veInt():x.id==="acoes-mkt"?veAcoesArea():x.id==="brindes"||x.id==="vitrines"?false:x.id==="time-mkt"||x.id==="projetos"?veTimeMkt():x.id==="guia"||x.id==="jogo"?true:x.id==="proposito"?vePropos():x.id==="premio"?false:x.emdev?(ehAdmin()||(x.perfis||[]).some(p=>temPerfil(p))):x.breve?(ehAdmin()||(x.perfis||[]).some(p=>temPerfil(p))):(ehAdmin()||acessos.includes(x.id))).filter(x=>!secOculta(x.id));}
 /* quem esta online agora (uso nos ultimos 3 minutos): todos veem; a Barenbrug ve todo mundo, RCs e franqueados veem o proprio grupo e a Barenbrug, revendas veem so a propria revenda (filtro no banco) */
@@ -10085,7 +10110,7 @@ function vSolic(){
     return `<div class="linha"><div><strong>${senha?"Nova senha":"Novo acesso"} · ${esc(senha?(u?u.nome:x.email):x.nome)}</strong><span class="meta">${esc(x.email)}${x.telefone?" · "+esc(x.telefone):""}${!senha&&x.empresa?" · "+esc(x.empresa):""}${!senha&&x.perfil?" · "+esc(x.perfil):""}${!senha&&x.uf?" · "+esc(x.uf):""} · ${fmtDataHora(x.criado_em)}</span>${!senha&&x.mensagem?`<span class="meta">Indicação: ${esc(x.mensagem)}</span>`:""}${senha&&!u?`<span class="meta" style="color:#c0392b">Este e-mail não tem acesso cadastrado no portal.</span>`:""}</div>
     <div class="acoes">${senha?(u?`<button class="btn" data-a="solic-senha" data-v="${x.id}">Gerar senha</button>`:""):`<button class="btn" data-a="solic-cadastrar" data-v="${x.id}">Cadastrar</button>`}<button class="btn sec" data-a="solic-recusar" data-v="${x.id}">${senha?"Dispensar":"Recusar"}</button></div></div>`;}).join("")}</div></section>`;
 }
-function cadSecPerfil(perfil){if(perfil==="Administrador")return SECOES_ACESSO.map(x=>x[0]);return [...(perfil==="Comercial Barenbrug"?["inteligencia","acoes-mkt","brindes"]:[]),...(perfil==="Marketing"?["acoes-mkt","brindes"]:[]),...(perfil==="Financeiro"?["financeiro"]:[])];}
+function cadSecPerfil(perfil){if(perfil==="Administrador")return SECOES_ACESSO.map(x=>x[0]);return [...(perfil==="Comercial Barenbrug"?["inteligencia","acoes-mkt","brindes"]:[]),...(perfil==="Marketing"?["acoes-mkt","brindes"]:[]),...(perfil==="Financeiro"?["financeiro"]:[]),...(perfil==="Supply Chain"?["meu-crm","conecta-revendas","duvidas"]:[])];}
 function cadAbasHTML(pre){return `<div class="cad-abas" data-cadabas="${pre}"><label>O que aparece dentro de cada seção</label><span class="meta">Aparecem aqui as seções marcadas acima e as que vêm do perfil. Desmarque o que a pessoa não deve ver.</span>${SECOES_ACESSO.map(([id,nome])=>[id,nome,abasLista(id)]).filter(x=>x[2].length).map(([id,nome,A])=>{let gAnt=null;return `<div data-cadsec="${id}" hidden><p class="meta" style="margin:10px 0 4px"><strong>${esc(nome)}</strong></p><div class="checks">${A.map(([k,t,g])=>{const cab=g&&g!==gAnt?(gAnt=g,`<span class="meta" style="flex-basis:100%;margin-top:4px"><em>${esc(g)}</em></span>`):"";return `${cab}<label class="check"><input type="checkbox" class="${pre}_aba" data-aba="${k==="precos"?id+":precos":k}" checked> ${esc(t)}${inf(ABA_DESC[k])}</label>`;}).join("")}</div></div>`;}).join("")}<p class="meta cad-vazio">Marque uma seção que tenha abas para escolher o que aparece dentro dela.</p></div>`;}
 function cadAbasSync(f){if(!f)return;const pre=f.id==="f-lote"?"l":"n";const box=f.querySelector("[data-cadabas]");if(!box)return;const ps=f.querySelector(pre==="l"?"#l_perfil":"#n_perfil");const on=new Set([...f.querySelectorAll("."+pre+"_acesso:checked")].map(c=>c.value).concat(cadSecPerfil(ps?ps.value:"")));let n=0;box.querySelectorAll("[data-cadsec]").forEach(d=>{const v=on.has(d.dataset.cadsec);d.hidden=!v;if(v)n++;});const vz=box.querySelector(".cad-vazio");if(vz)vz.hidden=n>0;}
 function cadAbasOcultas(f,pre){return [...f.querySelectorAll("[data-cadsec]:not([hidden]) ."+pre+"_aba")].filter(c=>!c.checked).map(c=>c.dataset.aba);}
@@ -15221,7 +15246,7 @@ function cnResHTML(){if(S.cnRes===undefined){carregarCnRes();return `<div class=
      <div class="lista">${R.map(x=>`<div class="linha" style="align-items:flex-start"><div style="min-width:0"><strong>${esc(x.nome||"—")}</strong> <span class="meta">${esc(x.perfil||"")} · ${fmtDataHora(x.em)}${x.area!=null?" · área no portal: "+x.area:""}</span>${x.motivo?`<p style="margin:4px 0 0"><span class="meta">Motivo:</span> ${esc(x.motivo)}</p>`:""}${x.sugestao?`<p style="margin:4px 0 0"><span class="meta">Sugestão:</span> ${esc(x.sugestao)}</p>`:""}</div><span class="seg-st ${x.nota>=9?"seg-ok":x.nota>=7?"seg-par":"seg-pen"}" style="white-space:nowrap">${x.nota}</span></div>`).join("")}</div>`}`;}).join("");}
 async function carregarNpsRes(){if(S.npsResBusy)return;S.npsResBusy=true;try{const {data,error}=await sb.rpc("nps_resultados");S.npsRes=error?[]:(data||[]);}catch(e){S.npsRes=[];}S.npsResBusy=false;render();}
 /* ===== Gestão: app instalado, notificações e comunicados ===== */
-const PERFIS_TODOS=["Administrador","Comercial Barenbrug","Customer Service","Gestor de Revenda","Vendedor de Revenda","Exportação","RC","Franqueado Nutron","Assessor de Vendas Digital","Inside Sales","Marketing","Financeiro"];
+const PERFIS_TODOS=["Administrador","Comercial Barenbrug","Customer Service","Gestor de Revenda","Vendedor de Revenda","Exportação","RC","Franqueado Nutron","Assessor de Vendas Digital","Inside Sales","Marketing","Financeiro","Supply Chain"];
 const COM_DESTINOS=[["/","Início do portal"],["/?abrir=academia","Academia de Híbridos"],["/?abrir=mensagens","Mensagens"],["/?abrir=duvidas","Tira-Dúvidas"],["/?abrir=leads","Cotações (leads)"],["/?abrir=conecta-revendas","Conecta Revendas"],["/?abrir=conecta-rc","Conecta RC"],["/?abrir=enxoval","Enxoval de Marketing"],["/?abrir=inside-sales","Inside Sales"]];
 async function carregarGtApp(){if(S.gtAppBusy)return;S.gtAppBusy=true;try{const [a,b,c]=await Promise.all([sb.rpc("app_uso_resumo"),sb.from("push_comunicados").select("*").or("origem.is.null,origem.eq.manual").order("criado_em",{ascending:false}).limit(50),sb.from("profiles").select("id,nome,perfil").eq("ativo",true).order("nome")]);S.gtApp=a.data||{ativos:0,lista:[]};S.gtCom=b.data||[];S.gtPessoas=c.data||[];}catch(e){S.gtApp={ativos:0,lista:[]};S.gtCom=[];S.gtPessoas=[];}S.gtAppBusy=false;render();}
 /* monitor de abertura dos comunicados: lido no portal, notificação clicada e e-mail entregue, aberto ou clicado */
@@ -15383,6 +15408,10 @@ const GUIA_PERFIL={
   rotina:["Todo dia: Solicitações e Quadro das Ações de Marketing e as requisições de brindes.","Toda semana: Mural, com os comunicados, e o Enxoval atualizado.","Por safra: Gestão de Projetos e o Mapa de Marketing, Comunicação e Vendas Digitais."],
   comece:[["acoes-mkt","","Ações de Marketing"],["time-mkt","","Time de Marketing"],["brindes","","Brindes de Marketing"]],
   secs:["acoes-mkt","brindes","vitrines","time-mkt","enxoval","conecta-revendas","academia","mural","duvidas","mercado"]},
+ "Supply Chain":{t:"Supply Chain",serve:"O portal dá ao Supply Chain a visão do que o comercial deve fechar e faturar, do que já faturou e do estoque nas revendas, para o S&OP. Tudo é só leitura.",
+  rotina:["Antes do S&OP: Meu CRM › Fechamento × faturamento, filtrado pelos próximos 30, 45 ou 60 dias, e baixe o Excel.","Todo mês: Meu CRM › Faturado por mês, em toneladas por cultivar.","Quando precisar: Conecta Revendas mostra o estoque informado por cada revenda."],
+  comece:[["meu-crm","","Meu CRM"]],
+  secs:["meu-crm","conecta-revendas","duvidas"]},
  "Financeiro":{t:"Financeiro",serve:"O portal dá ao Financeiro a estimativa de comissões do Conecta RC e do Inside Sales e a provisão do Conecta Revendas mês a mês.",
   rotina:["Todo mês: Resumo, Mensal e Comissões em Marketing + Financeiro.","No fechamento do programa: a provisão do Conecta Revendas frente aos pools."],
   comece:[["financeiro","","Marketing + Financeiro"]],
@@ -15396,7 +15425,7 @@ const GUIA_SUBNAV={academia:()=>subnavAcademia(),enxoval:()=>subnavEnxoval(),lea
 function guiaAbas(id){const fn=GUIA_SUBNAV[id];if(!fn)return [];
   const sv={secao:S.secao,pag:S.pag};S._cap=[];S.secao=id;let r=[];try{fn();r=S._cap.flatMap(([g,ab])=>ab.map(([k,t])=>({k,t,g})));}catch(e){r=[];}S._cap=null;S.secao=sv.secao;S.pag=sv.pag;return r;}
 function abasLista(id){const g=guiaAbas(id);const vis=new Set();const L=[];g.forEach(x=>{if(!vis.has(x.k)){vis.add(x.k);L.push([x.k,x.t,x.g]);}});(ABAS_REG[id]||[]).forEach(([k,t])=>{if(!vis.has(k)){vis.add(k);L.push([k,t,""]);}});return L;}
-function guiaPerfilAtual(){const ordem=["Administrador","Comercial Barenbrug","Marketing","Inside Sales","Assessor de Vendas Digital","RC","Franqueado Nutron","Gestor de Revenda","Vendedor de Revenda","Financeiro"];
+function guiaPerfilAtual(){const ordem=["Administrador","Comercial Barenbrug","Marketing","Inside Sales","Assessor de Vendas Digital","RC","Franqueado Nutron","Gestor de Revenda","Vendedor de Revenda","Financeiro","Supply Chain"];
   if(S.guiaVer&&ehAdmin())return S.guiaVer;if(GUIA_PERFIL[S.perfil])return S.perfil;return ordem.find(p=>temPerfil(p))||"";}
 function vGuia(){
   const pf=guiaPerfilAtual(),P=GUIA_PERFIL[pf]||{t:S.perfil||"Você",serve:"Um só lugar para treinar os híbridos, achar materiais de apoio à venda e acompanhar os programas comerciais da Barenbrug.",rotina:[],comece:[["academia","trilha","Cursos da Academia"]]};
@@ -15546,6 +15575,7 @@ function renderApp(){
     return;
   }
   if(S.secao==="conecta-revendas"){
+    if(ehSupply()){app.innerHTML=cabecalho()+subnavSimples("Estoque das revendas")+`<main class="largo">${vEstoqueSupply()}</main>`;return;}
     if(S.pag==="rv-validacao"&&!ehMaster())S.pag="rv-painel";
     if(S.pag==="rv-nps"){if(!cnVeAba("conecta_rv"))S.pag="rv-apresentacao";else{app.innerHTML=cabecalho()+subnavRV()+`<main>${vCnNps("conecta_rv")}</main>`;return;}}
     if(S.pag==="rv-canais"||S.pag==="rv-canal"||S.pag==="rv-painel"||S.pag==="rv-validacao"){
@@ -15618,8 +15648,8 @@ function renderApp(){
   if(S.secao==="tabela-precos"){app.innerHTML=cabecalho()+subnavSimples("Condições Comerciais")+`<main>${vPrecos()}</main>`;return;}
   if(S.secao==="meu-crm"){
     app.innerHTML=cabecalho()+subnavSimples("Meu CRM")+`<main class="largo"><div class="crm-aviso" role="note"><strong>Estes números vêm do CRM da RD Station e são estimativas.</strong> Podem ter diferenças e não substituem o ERP nem o BI dos relatórios de Pedidos, que são os dados oficiais. Antes de usar um número para decidir ou repassar, confira no ERP ou no BI.</div>${vMeuCRM()}</main>`;
-    if(!S.crm){carregarCRM().then(render);}
-    if(S.crmVista==="mapa")pedirMapa();
+    if(!S.crm&&!ehSupply()){carregarCRM().then(render);}
+    if(S.crmVista==="mapa"&&!ehSupply())pedirMapa();
     return;
   }
   if(S.secao==="casos"){S.secao="academia";S.pag="casos";return render();}
