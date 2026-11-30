@@ -1415,6 +1415,8 @@ label.chk{display:flex;gap:8px;align-items:flex-start;font-weight:400;margin:4px
 .kb-parado{color:var(--vermelho,#c0392b);font-weight:700}
 .kb-selo{border:1.5px solid;border-radius:8px;padding:5px 8px;font-size:12.5px;line-height:1.3;background:#fff}
 .kb-nome{text-align:left;padding:0;color:inherit;text-decoration:none}.kb-nome:hover strong{text-decoration:underline}
+.jogo-m2{max-width:640px;margin:0 auto;padding:16px;display:grid;gap:14px}.jr-lista{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:6px}.jr-li{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 10px;border:1px solid #e6eaee;border-radius:10px;background:#fff}.jr-li.eu{border-color:#00A8E2;background:#eef9fd}.jr-li:nth-child(1) .jr-pos{background:#FFDB00}.jr-pos{font-weight:900;font-size:16px;text-align:center;border-radius:8px;padding:6px 0;background:#f3f5f7}.jr-nm{display:flex;flex-direction:column;min-width:0}.jr-pt{display:flex;flex-direction:column;align-items:flex-end;line-height:1.1}.jr-pt strong{font-size:20px}.jr-sep{text-align:center;color:#8a8f98}
+.mk-anexar2{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.mk-doc{display:inline-flex;gap:6px;flex-wrap:wrap;align-items:center}.mk-doc select{min-height:40px}
 </style>
 </head>
 <body>
@@ -5678,6 +5680,23 @@ function somSino(forcar){if(!forcar&&(!somLigado()||document.visibilityState!=="
       /* batida do badalo: ruído curto */
       const n=c.createBuffer(1,Math.floor(c.sampleRate*0.02),c.sampleRate),dd=n.getChannelData(0);for(let i=0;i<dd.length;i++)dd[i]=(Math.random()*2-1)*(1-i/dd.length);const ns=c.createBufferSource();ns.buffer=n;const ng=c.createGain();ng.gain.value=vol*0.6;ns.connect(ng);ng.connect(bp);ns.start(t0);};
     const t=c.currentTime+0.02;bate(t,0.5,1);bate(t+0.16,0.38,1.02);}catch(_){}}
+/* ===== Jogo Rumo ao Pasto Híbrido: o recorde fica no aparelho (o jogo grava em bb_rumo_hibrido) e o portal envia para o ranking ===== */
+const jogoLocal=()=>{try{return Math.max(0,Math.min(60,+(localStorage.getItem("bb_rumo_hibrido")||0)||0));}catch(_){return 0;}};
+let _jogoSyncEm=0;
+async function jogoSync(forcar){if(!S.user||S.demo||S.verComo)return;const ag=Date.now();if(!forcar&&ag-_jogoSyncEm<20000)return;_jogoSyncEm=ag;
+  const b=jogoLocal();let env=0;try{env=+(localStorage.getItem("bb_rumo_env_"+S.user.id)||0)||0;}catch(_){}
+  if(b>0&&b>env){try{const {data,error}=await sb.rpc("jogo_registrar",{p_melhor:b});if(!error){try{localStorage.setItem("bb_rumo_env_"+S.user.id,String(b));}catch(_){}S.jogoRank=undefined;}}catch(_){}}}
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")jogoSync().then(()=>{if(S.secao==="jogo"&&S.jogoRank===undefined)render();});});
+window.addEventListener("pageshow",()=>{setTimeout(()=>jogoSync(true).then(()=>{if(S.secao==="jogo")render();}),1500);});
+function vJogo(){
+  if(S.jogoRank===undefined&&!S._jogoBusy){S._jogoBusy=1;(async()=>{await jogoSync(true);try{const {data}=await sb.rpc("jogo_ranking");S.jogoRank=data||[];}catch(_){S.jogoRank=[];}S._jogoBusy=0;if(S.secao==="jogo")render();})();}
+  const R=S.jogoRank||[];const eu=R.find(x=>x.eu);const loc=jogoLocal();
+  const lin=x=>`<li class="jr-li${x.eu?" eu":""}"><span class="jr-pos">${x.pos}º</span><span class="jr-nm"><strong>${esc(x.nome||"")}${x.eu?" (você)":""}</strong><span class="meta">${esc(x.perfil||"")}</span></span><span class="jr-pt"><strong>${x.melhor}</strong><span class="meta">${x.melhor===1?"boi":"bois"}</span></span></li>`;
+  return `<section class="jogo-c"><span class="rot">Jogo</span><h1 class="titulo">Rumo ao Pasto Híbrido</h1><p>Leve o boi do pasto degradado até o pasto híbrido Barenbrug desviando de cigarrinha, seca, geada, planta daninha e semente pirata. Cada partida dura 75 segundos.</p><a class="btn jogo-b" href="jogo/rumo-ao-pasto-hibrido.html?portal=1&v=4">Jogar</a><p class="meta">O jogo abre em tela cheia. Para voltar, toque em Voltar ao portal, no alto da tela. Seu recorde entra no ranking quando você volta ao portal.</p></section>
+  <section class="bloco jogo-rank"><h2 class="sec">Ranking do portal</h2>
+   <p class="meta" style="margin:0">Melhor partida de cada pessoa, em bois levados ao pasto híbrido. Empate: fica na frente quem fez primeiro.${loc?` Seu recorde neste aparelho: <strong>${loc}</strong>.`:""}</p>
+   ${S.jogoRank===undefined?`<div class="carregando">Carregando o ranking…</div>`:R.length?`<ol class="jr-lista">${R.slice(0,10).map(lin).join("")}${eu&&eu.pos>10?`<li class="jr-sep">…</li>${lin(eu)}`:""}</ol>`:`<div class="vazio">Ninguém pontuou ainda. Seja o primeiro!</div>`}
+  </section>`;}
 function notifPrefHTML(){const P=(S.profile&&S.profile.notif_pref)||{};const resumo=temPerfil("Comercial Barenbrug")||ehAdmin();
   return `<section class="cx" id="notif-pref" style="display:grid;gap:8px"><h2 class="sec" style="margin:0">Notificações</h2><p class="meta" style="margin:0">Escolha o que você quer receber por e-mail e no celular. Avisos de segurança e de acesso sempre chegam.</p>
    <label class="check" style="align-items:flex-start"><input type="checkbox" data-somportal ${somLigado()?"checked":""}> <span><strong>Som do portal</strong><br><span class="meta">Com o portal aberto na tela, toca um sino de gado quando chega mensagem, lead ou comunicado. Com o portal fechado vale o som do celular. <button class="link" type="button" data-a="som-testar">Ouvir o som</button></span></span></label>
@@ -13137,13 +13156,14 @@ const ehMkt=()=>!S.demo&&(ehAdmin()||temPerfil("Marketing"));
 const meusAcessos=()=>Array.isArray(S.profile&&S.profile.acessos)?S.profile.acessos:[];
 const MK_EXT={pdf:"application/pdf",jpg:"image/jpeg",jpeg:"image/jpeg",png:"image/png",webp:"image/webp",heic:"image/heic",heif:"image/heif",doc:"application/msword",docx:"application/vnd.openxmlformats-officedocument.wordprocessingml.document",xls:"application/vnd.ms-excel",xlsx:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",ppt:"application/vnd.ms-powerpoint",pptx:"application/vnd.openxmlformats-officedocument.presentationml.presentation",txt:"text/plain"};
 const mkTipoArq=f=>f.type&&MK_MIMES.includes(f.type)?f.type:(MK_EXT[String(f.name||"").split(".").pop().toLowerCase()]||f.type||"");
-async function mkSubirArquivos(id,files){let ok=0;
+const MK_DOC_TIPOS=["Contrato","Comprovante de pagamento","Nota fiscal","Orçamento","Apresentação","Outro documento"];
+async function mkSubirArquivos(id,files,pref){let ok=0;
   for(const f of files){if(f.size>15*1048576){aviso(`"${f.name}" passa de 15 MB.`);continue;}const tp=mkTipoArq(f);if(!MK_MIMES.includes(tp)){aviso(`Tipo de arquivo não aceito: ${f.name}`);continue;}
     const path=`acoes/${id}/${Date.now().toString(36)}${Math.random().toString(36).slice(2,6)}-${mkLimpo(f.name)}`;aviso(`Enviando ${f.name}…`);
     try{const up=await sb.storage.from("mkt").upload(path,f,{contentType:tp,upsert:false});if(up.error)throw up.error;
-      const r=await sb.rpc("mkt_anexar",{p_acao:id,p_path:path,p_nome:f.name.slice(0,160),p_tipo:tp,p_tam:f.size,p_url:null});if(r.error){await sb.storage.from("mkt").remove([path]);throw r.error;}ok++;}catch(e){aviso(`Não foi possível enviar ${f.name}.`);}}
+      const r=await sb.rpc("mkt_anexar",{p_acao:id,p_path:path,p_nome:((pref?pref+" · ":"")+f.name).slice(0,160),p_tipo:tp,p_tam:f.size,p_url:null});if(r.error){await sb.storage.from("mkt").remove([path]);throw r.error;}ok++;}catch(e){aviso(`Não foi possível enviar ${f.name}.`);}}
   if(ok)aviso(ok===1?"Arquivo anexado.":ok+" arquivos anexados.");return ok;}
-const mkArqCampo=id=>`<div><label for="${id}">Fotos e PDFs (opcional)</label><input type="file" id="${id}" multiple accept="${MK_MIMES.join(",")},.heic,.heif,.pdf"><span class="meta">Fotos do local, convite, programação, orçamento. Até 15 MB por arquivo.</span></div>`;
+const mkArqCampo=id=>`<div><label for="${id}">Fotos e documentos (opcional)</label><input type="file" id="${id}" multiple accept="${MK_MIMES.join(",")},.heic,.heif,.pdf"><span class="meta">Fotos do evento, contrato, comprovante de pagamento, nota fiscal, orçamento. Até 15 MB por arquivo.</span></div>`;
 /* eventos dos RCs: ficam no Conecta RC, fora do quadro interno do Marketing */
 const mkEhRC=a=>!!a&&!ehTarefa(a)&&(!!a.rc_envolvido||(!!a.mae_id&&(S.mk||[]).some(m=>m.id===a.mae_id&&m.rc_envolvido)));
 const veAcoesMkt=()=>!S.demo&&(ehMkt()||temPerfil("Comercial Barenbrug")||temPerfil("RC")||meusAcessos().includes("acoes-mkt"));
@@ -13621,7 +13641,7 @@ function mkFormHTML(a){
     <div class="dupla"><div><label for="mk_ini">Data de início</label><input id="mk_ini" type="date" value="${esc(a.inicio||"")}"></div><div><label for="mk_fim"><span class="mk-so-acao">Data de fim</span><span class="mk-so-tarefa">Prazo</span></label><input id="mk_fim" type="date" value="${esc(a.fim||"")}"></div></div>
     <div class="mk-so-acao"><label for="mk_loc">Local</label><input id="mk_loc" maxlength="160" value="${esc(a.local||"")}" placeholder="Cidade/UF, fazenda, revenda…"></div>
     <div><label for="mk_desc">Descrição</label><textarea id="mk_desc" rows="4" maxlength="4000">${esc(a.descricao||"")}</textarea></div>
-    ${a.id?"":mkArqCampo("mk_arqs")}
+    ${mkArqCampo("mk_arqs")}
     <div class="mk-so-tarefa"><label for="mk_entrega">Entrega${inf("O que sai desta tarefa: o link do vídeo, o PDF do plano, a data em que foi publicado. É o registro de que a tarefa foi feita, no lugar da medição de vendas das ações.")}</label><textarea id="mk_entrega" rows="2" maxlength="1000" placeholder="Ex.: plano de dezembro aprovado e publicado; link do vídeo final">${esc((a.resultado&&a.resultado.entrega)||"")}</textarea></div>
     <label class="check mk-so-tarefa"><input type="checkbox" id="mk_temcusto" data-a="mk-custo" ${C0?"checked":""}> Esta tarefa tem custo <span class="meta">(produção, fornecedor, compra)</span></label>
     <div class="mk-custo"><div class="dupla"><div><label for="mk_fin">Situação financeira</label><select id="mk_fin">${MK_FIN.map(t=>`<option ${t===mkFin(a)?"selected":""}>${t}</option>`).join("")}</select><span class="meta">Provisionada: reservada · Aprovada: a pagar · Paga: já debitada da verba</span></div>
@@ -13702,20 +13722,21 @@ function vAcoesCard(){
   </div>
   ${vMkVendas(a)}`}
   ${a.descricao||g?`<section class="bloco"><h2 class="sec">Descrição${g?` <button class="link" data-a="mk-editar" style="font-size:14px;margin-left:8px">editar</button>`:""}</h2>${a.descricao?`<p style="white-space:pre-wrap;margin:0">${esc(a.descricao)}</p>`:`<div class="vazio">Sem descrição.</div>`}</section>`:""}
+  <section class="bloco"><h2 class="sec" id="mk-arq-sec">Fotos e arquivos</h2>
+    ${(()=>{const F=anex.filter(x=>/^image\/(jpeg|png|webp)$/.test(x.tipo||""));return F.length?`<div class="mk-fotos">${F.map(x=>{const u=mkUrl(x.path);return `<button class="mk-foto" data-a="mk-baixar" data-v="${esc(x.path)}" aria-label="Abrir ${esc(x.nome||"foto")}">${u?`<img src="${esc(u)}" alt="${esc(x.nome||"")}" loading="lazy">`:`<span class="meta">carregando…</span>`}</button>`;}).join("")}</div>`:"";})()}
+    <div class="lista">${anex.map(x=>`<div class="linha"><div><button class="link" data-a="mk-baixar" data-v="${esc(x.path)}">${esc(x.nome||"arquivo")}</button><span class="meta">${esc(x.tipo||"")} · ${esc(x.por_nome||"")} · ${fmtDataHora(x.em)}</span></div><div class="acoes" style="margin:0">${g&&/^image\//.test(x.tipo||"")?`<button class="link" data-a="mk-capa" data-v="${esc(x.path)}">${a.capa_path===x.path?"capa":"usar como capa"}</button>`:""}${podeRem(x)?`<button class="link perigo" data-a="mk-rem" data-v="${esc(x.path)}">remover</button>`:""}</div></div>`).join("")}
+    ${links.map(x=>`<div class="linha"><div><a class="link" href="${esc(urlOk(x.url))}" target="_blank" rel="noopener">${esc(x.nome||x.url)} ↗</a><span class="meta">${esc(x.por_nome||"")} · ${fmtDataHora(x.em)}</span></div>${podeRem(x)?`<button class="link perigo" data-a="mk-rem" data-v="${esc(x.url)}">remover</button>`:""}</div>`).join("")||""}
+    ${!anex.length&&!links.length?`<div class="vazio">Nenhum arquivo ou link ainda.</div>`:""}</div>
+    <div class="mk-anexar mk-anexar2"><label class="btn pgd-up">Adicionar fotos do evento<input type="file" multiple data-mkup="${a.id}" accept="image/*,.heic,.heif"></label>
+      <span class="mk-doc"><select id="mk_dtipo" aria-label="Tipo de documento">${MK_DOC_TIPOS.map(o=>`<option>${o}</option>`).join("")}</select><label class="btn sec pgd-up">Anexar documento<input type="file" multiple data-mkup="${a.id}" data-mkdoc="1" accept="${MK_MIMES.join(",")},.heic,.heif,.pdf"></label></span></div>
+      <form id="f-mk-link" class="mk-link"><input id="mk_lurl" type="url" placeholder="https://…" aria-label="Link" required><input id="mk_lnome" placeholder="Nome do link (opcional)" aria-label="Nome do link" maxlength="160"><button class="btn sec" type="submit">Adicionar link</button></form></div>
+    <p class="meta">Fotos do evento (inclusive do iPhone) e documentos: contrato, comprovante de pagamento, nota fiscal, orçamento, apresentação. PDF, Word, Excel, PowerPoint ou imagem, até 15 MB por arquivo.</p></section>
   ${a.agrupador?"":ehTarefa(a)?(mkTemCusto(a)?vMkCustos(a):""):vMkCustos(a)+vMkSementes(a)+vMkVitrines(a)+vMkFonte(a)}${mkChecklistHTML(a)}
   <section class="bloco"><h2 class="sec">Comentários</h2>
     ${S.mkCom==null?`<div class="carregando">Carregando…</div>`:S.mkCom.length?`<div class="mk-coms">${S.mkCom.map(c=>`<div class="mk-com"><div class="autor">${avatar(c.autor,c.autor_nome,32)}<div><strong>${esc(c.autor_nome||"")}</strong><span class="meta">${fmtDataHora(c.criado_em)}</span></div>${c.autor===S.user.id||g?`<span style="margin-left:auto;white-space:nowrap"><button class="link" data-a="mk-com-ed" data-v="${c.id}">editar</button> · <button class="link perigo" data-a="mk-com-del" data-v="${c.id}">apagar</button></span>`:""}</div>${S.mkComEd===c.id?`<form id="f-mk-com-ed" data-id="${c.id}" style="display:grid;gap:6px;margin-top:6px"><textarea id="mk_com_ed" rows="4" maxlength="4000">${esc(c.texto)}</textarea><div class="acoes" style="margin:0"><button class="btn" type="submit">Salvar</button><button class="btn sec" type="button" data-a="mk-com-ed" data-v="">Cancelar</button></div></form>`:`<p style="white-space:pre-wrap">${esc(c.texto)}</p>${c.editado_em?`<span class="meta">editado em ${fmtDataHora(c.editado_em)}</span>`:""}`}</div>`).join("")}</div>`:`<div class="vazio">Sem comentários.</div>`}
     <form id="f-mk-com" class="form-card" style="margin-top:8px"><label for="mk_com">Novo comentário</label><textarea id="mk_com" rows="3" maxlength="4000" required></textarea><div class="acoes"><button class="btn" type="submit">Comentar</button></div></form></section>
   ${ehTarefa(a)?"":vMkMatriz(a)+vMkResultado(a)}
   <section class="bloco"><h2 class="sec">Envolvidos</h2>${(a.envolvidos_nomes||[]).length?`<div class="mk-rod">${a.envolvidos_nomes.map(x=>`<span class="mk-pessoa">${esc(x)}</span>`).join("")}</div>`:`<div class="vazio">Ninguém marcado ainda.</div>`}</section>
-  <section class="bloco"><h2 class="sec">Arquivos e links</h2>
-    ${(()=>{const F=anex.filter(x=>/^image\/(jpeg|png|webp)$/.test(x.tipo||""));return F.length?`<div class="mk-fotos">${F.map(x=>{const u=mkUrl(x.path);return `<button class="mk-foto" data-a="mk-baixar" data-v="${esc(x.path)}" aria-label="Abrir ${esc(x.nome||"foto")}">${u?`<img src="${esc(u)}" alt="${esc(x.nome||"")}" loading="lazy">`:`<span class="meta">carregando…</span>`}</button>`;}).join("")}</div>`:"";})()}
-    <div class="lista">${anex.map(x=>`<div class="linha"><div><button class="link" data-a="mk-baixar" data-v="${esc(x.path)}">${esc(x.nome||"arquivo")}</button><span class="meta">${esc(x.tipo||"")} · ${esc(x.por_nome||"")} · ${fmtDataHora(x.em)}</span></div><div class="acoes" style="margin:0">${g&&/^image\//.test(x.tipo||"")?`<button class="link" data-a="mk-capa" data-v="${esc(x.path)}">${a.capa_path===x.path?"capa":"usar como capa"}</button>`:""}${podeRem(x)?`<button class="link perigo" data-a="mk-rem" data-v="${esc(x.path)}">remover</button>`:""}</div></div>`).join("")}
-    ${links.map(x=>`<div class="linha"><div><a class="link" href="${esc(urlOk(x.url))}" target="_blank" rel="noopener">${esc(x.nome||x.url)} ↗</a><span class="meta">${esc(x.por_nome||"")} · ${fmtDataHora(x.em)}</span></div>${podeRem(x)?`<button class="link perigo" data-a="mk-rem" data-v="${esc(x.url)}">remover</button>`:""}</div>`).join("")||""}
-    ${!anex.length&&!links.length?`<div class="vazio">Nenhum arquivo ou link ainda.</div>`:""}</div>
-    <div class="mk-anexar"><label class="btn sec pgd-up">Anexar arquivos<input type="file" multiple data-mkup="${a.id}" accept="${MK_MIMES.join(",")},.heic,.heif,.pdf"></label>
-      <form id="f-mk-link" class="mk-link"><input id="mk_lurl" type="url" placeholder="https://…" aria-label="Link" required><input id="mk_lnome" placeholder="Nome do link (opcional)" aria-label="Nome do link" maxlength="160"><button class="btn sec" type="submit">Adicionar link</button></form></div>
-    <p class="meta">Fotos (inclusive do iPhone), PDFs, contratos, notas fiscais, orçamentos e apresentações. Até 15 MB por arquivo.</p></section>
   ${S.mkEv&&S.mkEv.length?`<section class="bloco"><h2 class="sec">Histórico</h2><div class="lista">${S.mkEv.map(e=>`<div class="linha"><div><strong>${esc(e.evento)}</strong><span class="meta">${esc(e.detalhe||"")} · ${esc(e.quem_nome||"")} · ${fmtDataHora(e.em)}</span></div></div>`).join("")}</div></section>`:""}`;
 }
 function mkTarefaResumo(a){const g=ehMkt();const ent=a.resultado&&a.resultado.entrega;const tc=mkTemCusto(a);
@@ -14609,7 +14630,8 @@ document.addEventListener("change",async ev=>{
   if(t.id==="pjc_f"){const e=document.getElementById("pjc_fn");if(e)e.textContent=t.files&&t.files[0]?t.files[0].name:"";return;}
   if(t.dataset&&t.dataset.pjst){const pid=+t.dataset.pid;t.disabled=true;const {data,error}=await sb.rpc("pj_fase_status",{p_proj:pid,p_fid:t.dataset.pjst,p_status:t.value});if(error||!data){aviso("Não foi possível mudar a situação.");t.disabled=false;return;}S.pj=(S.pj||[]).map(x=>x.id===pid?{...x,dados:data,atualizado_em:new Date().toISOString(),atualizado_por:(S.profile&&S.profile.nome)||x.atualizado_por}:x);aviso("Situação atualizada.");render();return;}
   if(t.dataset&&t.dataset.mkup){const id=+t.dataset.mkup,files=[...(t.files||[])];if(!files.length)return;t.disabled=true;
-    await mkSubirArquivos(id,files);S.mk=null;await carregarMkt();carregarMkCard(id);return;}
+    const dt=t.dataset.mkdoc?(document.getElementById("mk_dtipo")||{}).value:"";const pref=dt&&dt!=="Outro documento"?dt:"";
+    await mkSubirArquivos(id,files,pref);S.mk=null;await carregarMkt();carregarMkCard(id);return;}
   if(t.dataset&&t.dataset.bdfoto){if(!ehMkt())return;const id=+t.dataset.bdfoto,f=(t.files||[])[0];if(!f)return;if(!/^image\/(jpeg|png|webp)$/.test(f.type)||f.size>15*1048576){aviso("Use uma imagem JPG, PNG ou WebP de até 15 MB.");return;}
     const path=`brindes/${id}/${Date.now().toString(36)}-${mkLimpo(f.name)}`;aviso("Enviando a foto…");
     try{const up=await sb.storage.from("mkt").upload(path,f,{contentType:f.type,upsert:false});if(up.error)throw up.error;const old=((S.bd||[]).find(x=>x.id===id)||{}).foto;
@@ -14631,7 +14653,7 @@ document.addEventListener("submit",async ev=>{
     const orig=id?(S.mk||[]).find(x=>x.id===id):null;if(orig&&(orig.status==="Solicitada"||orig.status==="Em análise")){d.status=orig.status;d.valor_prev=orig.valor_prev;d.fin=orig.fin;}
     const q=id?sb.from("mkt_acoes").update(d).eq("id",id).select().maybeSingle():sb.from("mkt_acoes").insert(d).select().maybeSingle();
     const {data,error}=await q;if(error||!data){if(btn)btn.disabled=false;aviso("Não foi possível salvar a ação.");return;}
-    {const fi=document.getElementById("mk_arqs");const fs=fi&&fi.files?[...fi.files]:[];if(!id&&fs.length){await mkSubirArquivos(data.id,fs);S.mk=null;await carregarMkt();S.mkSel=data.id;S.mkEdit=false;S.pag="acoes-card";render();window.scrollTo(0,0);carregarMkCard(data.id);return;}}
+    {const fi=document.getElementById("mk_arqs");const fs=fi&&fi.files?[...fi.files]:[];if(fs.length){await mkSubirArquivos(id||data.id,fs);S.mk=null;await carregarMkt();S.mkSel=data.id;S.mkEdit=false;S.pag="acoes-card";render();window.scrollTo(0,0);carregarMkCard(data.id);return;}}
     S.mk=id?S.mk.map(x=>x.id===id?data:x):[...(S.mk||[]),data];S.mkSel=data.id;S.mkEdit=false;S.pag="acoes-card";render();window.scrollTo(0,0);carregarMkCard(data.id);aviso(id?"Ação salva.":"Ação criada.");return;}
   if(f.id==="f-mk-solic"){const d={p_titulo:val("ms_tit"),p_tipo:val("ms_tp"),p_descricao:val("ms_desc"),p_local:val("ms_loc")||null,p_inicio:val("ms_ini")||null,p_fim:val("ms_fim")||null,p_valor:mkNum(val("ms_val"))||0,p_publico:val("ms_pub")||null,p_brindes:val("ms_br")||null,p_matriz:mzLer(f)};
     if(!d.p_titulo||!d.p_descricao){aviso("Conte o que é a ação e o objetivo.");return;}{const F=mzFaltam(d.p_matriz);if(F.length){aviso("Falta responder: "+F.join(", ")+".");return;}}if(btn)btn.disabled=true;
@@ -15471,7 +15493,7 @@ function renderApp(){
   }
   if(S.secao==="analise-solo"&&!veEmBreve()){S.secao=null;S.pag="hub";}
   if(S.secao==="analise-solo"){app.innerHTML=cabecalho()+subnavSimples("Análise de Solo")+`<main>${vEmDev("solo")}</main>`;return;}
-  if(S.secao==="jogo"){app.innerHTML=cabecalho()+subnavSimples("Rumo ao Pasto Híbrido")+`<main class="jogo-m"><section class="jogo-c"><span class="rot">Jogo</span><h1 class="titulo">Rumo ao Pasto Híbrido</h1><p>Leve o boi do pasto degradado até o pasto híbrido Barenbrug desviando de cigarrinha, seca, geada, planta daninha e semente pirata. Cada partida dura 75 segundos.</p><a class="btn jogo-b" href="jogo/rumo-ao-pasto-hibrido.html?portal=1&v=3">Abrir o jogo</a><p class="meta">O jogo abre em tela cheia. Para voltar, toque em Voltar ao portal, no alto da tela.</p></section></main>`;return;}
+  if(S.secao==="jogo"){app.innerHTML=cabecalho()+subnavSimples("Rumo ao Pasto Híbrido")+`<main class="jogo-m2">${vJogo()}</main>`;return;}
   if(S.secao==="premio"){if(!vePremio()){S.secao=null;S.pag="hub";render();return;}app.innerHTML=cabecalho()+subnavSimples("Prêmio Cultive Confiança")+`<main class="largo">${S.prVolta?`<button class="link" data-a="pr-sair">‹ Voltar ao projeto</button>`:""}${vPremio()}</main>`;return;}
   if(S.secao==="proposito"){if(!vePropos()){S.secao=null;S.pag="hub";render();return;}app.innerHTML=cabecalho()+subnavSimples("Por que o Conecta existe")+`<main>${vProposito()}</main>`;return;}
   if(S.secao==="guia"){app.innerHTML=cabecalho()+subnavSimples("Guia do Portal")+`<main>${vGuia()}</main>`;return;}
