@@ -869,10 +869,11 @@ main.largo{max-width:1120px}
 .org-box{display:grid;gap:2px;width:190px;padding:10px 12px;border-radius:10px;background:#fff;border:1px solid #dfe5e9;border-top:4px solid var(--azul,#0090D0);text-align:left;font:inherit;cursor:pointer}
 .org-box strong{font-size:14px}.org-box .meta{font-size:12px;line-height:1.35}.org-box.top{border-top-color:#1a1a1a}.org-box.mk{border-top-color:#00557f}.org-box.isx{border-top-color:#2E8B57}
 .org-box.rcx{border-top-color:#FFDB00}
-.org-box.apoio{border:1px dashed #2E8B57;border-top:1px dashed #2E8B57;background:#f4faf6;cursor:default}
-.org ul.org-ap::before{border-left:2px dashed #2E8B57!important}
+.org-seg{justify-self:start;font-size:10px;font-weight:800;letter-spacing:.06em;padding:1px 6px;border-radius:5px;color:#fff}.org-seg.s-b2b{background:#00557f}.org-seg.s-b2c{background:#2E8B57}.org-seg.s-misto{background:#1E1E1E;color:#FFDB00}.org-apl{font-size:12px;line-height:1.35;padding-left:8px;border-left:3px solid #b9c4cc}.org-apl.s-b2b{border-left-color:#00557f}.org-apl.s-b2c{border-left-color:#2E8B57}.org-leg{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:10px;font-size:13px;color:#4b5a62}.org-leg i{display:inline-block;width:14px;height:6px;border-radius:3px;margin-right:6px;vertical-align:middle}.org-leg i.s-b2b{background:#00557f}.org-leg i.s-b2c{background:#2E8B57}.org-leg i.s-rc{background:#FFDB00}.org-leg i.s-ap{background:none;border:1px dashed #2E8B57;height:8px}
+.org-box.apoio{width:230px;border:1px dashed #6b7a84;border-top:1px dashed #6b7a84;background:#f7f9fa;gap:6px;background:#f4faf6;cursor:default}
+.org ul.org-ap::before{border-left:2px dashed #6b7a84!important}
 .org ul.org-ap>li{padding-top:0}
-.org ul.org-ap>li::before{display:block!important;content:"";position:absolute;top:-8px;left:50%;transform:translateX(-50%);width:0;height:0;border:6px solid transparent;border-top:7px solid #2E8B57;border-bottom:0;right:auto}
+.org ul.org-ap>li::before{display:block!important;content:"";position:absolute;top:-8px;left:50%;transform:translateX(-50%);width:0;height:0;border:6px solid transparent;border-top:7px solid #6b7a84;border-bottom:0;right:auto}
 .org ul.org-ap>li::after{display:none!important}.org-box.aus{border-style:dashed;opacity:.8}.org-box.sel{box-shadow:0 0 0 3px #ffdb00}
 .raci-p{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px}.raci-pc{display:grid;gap:6px;padding:10px;border-radius:10px;border:1px solid #e3e8ec;background:#fff;text-align:left;font:inherit;cursor:pointer;min-width:0}.raci-pc.sel{box-shadow:0 0 0 3px #ffdb00}
 .raci-st{display:flex;height:8px;border-radius:5px;overflow:hidden;background:#eef1f3}.raci-st i{display:block;height:100%}
@@ -1997,7 +1998,7 @@ function vTour(){
 }
 function paintTour(){let tl=document.getElementById("tourlayer");if(!tl){tl=document.createElement("div");tl.id="tourlayer";document.body.appendChild(tl);}tl.innerHTML=vTour();}
 
-const APP_VER="20261130154112";
+const APP_VER="20261130154340";
 async function sessaoConfere(){
   try{const {data}=await sb.auth.getSession();const id=data&&data.session&&data.session.user&&data.session.user.id;
     if(S.user&&id&&id!==S.user.id){aviso("Você entrou com outro usuário neste navegador. Esta aba vai recarregar; nada foi gravado.");setTimeout(()=>location.reload(),2500);return false;}
@@ -12253,9 +12254,10 @@ function vIntRaci(){
   const cont=id=>{const o={R:0,A:0,C:0,I:0};D.ativ.forEach(a=>{(a.r[id]||"").split("").forEach(x=>{o[x]++;});});return o;};
   // hierarquia
   const filhos=id=>D.pessoas.filter(x=>x.chefe===id);
-  const box=x=>{const cls=x.id==="gustavo"?"top":x.id==="rc"?"rcx":(x.id==="mayane"||x.id==="laura"||x.id==="is")?"isx":"mk";
-    return `<button class="org-box ${cls} ${x.ausente?"aus":""} ${F.p===x.id?"sel":""}" data-a="raci-f" data-v="p:${F.p===x.id?"":esc(x.id)}"><strong>${esc(x.nome)}</strong><span class="meta">${esc(x.papel)}${x.desde?" · "+esc(x.desde):""}</span>${x.ausente?`<span class="meta" style="color:var(--vermelho,#c0392b)">${esc(x.ausente)}</span>`:""}${x.cobre?`<span class="meta"><strong>Cobre a supervisão do Inside Sales</strong></span>`:""}</button>`;};
-  const apoioBox=x=>{const N=(x.apoio||[]).map(id=>P[id]).filter(Boolean);return N.length?`<ul class="org-ap"><li><div class="org-box apoio"><span class="meta"><strong>Apoio no dia a dia</strong></span>${N.map(n=>`<span class="meta">${esc(n.nome)} · ${esc(n.papel)}</span>`).join("")}${x.apoio_txt?`<span class="meta">${esc(x.apoio_txt)}</span>`:""}</div></li></ul>`:"";};
+  const box=x=>{const cls=x.id==="gustavo"?"top":x.id==="rc"?"rcx":(x.seg==="B2C"||x.id==="mayane"||x.id==="laura"||x.id==="is")?"isx":"mk";
+    return `<button class="org-box ${cls} ${x.ausente?"aus":""} ${F.p===x.id?"sel":""}" data-a="raci-f" data-v="p:${F.p===x.id?"":esc(x.id)}">${x.seg?`<span class="org-seg s-${esc(x.seg.toLowerCase())}">${esc(x.seg)}</span>`:""}<strong>${esc(x.nome)}</strong><span class="meta">${esc(x.papel)}${x.desde?" · "+esc(x.desde):""}</span>${x.ausente?`<span class="meta" style="color:var(--vermelho,#c0392b)">${esc(x.ausente)}</span>`:""}${x.cobre?`<span class="meta"><strong>Cobre a supervisão do Inside Sales</strong></span>`:""}</button>`;};
+  const apoioBox=x=>{const N=(x.apoio||[]).map(a=>typeof a==="string"?{p:P[a],t:P[a]&&P[a].papel}:{p:(a.ids||[a.id]).map(i=>P[i]).filter(Boolean),t:a.t,seg:a.seg}).filter(a=>a.p&&(!Array.isArray(a.p)||a.p.length));
+    return N.length?`<ul class="org-ap"><li><div class="org-box apoio"><span class="meta"><strong>Apoio no dia a dia</strong></span>${N.map(a=>{const nm=Array.isArray(a.p)?a.p.map(q=>q.nome.split(" ")[0]).join(" e "):a.p.nome;return `<span class="org-apl${a.seg?" s-"+a.seg.toLowerCase():""}"><strong>${esc(nm)}</strong> · ${esc(a.t||"")}</span>`;}).join("")}${x.apoio_txt?`<span class="meta">${esc(x.apoio_txt)}</span>`:""}</div></li></ul>`:"";};
   const arv=x=>{const f=filhos(x.id);return `<li>${box(x)}${f.length?`<ul>${f.map(arv).join("")}</ul>`:apoioBox(x)}</li>`;};
   const raiz=D.pessoas.filter(x=>!x.chefe);
   // cards por pessoa
@@ -12272,7 +12274,7 @@ function vIntRaci(){
   const nA=D.ativ.length,nConf=D.ativ.filter(a=>a.conf).length;
   return `<div><h1 class="titulo">Mapa de Marketing, Comunicação e Vendas Digitais</h1><p class="sub">Tudo o que o Marketing da Barenbrug faz, quem faz, quem aprova e quem apoia: ${nA} atividades em ${D.areas.length} frentes. Versão de ${esc(D.versao||"")}${nConf?`, com ${nConf} ${nConf===1?"ponto":"pontos"} a confirmar`:""}.</p></div>
   <section class="bloco"><h2 class="sec">Quem é quem${inf("O Marketing responde ao Gerente Comercial e Marketing. Felipe responde por Marketing, Comunicação e Vendas Digitais e lidera o time: Thais, no marketing tático, e o Inside Sales, que é o comercial digital dentro do marketing. Toque numa pessoa para ver só as atividades dela no mapa.")}</h2>
-    <div class="org"><ul>${raiz.map(arv).join("")}</ul></div></section>
+    <div class="org"><ul>${raiz.map(arv).join("")}</ul></div>${D.pessoas.some(x=>x.seg)?`<div class="org-leg"><span><i class="s-b2b"></i>B2B: revendas e canais</span><span><i class="s-b2c"></i>B2C: produtor, via RCs e assessoras</span><span><i class="s-rc"></i>RCs que vendem para revendas</span><span><i class="s-ap"></i>Apoio no dia a dia</span></div>`:""}</section>
   <section class="bloco"><h2 class="sec">Como ler o RACI</h2><div class="raci-leg">${["R","A","C","I"].map(k=>`<span>${badge(k)} ${esc(RACI_TXT[k])}</span>`).join("")}</div>
     <p class="meta" style="margin:6px 0 0">Toda atividade tem um único dono que aprova (A). Quando a mesma pessoa faz e aprova, aparece R A.</p></section>
   <section class="bloco"><h2 class="sec">Carga por pessoa${inf("Quantas atividades cada pessoa faz (R), aprova (A), apoia (C) ou acompanha (I). Toque para filtrar o mapa.")}</h2><div class="raci-p">${cards}</div></section>
