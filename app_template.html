@@ -1326,7 +1326,7 @@ label.chk{display:flex;gap:8px;align-items:flex-start;font-weight:400;margin:4px
 .msg-lado,.msg-painel{min-height:0;overflow:hidden}.msg-fio,.msg-lista,.msg-cont{min-height:0}.msg-topo,.msg-form,.msg-busca{flex-shrink:0}
 .msg-busca{padding:8px 12px;border-bottom:1px solid var(--linha,#e3e8ee)}.msg-busca input{width:100%}.msg-cont{overflow-y:auto;max-height:min(70vh,640px)}.av-msg{cursor:pointer;transition:box-shadow .15s}.av-msg:hover,.av-msg:focus-visible{box-shadow:0 0 0 3px #FFDB00}
 .kb-top{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px}
-.kb{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;align-items:start}
+.kb{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;align-items:start}@media(max-width:1200px){.kb{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .kb-col{background:var(--papel);border:1px solid var(--linha);border-radius:10px;padding:8px;min-width:0}
 .kb-col h3{margin:0 0 6px;font-size:13px;display:flex;justify-content:space-between;gap:6px;align-items:baseline}
 .kb-col h3 span{font-weight:400;color:var(--apagado);font-size:12px}
@@ -1414,6 +1414,7 @@ label.chk{display:flex;gap:8px;align-items:flex-start;font-weight:400;margin:4px
 .mk-fotos{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;margin:0 0 10px}.mk-foto{padding:0;border:1px solid #e6eaee;border-radius:10px;overflow:hidden;aspect-ratio:1/1;background:#f3f5f7;cursor:pointer;max-width:100%}.mk-foto img{width:100%;height:100%;object-fit:cover;display:block}
 .kb-parado{color:var(--vermelho,#c0392b);font-weight:700}
 .kb-selo{border:1.5px solid;border-radius:8px;padding:5px 8px;font-size:12.5px;line-height:1.3;background:#fff}
+.kb-nome{text-align:left;padding:0;color:inherit;text-decoration:none}.kb-nome:hover strong{text-decoration:underline}
 </style>
 </head>
 <body>
@@ -7277,7 +7278,7 @@ const JR_ET=[
  {n:"Onboarding no Portal Conecta",d:["mkt","rc"],b:["Marketing libera o acesso e apresenta os recursos do portal","No primeiro acesso, o RC responde o perfil do representante","Cursos obrigatórios: Academia de Híbridos (os cinco módulos, com certificado) e Conecta RC"],raci:{mkt:"R · A",com:"I",cs:"I",rc:"R"}},
  {n:"Liberação para vender",d:["mkt","com"],b:["Marketing devolve o RC ao responsável comercial com os pontos de aderência","Cursos aprovados e notas, perfil enviado, uso do portal","O comercial confirma: pronto para vender"],raci:{mkt:"R",com:"A",cs:"",rc:"I"}},
  {n:"Acompanhamento",d:["com","mkt"],b:["Comercial: acompanhamento direto, rotina de campo e metas","Marketing: portal e CRM, com prospecções, vendas e engajamento","RC: registra as negociações no Portal Conecta; o comercial atualiza o CRM"],raci:{mkt:"R",com:"R · A",cs:"",rc:"R"}}];
-const JR_ETAPA={novo:"Novo · aguardando contato",contato:"Em contato",entrevista:"Entrevistado",contrato:"Cadastro e contrato",onboarding:"Onboarding no portal",pronto:"Pronto para vender",ativo:"Ativo",nao_seguiu:"Não seguiu"};
+const JR_ETAPA={novo:"Novo · aguardando contato",contato:"Em contato",agendada:"Entrevista agendada",entrevista:"Entrevistado",contrato:"Cadastro e contrato",onboarding:"Onboarding no portal",pronto:"Pronto para vender",ativo:"Ativo",nao_seguiu:"Não seguiu"};
 const JR_ORIG={landing:"Landing page (RD)",campanha:"Campanha do Marketing",prospeccao:"Prospecção ativa do comercial",indicacao:"Indicação",outro:"Outro"};
 const JR_HIB=HIB_CORE;
 const JR_FORM=["Agronomia, zootecnia ou veterinária","Técnico agrícola ou agropecuário","Outra formação"];
@@ -7420,11 +7421,11 @@ document.addEventListener("change",ev=>{const t=ev.target;if(!t||!t.dataset||!t.
   const d=t.closest("details");if(d){const sp=d.querySelector("summary .meta");const b=ROT_PADRAO.find(x=>x.k===d.dataset.rotD);if(sp&&b)sp.textContent=b.ck.filter(([k])=>ck[k]).length+"/"+b.ck.length;}const h=document.querySelector(".rot-box .rot-h .meta");if(h)h.textContent=rotFeitos(r)+" de "+ROT_TOTAL+" itens apresentados";});
 function jrFormCand(c){c=c||{};const F=S.candF||(S.candF={respostas:{...(c.respostas||{})},avaliacao:{...(c.avaliacao||{})},formacao:c.formacao||"",rot:JSON.parse(JSON.stringify(c.roteiro&&typeof c.roteiro==="object"?c.roteiro:{ck:{},n:{}}))});const s=jrScoreForm(F);
   const v=k=>esc(c[k]||"");
-  return `<form class="form-card" id="f-cand" data-id="${c.id||""}"><h3 class="sec">${c.id?"Editar avaliação":"Avaliar candidato"}</h3>
+  return `<form class="form-card" id="f-cand" data-id="${c.id||""}" style="max-width:none"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><button class="voltar" type="button" data-a="cand-cancela" style="margin:0">‹ Voltar ao funil</button>${c.id?`<span class="meta">Etapa: <strong>${esc(JR_ETAPA[c.etapa]||c.etapa||"")}</strong></span>`:""}</div><h3 class="sec">${c.id?esc(c.nome||"Editar avaliação"):"Avaliar candidato"}</h3>
     <div class="dupla"><div><label for="cd_n">Nome *</label><input id="cd_n" required maxlength="120" value="${v("nome")}"></div><div><label for="cd_o">Como chegou</label><select id="cd_o">${Object.entries(JR_ORIG).map(([k,t])=>`<option value="${k}" ${c.origem===k?"selected":""}>${t}</option>`).join("")}</select></div></div>
     <div class="dupla"><div><label for="cd_c">Cidade</label><input id="cd_c" maxlength="80" value="${v("cidade")}"></div><div><label for="cd_u">UF</label><input id="cd_u" maxlength="2" value="${v("uf")}" style="text-transform:uppercase"></div></div>
     <div><label for="cd_t">Contato (telefone ou e-mail)</label><input id="cd_t" maxlength="120" value="${v("contato")}"></div>
-    <div class="dupla"><div><label for="cd_pa">Próximo passo</label><input id="cd_pa" maxlength="300" placeholder="Ex.: ligar de novo, entrevista marcada" value="${v("prox_acao")}"></div><div><label for="cd_pd">Data do próximo passo</label><input id="cd_pd" type="date" value="${v("prox_data")}"></div></div>
+    <div class="dupla"><div><label for="cd_pa">Próximo passo</label><input id="cd_pa" maxlength="300" placeholder="Ex.: entrevista por vídeo às 14h, ligar de novo" value="${v("prox_acao")}"></div><div><label for="cd_pd">Data do próximo passo</label><input id="cd_pd" type="date" value="${v("prox_data")}"></div></div>
     ${c.id&&(c.hist||[]).length?`<details class="meta" style="margin:0"><summary>Histórico de etapas (${c.hist.length})</summary><ul class="cond" style="margin:4px 0 0">${c.hist.map(h=>`<li>${esc(fmtDataHora(h.em))}: ${esc(JR_ETAPA[h.e]||h.e)}${h.de?" (vinha de "+esc((JR_ETAPA[h.de]||h.de).toLowerCase())+")":""}</li>`).join("")}</ul></details>`:""}
     ${c.origem==="landing"?`<div class="nota-admin" style="margin:0"><strong>Veio da landing page em ${esc(fmtDataHora(c.criado_em))}.</strong> ${[c.empresa?"Empresa: "+esc(c.empresa):"",c.email?"E-mail: "+esc(c.email):"",c.telefone?"Celular: "+esc(c.telefone):""].filter(Boolean).join(" · ")}. As respostas abaixo foram as que ele marcou; a nota fecha quando você avaliar o comportamental na entrevista.</div>`:""}
     <div class="jr-score"><span>Nota até agora</span>${jrFaixa(s)}${(()=>{const n=PIR_Q.filter(q=>!pirTem(F.respostas[q.k])).length+PIR_AV.filter(a=>F.avaliacao[a.k]==null).length;return n?`<span class="meta">parcial: faltam ${n} ${n===1?"resposta":"respostas"}</span>`:"";})()}${s.alertas.length?`<span class="ps-nao" style="margin:6px 0 0;display:block"><strong>Alerta:</strong> ${esc(s.alertas.join("; "))}</span>`:""}</div>
@@ -7442,28 +7443,28 @@ function jrCandidatos(){
   if(S.candEd!==undefined)return jrFormCand(S.candEd&&(S.cand||[]).find(x=>x.id===S.candEd));
   if(!S.cand)return `<div class="carregando">Carregando candidatos…</div>`;
   return jrKanban();}
-const KB_COLS=[["novo","Ligar ou mandar mensagem e registrar o primeiro contato."],["contato","Marcar a entrevista e conhecer o candidato."],["entrevista","Scorecard fechado na entrevista. Aprovado, leve para o cadastro."],["contrato","Ficha, documentos e contrato pelo Cadastro RCs."]];
+const KB_COLS=[["novo","Ligar ou mandar mensagem e registrar o primeiro contato."],["contato","Conversando com a pessoa: tirar dúvidas, confirmar o interesse e marcar a entrevista."],["agendada","Entrevista marcada. Data e horário ficam no próximo passo; use o roteiro na conversa."],["entrevista","Scorecard fechado na entrevista. Aprovado, leve para o cadastro."],["contrato","Ficha, documentos e contrato pelo Cadastro RCs."]];
 const KB_DEP=["onboarding","pronto","ativo","nao_seguiu"];
 const kbDias=x=>{const d=x.etapa_em||x.atualizado_em||x.criado_em;return d?Math.max(0,Math.floor((Date.now()-new Date(d))/864e5)):0;};
 function kbCard(x){const s=jrScoreForm(x);const d=kbDias(x);const tel=String(x.telefone||"").replace(/\D/g,"");
   const hoje=new Date().toISOString().slice(0,10);const atr=x.prox_data&&x.prox_data<hoje;
-  const prox={novo:["contato","Registrei o contato"],contato:["entrevista","Entrevista feita"],entrevista:["contrato","Levar para o cadastro"],contrato:null}[x.etapa];
-  return `<div class="kb-card${x.etapa==="novo"?" kb-novo":""}"><strong>${esc(x.nome)}</strong>
+  const prox={novo:["contato","Registrei o contato"],contato:["agendada","Entrevista agendada"],agendada:["entrevista","Entrevista feita"],entrevista:["contrato","Levar para o cadastro"],contrato:null}[x.etapa];
+  return `<div class="kb-card${x.etapa==="novo"?" kb-novo":""}"><button class="link kb-nome" data-a="cand-ed" data-v="${x.id}" title="Abrir o perfil completo"><strong>${esc(x.nome)}</strong></button>
     <span class="meta">${esc([[x.cidade,x.uf].filter(Boolean).join("/"),x.empresa].filter(Boolean).join(" · "))}</span>
     ${x.telefone?`<span class="meta">${esc(x.telefone)}</span>`:""}${x.email?`<span class="meta">${esc(x.email)}</span>`:(!x.telefone&&x.contato?`<span class="meta">${esc(x.contato)}</span>`:"")}
     ${jrSelo(x,s)}
-    <div class="kb-nota">${jrFaixa(s)}${s.comp?"":`<span class="meta"> · ${x.etapa==="novo"||x.etapa==="contato"?"pré-nota":"falta o comportamental"}</span>`}</div>
+    <div class="kb-nota">${jrFaixa(s)}${s.comp?"":`<span class="meta"> · ${["novo","contato","agendada"].includes(x.etapa)?"pré-nota":"falta o comportamental"}</span>`}</div>
     ${s.alertas.length?`<div class="kb-al">${esc(s.alertas.slice(0,2).join("; "))}${s.alertas.length>2?" e mais "+(s.alertas.length-2):""}</div>`:""}
     ${(()=>{const dt=v=>{const t=new Date(v);return t.toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit",year:"2-digit"})+" às "+t.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});};const ha=v=>Math.max(0,Math.floor((Date.now()-new Date(v))/864e5));const hz=n=>n===0?"hoje":n===1?"há 1 dia":"há "+n+" dias";
-      const mx=ha(x.atualizado_em||x.criado_em);const lim=x.etapa==="novo"?1:x.etapa==="contato"?3:7;const par=mx>lim;
+      const mx=ha(x.atualizado_em||x.criado_em);const lim=x.etapa==="novo"?1:x.etapa==="contato"?3:x.etapa==="agendada"?(x.prox_data&&x.prox_data>=new Date().toISOString().slice(0,10)?99:2):7;const par=mx>lim;
       return `<span class="meta">Conversão em ${x.criado_em?dt(x.criado_em):"data não registrada"}${x.criado_em?" ("+hz(ha(x.criado_em))+")":""}</span>
       <span class="meta">${d===0?"Nesta etapa desde hoje":"Nesta etapa há "+d+(d===1?" dia":" dias")} · <span class="${par?"kb-parado":""}">${mx===0?"mexido hoje":"sem mexer "+hz(mx)}</span></span>
       <span class="meta">${esc(JR_ORIG[x.origem]||"Origem não informada")}${ehAdmin()&&x.comercial?" · "+esc(x.comercial):""}</span>`;})()}
-    ${["contato","entrevista"].includes(x.etapa)?`<span class="meta">Roteiro da entrevista: ${rotFeitos(x.roteiro)} de ${ROT_TOTAL} itens</span>`:""}
+    ${["contato","agendada","entrevista"].includes(x.etapa)?`<span class="meta">Roteiro da entrevista: ${rotFeitos(x.roteiro)} de ${ROT_TOTAL} itens</span>`:""}
     ${x.prox_acao||x.prox_data?`<div class="kb-prox${atr?" atr":""}"><strong style="display:inline;font-size:12px">Próximo passo${x.prox_data?" · "+esc(x.prox_data.split("-").reverse().join("/")):""}:</strong> ${esc(x.prox_acao||"")}</div>`:""}
     <div class="kb-ac">${prox?`<button class="btn" data-a="kb-av" data-v="${x.id}|${prox[0]}">${prox[1]}</button>`:`<button class="btn" data-a="pag" data-v="rc-cadastros">Abrir Cadastro RCs</button>`}
       ${tel.length>=10?`<a class="btn sec" href="https://wa.me/${tel.length<=11?"55":""}${tel}" target="_blank" rel="noopener">WhatsApp</a>`:""}
-      <button class="btn sec" data-a="cand-ed" data-v="${x.id}">${x.etapa==="contato"||x.etapa==="entrevista"?"Scorecard e notas":"Abrir"}</button>
+      <button class="btn sec" data-a="cand-ed" data-v="${x.id}">${["contato","agendada","entrevista"].includes(x.etapa)?"Scorecard e notas":"Abrir perfil"}</button>
       <select data-cand-et="${x.id}" aria-label="Mover ${esc(x.nome)} para outra etapa"><option value="">Mover para…</option>${Object.entries(JR_ETAPA).filter(([k])=>k!==x.etapa).map(([k,t])=>`<option value="${k}">${esc(t)}</option>`).join("")}</select></div></div>`;}
 /* Régua de contratação: prioridade de contato pela pré-nota e decisão pela nota final */
 const JR_PRIO=[[75,1,"Prioridade 1","ligar em até 24 horas","#1e6b3e"],[60,2,"Prioridade 2","contato em até 3 dias","#00548a"],[0,3,"Prioridade 3","mensagem primeiro; ligar se houver agenda","#8a6d00"]];
@@ -7471,7 +7472,7 @@ const JR_DECIDE=[[80,"Contratar","verde","Nota final 80 ou mais: segue para o ca
 function jrPrio(s){if(!s||s.pct==null)return JR_PRIO[2];return JR_PRIO.find(p=>s.pct>=p[0]);}
 function jrDecide(s){if(!s||s.pct==null)return null;return JR_DECIDE.find(d=>s.pct>=d[0]);}
 function jrSelo(x,s){const COR={verde:"#1e6b3e",azul:"#00548a",amarelo:"#8a6d00",vermelho:"#a33426"};
-  if(["novo","contato"].includes(x.etapa)){const p=jrPrio(s);return `<div class="kb-selo" style="border-color:${p[4]};color:${p[4]}"><strong>${p[2]}</strong> · ${p[3]}</div>`;}
+  if(["novo","contato","agendada"].includes(x.etapa)){const p=jrPrio(s);return `<div class="kb-selo" style="border-color:${p[4]};color:${p[4]}"><strong>${p[2]}</strong> · ${p[3]}</div>`;}
   if(["entrevista","contrato"].includes(x.etapa)){if(!s.comp)return `<div class="kb-selo" style="border-color:#8a8f98;color:#5b6470"><strong>Decisão pendente</strong> · avalie o comportamental</div>`;const d=jrDecide(s);return d?`<div class="kb-selo" style="border-color:${COR[d[2]]};color:${COR[d[2]]}"><strong>${d[1]}</strong> · nota final ${s.pct}</div>`:"";}
   return "";}
 function jrReguaHTML(){return `<details class="bloco rcp" id="jr-regua" ${S.jrReguaFechada?"":"open"}><summary><h2 class="sec" style="display:inline">Régua de contratação</h2></summary>
@@ -7486,7 +7487,7 @@ function jrKanban(){
   const C=S.cand;const n=k=>C.filter(x=>x.etapa===k).length;const dep=S.kbDep||"";
   const novos=n("novo");
   return `<div class="kb-top"><button class="btn" data-a="cand-novo">+ Novo candidato</button><span class="meta">${C.filter(x=>KB_COLS.some(c=>c[0]===x.etapa)).length} em andamento${novos?` · <strong style="color:#8a6d00">${novos} ${novos===1?"novo aguardando":"novos aguardando"} contato</strong>`:""}</span></div>
-  ${C.length?`<div class="kb">${KB_COLS.map(([k,d])=>{const ord=x=>{const s=jrScoreForm(x);return s.pct==null?-1:s.pct;};const L=C.filter(x=>x.etapa===k).sort((a,b)=>(["novo","contato"].includes(k)?(jrPrio(jrScoreForm(a))[1]-jrPrio(jrScoreForm(b))[1])||(ord(b)-ord(a)):0)||String(a.etapa_em||a.criado_em).localeCompare(String(b.etapa_em||b.criado_em)));return `<section class="kb-col" aria-label="${esc(JR_ETAPA[k])}"><h3>${esc(JR_ETAPA[k])}<span>${L.length}</span></h3><p>${esc(d)}</p>${L.length?L.map(kbCard).join(""):`<div class="kb-vazio">Ninguém nesta etapa.</div>`}</section>`;}).join("")}</div>
+  ${C.length?`<div class="kb">${KB_COLS.map(([k,d])=>{const ord=x=>{const s=jrScoreForm(x);return s.pct==null?-1:s.pct;};const L=C.filter(x=>x.etapa===k).sort((a,b)=>(["novo","contato","agendada"].includes(k)?(jrPrio(jrScoreForm(a))[1]-jrPrio(jrScoreForm(b))[1])||(ord(b)-ord(a)):0)||String(a.etapa_em||a.criado_em).localeCompare(String(b.etapa_em||b.criado_em)));return `<section class="kb-col" aria-label="${esc(JR_ETAPA[k])}"><h3>${esc(JR_ETAPA[k])}<span>${L.length}</span></h3><p>${esc(d)}</p>${L.length?L.map(kbCard).join(""):`<div class="kb-vazio">Ninguém nesta etapa.</div>`}</section>`;}).join("")}</div>
   <div class="kb-dep"><h3 style="margin:0 0 6px;font-size:14px">Depois do cadastro</h3><div class="filtros" role="group" aria-label="Depois do cadastro">${KB_DEP.map(k=>`<button class="chip" data-a="kb-dep" data-v="${k}" aria-pressed="${dep===k}">${esc(JR_ETAPA[k])} (${n(k)})</button>`).join("")}</div>
   ${dep?(C.filter(x=>x.etapa===dep).length?`<div class="kb" style="margin-top:8px">${C.filter(x=>x.etapa===dep).map(kbCard).join("")}</div>`:`<div class="vazio">Ninguém em ${esc(JR_ETAPA[dep].toLowerCase())}.</div>`):""}</div>`
   :`<div class="vazio">Nenhum candidato ainda. Quem preenche a landing page de RCs entra aqui sozinho, em "Novo". Candidatos de indicação ou prospecção entram por "+ Novo candidato".</div>`}`;}
@@ -15761,7 +15762,7 @@ if(a==="secao"){if(!secaoLiberada(v)){aviso("Conclua os cursos obrigatórios par
   if(a==="cand-et"){S.candEt=v;render();return;}
   if(a==="kb-nao-com"){const id=+v;const x=(S.cand||[]).find(q=>q.id===id);if(!x)return;const F=S.candF;const ob=((x.obs?x.obs+"\n":"")+"Encerrado na abertura: não aceitou trabalhar só por comissão.").slice(0,2000);const {data,error}=await sb.from("rc_candidatos").update({etapa:"nao_seguiu",obs:ob,roteiro:(F&&F.rot)||x.roteiro||{}}).eq("id",id).select().maybeSingle();if(error||!data){aviso("Não foi possível encerrar.");return;}S.cand=S.cand.map(q=>q.id===id?data:q);S.candEd=undefined;S.candF=null;render();aviso("Candidato movido para Não seguiu, com o motivo registrado.");return;}
   if(a==="kb-dep"){S.kbDep=S.kbDep===v?"":v;render();return;}
-  if(a==="kb-av"){const [id,et]=v.split("|");const ok=await kbMover(+id,et);if(ok&&et==="contrato")aviso("Levado para Cadastro e contrato. Próximo passo: criar o acesso do RC e pedir a ficha em Cadastro RCs.");if(ok&&et==="entrevista"){S.candEd=+id;S.candF=null;render();window.scrollTo(0,0);aviso("Preencha o comportamental do scorecard.");}return;}
+  if(a==="kb-av"){const [id,et]=v.split("|");const ok=await kbMover(+id,et);if(ok&&et==="contrato")aviso("Levado para Cadastro e contrato. Próximo passo: criar o acesso do RC e pedir a ficha em Cadastro RCs.");if(ok&&et==="entrevista"){S.candEd=+id;S.candF=null;render();window.scrollTo(0,0);aviso("Preencha o comportamental do scorecard.");}if(ok&&et==="agendada"){S.candEd=+id;S.candF=null;render();window.scrollTo(0,0);setTimeout(()=>{const e=document.getElementById("cd_pd");if(e){e.scrollIntoView({block:"center"});e.focus();}},60);aviso("Coloque a data e o horário da entrevista no próximo passo.");}return;}
   if(a==="cs-pt"||a==="cs-pes"){const V=csEstado(),k=a==="cs-pt"?"pts":"pesagens";const L=V[k]=V[k]||[];if(v==="1")L.push(L.length?L[L.length-1]:"");else if(L.length>1)L.pop();csSalvar();render();return;}
   if(a==="gt-abre"){S.gtSel=v||null;render();window.scrollTo(0,0);return;}
   if(a==="gt-ir"){const el=document.getElementById(v);if(el)el.scrollIntoView({behavior:"smooth",block:"start"});return;}
