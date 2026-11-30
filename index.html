@@ -1432,6 +1432,9 @@ label.chk{display:flex;gap:8px;align-items:flex-start;font-weight:400;margin:4px
 .pgd-som-b{position:relative;display:flex;height:16px;border-radius:8px;background:#dfe5ea;overflow:hidden;margin:4px 0}.pgd-som-b i{display:block;height:100%}.pgd-som-b b{position:absolute;top:0;bottom:0;width:3px;background:#c0392b}
 .ff-quem{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}.ff-quem .filtros{margin:0}.ff-quem select{min-height:40px;max-width:100%}
 .isv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px;margin-top:10px}.isv-c{background:#fff;border:1px solid #e3e8ec;border-radius:14px;padding:14px;display:grid;gap:10px;align-content:start;min-width:0}.isv-c.tot{border:2px solid #00557A;background:#f4fafd}.isv-c.ap{background:#f7f9fa}.isv-c header{display:flex;flex-direction:column;gap:2px}.isv-nm{font-size:17px;font-weight:800;text-align:left}.isv-top{display:grid;grid-template-columns:1fr 1fr;gap:10px}.isv-top>div{display:flex;flex-direction:column;gap:2px;min-width:0}.isv-top strong{font-size:24px;line-height:1.1;color:#00557A}.isv-top .isv-s{font-size:18px}.isv-bar{height:8px;border-radius:4px;background:#e8edf1;overflow:hidden}.isv-bar i{display:block;height:100%;background:#00A8E2;border-radius:4px}.isv-g{border-top:1px solid #eef1f4;padding-top:8px;display:grid;gap:4px}.isv-t{margin:0;font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:#5f6b76}.isv-l{display:flex;justify-content:space-between;gap:10px;font-size:14px}.isv-l>span:first-child{color:#4b5a62}.isv-l>span:last-child{text-align:right;font-weight:600}.isv-al{color:#c0392b;font-weight:800}.isv-h{margin:18px 0 0;font-size:16px}
+.cien-ov{position:fixed;inset:0;z-index:60;background:rgba(20,30,40,.55);display:flex;align-items:center;justify-content:center;padding:16px}
+.cien-box{background:var(--branco,#fff);border-radius:14px;border-top:6px solid var(--amarelo,#ffdb00);max-width:560px;width:100%;max-height:90vh;overflow:auto;padding:20px 22px;box-shadow:0 20px 50px rgba(0,0,0,.25)}
+.cien-it{background:var(--cinza-c,#f4f6f8);border-radius:10px;padding:10px 12px;margin-top:8px}.cien-it p{margin:4px 0 0;font-size:.95em;line-height:1.45}
 </style>
 </head>
 <body>
@@ -1999,7 +2002,7 @@ function vTour(){
 }
 function paintTour(){let tl=document.getElementById("tourlayer");if(!tl){tl=document.createElement("div");tl.id="tourlayer";document.body.appendChild(tl);}tl.innerHTML=vTour();}
 
-const APP_VER="20261130191159";
+const APP_VER="20261130191432";
 async function sessaoConfere(){
   try{const {data}=await sb.auth.getSession();const id=data&&data.session&&data.session.user&&data.session.user.id;
     if(S.user&&id&&id!==S.user.id){aviso("Você entrou com outro usuário neste navegador. Esta aba vai recarregar; nada foi gravado.");setTimeout(()=>location.reload(),2500);return false;}
@@ -9945,6 +9948,11 @@ function cienciaHTML(c,t){const x=CIENCIA_TXT[t],ok=cienteDe(c.id,t),B=veBarenbr
   if(ok)return `<div class="nota-admin" style="margin:0 0 10px;border-left-color:#2e7d4f"><strong>Termo de ciência · ${x.t}:</strong> aceito por ${esc(ok.nome||"gestor da revenda")} em ${fmtDataHora(ok.ciente_em)}.<p class="meta" style="margin:4px 0 0">${esc(x.x)}</p></div>`;
   if(B)return `<div class="nota-admin" style="margin:0 0 10px"><strong>Termo de ciência · ${x.t}:</strong> a revenda ainda não deu o "estou ciente".</div>`;
   return `<div class="nota-admin" style="margin:0 0 10px"><strong>Antes de cadastrar · ${x.h}</strong><p style="margin:4px 0 8px">${esc(x.x)}</p>${podePgdArq()?`<button class="btn" data-a="ciente" data-v="${t}">Estou ciente</button>`:`<p class="meta" style="margin:0">O gestor da revenda precisa dar o "estou ciente".</p>`}</div>`;}
+function cienciaModal(c){if(veBarenbrugRV()||!podePgdArq()||S.verComo)return "";const falta=["igdb","bonus"].filter(t=>!cienteDe(c.id,t));if(!falta.length)return "";
+  return `<div class="cien-ov" role="dialog" aria-modal="true" aria-labelledby="cien-t"><div class="cien-box"><span class="rot">Conecta Revendas · ${esc(c.nome)}</span><h2 id="cien-t" class="sec" style="margin:4px 0 8px">Antes de continuar, confirme a ciência do regulamento</h2>
+   ${falta.map(t=>`<div class="cien-it"><strong>${CIENCIA_TXT[t].h}</strong><p>${esc(CIENCIA_TXT[t].x)}</p></div>`).join("")}
+   <div class="acoes" style="margin-top:12px"><button class="btn" data-a="ciente" data-v="${falta.join(",")}">Estou ciente</button><button class="btn sec" data-a="inicio">Voltar ao início</button></div>
+   <p class="meta" style="margin:8px 0 0">O aceite fica registrado com o seu nome e a data, e vale para a safra 26/27.</p></div></div>`;}
 function vRVCanal(){
   const c=S.canais&&S.canais.find(x=>x.id===S.canalSel);
   if(!c) return `<div class="carregando">Carregando…</div>`;
@@ -9962,7 +9970,7 @@ function vRVCanal(){
   const ehBP=a=>(a.verba||"IGDB")==="Bônus de Performance";const pgdOrd=(x,y)=>{const a=(pgdDatas(x)||{}).ini||"9999",b=(pgdDatas(y)||{}).ini||"9999";return a<b?-1:a>b?1:String(x.tipo||"").localeCompare(String(y.tipo||""));};const acIG=ac.filter(a=>!ehBP(a)).sort(pgdOrd),acBP=ac.filter(ehBP).sort(pgdOrd);
   const sel=S.acaoSel?ac.find(a=>a.id===S.acaoSel):null;
   const B=veBarenbrugRV(),adm=ehAdmin(),eq=S.equipeCanal||[];
-  return `${B?`<button class="voltar" data-a="pag" data-v="rv-canais">‹ Canais</button>`:""}
+  return `${cienciaModal(c)}${B?`<button class="voltar" data-a="pag" data-v="rv-canais">‹ Canais</button>`:""}
   <div class="cn-head">${(()=>{const ed=ehAdmin()||ehMkt();const ini=String(c.nome||"").split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join("").toUpperCase();return `<div class="ym-logo cn-logo" aria-hidden="true">${c.logo?`<img src="${esc(c.logo)}" alt="">`:`<span>${esc(ini)}</span>`}</div>`;})()}<div style="min-width:0"><span class="rot">Conecta Revendas · ${esc(c.tier||"")}</span><h1 class="titulo">${esc(c.nome)}</h1>
     <p class="sub" style="margin:0 0 4px">${c.instagram?`Instagram: <a class="ym-ig" href="https://www.instagram.com/${encodeURIComponent(c.instagram)}/" target="_blank" rel="noopener">@${esc(c.instagram)} ↗</a>`:"Instagram: não informado"}${ehAdmin()||ehMkt()?` · <button class="link" data-a="ym-editar" data-v="${c.id}">${S.ymEd===c.id?"Fechar":"Editar logo e Instagram"}</button>`:""}</p>
     ${(ehAdmin()||ehMkt())&&S.ymEd===c.id?`<div class="ym-ed" style="max-width:420px;margin:6px 0"><label class="btn sec" style="cursor:pointer;justify-self:start">Enviar logo<input type="file" accept="image/*" data-ymlogo="${c.id}" hidden></label><label for="ym_ig_${c.id}">Instagram</label><input id="ym_ig_${c.id}" placeholder="@perfil ou link" value="${esc(c.instagram?"@"+c.instagram:"")}"><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn" data-a="ym-salvar" data-v="${c.id}">Salvar</button>${c.logo?`<button class="btn sec" data-a="ym-tirar" data-v="${c.id}">Tirar logo</button>`:""}<button class="btn sec" data-a="ym-fechar">Fechar</button></div></div>`:""}
@@ -15986,7 +15994,7 @@ if(a==="secao"){if(!secaoLiberada(v)){aviso("Conclua os cursos obrigatórios par
   if(a==="editacao"){S.editAcao=v==="fechar"||S.editAcao===v?null:v;S.novaAcao=false;render();if(S.editAcao){const f=document.getElementById("f-novaacao");if(f)f.scrollIntoView({behavior:"smooth",block:"start"});}return;}
   if(a==="editarcanal"){S.editCanal=!S.editCanal;S.novaAcao=false;render();}
   if(a==="home-pedir-mkt"){const rv=!temPerfil("RC")&&!temPerfil("Franqueado Nutron")&&!!(S.profile&&S.profile.canal_id);if(rv){S.secao="conecta-revendas";S.pag="rv-meucanal";S.novaAcao=true;S.editCanal=false;}else{S.secao="acoes-mkt";S.pag="acoes-solic-nova";if(!S.mk)carregarMkt();}render();window.scrollTo(0,0);return;}
-  if(a==="ciente"){if(!S.canalSel||!podePgdArq()||veBarenbrugRV())return;b.disabled=true;const {error}=await sb.from("canal_ciencia").insert({canal_id:S.canalSel,tipo:v,versao:"26/27-v1"});if(error&&!/duplicate/i.test(error.message||"")){b.disabled=false;aviso("Não foi possível registrar. Tente de novo.");return;}
+  if(a==="ciente"){if(!S.canalSel||!podePgdArq()||veBarenbrugRV())return;b.disabled=true;const {error}=await sb.from("canal_ciencia").upsert(String(v).split(",").filter(t=>!cienteDe(S.canalSel,t)).map(t=>({canal_id:S.canalSel,tipo:t,versao:"26/27-v1"})),{onConflict:"canal_id,tipo",ignoreDuplicates:true});if(error&&!/duplicate/i.test(error.message||"")){b.disabled=false;aviso("Não foi possível registrar. Tente de novo.");return;}
     const {data:ci}=await sb.from("canal_ciencia").select("*").eq("canal_id",S.canalSel);S.ciencia=S.ciencia||{};S.ciencia[S.canalSel]={};(ci||[]).forEach(x=>{S.ciencia[S.canalSel][x.tipo]=x;});render();aviso("Ciência registrada.");return;}
   if(a==="novaacao"&&v!=="fechar"&&!veBarenbrugRV()&&!cienteDe(S.canalSel,v==="bp"?"bonus":"igdb")){aviso("Antes de propor, leia o termo e clique em Estou ciente.");const el=document.querySelector('[data-a="ciente"][data-v="'+(v==="bp"?"bonus":"igdb")+'"]');if(el)el.scrollIntoView({behavior:"smooth",block:"center"});return;}
   if(a==="novaacao"){S.novaAcao=v==="fechar"?false:v==="bp"?(S.novaAcao==="bp"?false:"bp"):(S.novaAcao===true?false:true);S.editCanal=false;render();}
