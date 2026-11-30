@@ -7756,7 +7756,37 @@ async function carregarRcCads(){if(S.rcCadsBusy)return;S.rcCadsBusy=true;
   try{const {data}=await sb.from("rc_cadastro").select("*").order("atualizado_em",{ascending:false});const L=data||[];const ids=L.map(x=>x.user_id);
     let P=[];if(ids.length){const r=await sb.from("profiles").select("id,nome,email,comercial_resp,cidade,uf").in("id",ids);P=r.data||[];}
     let R=[];if(rcCadGestor()||ehAdmin()||temPerfil("Comercial Barenbrug")){const r=await sb.from("profiles").select("id,nome,comercial_resp,perfil,perfis,ativo").or("perfil.eq.RC,perfis.cs.{RC}").eq("ativo",true).order("nome");R=(r.data||[]).filter(p=>!ids.includes(p.id));}
-    S.rcCads={L,P:Object.fromEntries(P.map(p=>[p.id,p])),livres:R};}catch(e){S.rcCads={L:[],P:{},livres:[]};}S.rcCadsBusy=false;render();}
+    let PJ=[];try{const r=await sb.from("rc_cadastro_pj").select("*").order("razao");PJ=r.data||[];}catch(e){}
+    S.rcCads={L,P:Object.fromEntries(P.map(p=>[p.id,p])),livres:R,PJ};}catch(e){S.rcCads={L:[],P:{},livres:[],PJ:[]};}S.rcCadsBusy=false;render();}
+/* RCs com contrato que não preencheram a ficha no portal: dados vindos da pasta de contratos (contrato, ficha em Excel e planilha de controle). Sem CPF e sem dados bancários. */
+const RCPJ_DOCS=[["contrato_assinado","Contrato assinado (Clicksign)"],["aditivo","Aditivo"],["politica","Política antissuborno assinada"],["core","Registro no CORE"],["cartao_cnpj","Cartão CNPJ"],["contrato_social","Contrato social"],["ie","Inscrição estadual"]];
+const rcPjDig=s=>String(s||"").replace(/\D/g,"");
+function rcPjLista(){const {PJ=[],L=[]}=S.rcCads;const noPortal=new Set(L.map(c=>rcPjDig((c.ficha||{}).cnpj)).filter(Boolean));
+  const f=S.rcPjF||"Assinado";const q=(S.rcPjQ||"").toLowerCase();
+  const A=PJ.filter(x=>(f==="todos"||x.situacao===f)&&(!q||[x.razao,(x.ficha||{}).fantasia,(x.ficha||{}).cidade,(x.ficha||{}).uf,(x.ficha||{}).rtv,x.codigo_erp].join(" ").toLowerCase().includes(q)));
+  const n=s=>PJ.filter(x=>s==="todos"||x.situacao===s).length;
+  const falta=x=>{const fi=x.ficha||{};const L=[];if(!fi.core_n)L.push("CORE");if(!fi.ie)L.push("IE");if(!fi.email)L.push("e-mail");if(!fi.cel&&!fi.tel)L.push("telefone");return L;};
+  const chip=(v,t)=>`<button class="chip" aria-pressed="${f===v}" data-a="rcpj-f" data-v="${v}">${t} (${n(v)})</button>`;
+  return `<section class="bloco rcc-b"><h2 class="sec">RCs com contrato · cadastro da pasta de contratos</h2>
+  <p class="meta" style="margin:0 0 8px">RCs que assinaram (ou estão assinando) o contrato da safra 26/27 fora do portal. Os dados vêm do contrato, da ficha em Excel, quando existe, e da planilha de controle. CPF dos sócios e dados bancários não foram trazidos para o portal: continuam só nos documentos originais.</p>
+  <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px">${chip("Assinado","Assinados")}${chip("Aguardando assinatura","Aguardando assinatura")}${chip("todos","Todos")}</div>
+  <input id="rcpj_q" placeholder="Buscar por nome, cidade, UF, responsável ou código" value="${esc(S.rcPjQ||"")}" style="margin-bottom:8px">
+  ${A.length?`<div class="lista">${A.map(x=>{const fi=x.ficha||{};const F=falta(x);const port=x.user_id||noPortal.has(rcPjDig(x.cnpj));
+    return `<button class="linha rcc-it" data-a="rcpj-ver" data-v="${esc(x.cnpj)}"><div style="min-width:0;text-align:left"><strong>${esc(x.razao)}</strong><span class="meta">${esc([fi.cidade,fi.uf].filter(Boolean).join("/"))}${x.codigo_erp?" · cód. "+x.codigo_erp:""}${fi.rtv?" · responsável: "+esc(fi.rtv):""}${F.length?" · falta: "+F.join(", "):" · ficha completa"}</span></div>${port?stTag("No portal","azul"):""}${stTag(x.situacao,x.situacao==="Assinado"?"verde":"amarelo")}</button>`;}).join("")}</div>`:`<div class="vazio">Nenhum RC encontrado.</div>`}</section>`;}
+function vRCPjDet(){const x=(S.rcCads.PJ||[]).find(y=>y.cnpj===S.rcPjSel);if(!x){S.rcPjSel=null;return vRCCadastros();}
+  const f=x.ficha||{};const v=t=>{t=String(t==null?"":t).trim();return t?`<dd>${esc(t)}</dd>`:`<dd class="vz">não informado</dd>`;};
+  const dl=L=>`<dl class="fv-dl">${L.map(([t,y])=>`<div><dt>${esc(t)}</dt>${v(y)}</div>`).join("")}</dl>`;const sec=(t,h)=>`<section class="fv-sec"><h3>${esc(t)}</h3>${h}</section>`;
+  const blocos=RCCAD_F.map(([g,L])=>sec(g,dl(L.filter(([k])=>k!=="cnpj"||1).map(([k,t])=>[t.replace(/ \(sigla\)/,""),k==="cnpj"?x.cnpj:f[k]]))));
+  const soc=(f.socios_nomes||[]).length?`<ul class="rcp-l">${f.socios_nomes.map(s=>`<li>${esc(s)}</li>`).join("")}</ul>`:`<p class="meta" style="margin:0">Não informado.</p>`;
+  const d=x.docs||{};const docs=`<ul class="rcp-l">${RCPJ_DOCS.map(([k,t])=>`<li>${d[k]?"Tem":"Não encontrado"}: ${esc(t)}</li>`).join("")}</ul><p class="meta" style="margin:4px 0 0">${d.qtd_arquivos||0} arquivos na pasta do RC. Os arquivos continuam na pasta Contratos RCs 26.27 do OneDrive.</p>`;
+  const g=rcCadGestor();const P=S.rcCads.P||{};const lig=x.user_id&&P[x.user_id];
+  const opc=(S.rcCads.livres||[]).concat(Object.values(P)).filter((p,i,a)=>a.findIndex(z=>z.id===p.id)===i);
+  return `<button class="voltar" data-a="rcpj-ver" data-v="">‹ Cadastros</button>
+  <div><span class="rot">Cadastro de RC · pasta de contratos · ${esc(x.situacao)}</span><h1 class="titulo">${esc(x.razao)}</h1><p class="sub">${esc([f.cidade,f.uf].filter(Boolean).join("/"))}${x.codigo_erp?" · código ERP "+x.codigo_erp:""}${f.rtv?" · responsável comercial: "+esc(f.rtv):""} · atualizado ${fmtDataHora(x.atualizado_em)}</p></div>
+  <section class="bloco"><h2 class="sec">Ficha cadastral</h2><div class="fv"><div class="fv-2">${blocos.join("")}</div><div class="fv-2">${sec("Sócios (nomes)",soc)}${sec("Área de atuação",dl([["Regiões",f.area]]))}</div></div>
+   <p class="meta" style="margin:8px 0 0">Fonte: ${esc(x.fonte||"pasta de contratos")}. CPF dos sócios e dados bancários ficam só nos documentos originais.</p></section>
+  <section class="bloco"><h2 class="sec">Documentos na pasta</h2>${docs}</section>
+  ${g?`<section class="bloco"><h2 class="sec">Acesso no portal</h2>${lig?`<p class="meta" style="margin:0">Ligado ao acesso de ${esc(lig.nome||"")}.</p>`:`<p class="meta" style="margin:0 0 6px">Quando o RC ganhar acesso ao portal, ligue aqui para não pedir a ficha de novo.</p>${opc.length?`<div class="mk-link"><select id="rcpj_user" aria-label="Acesso do RC"><option value="">Escolha o acesso do RC</option>${opc.map(p=>`<option value="${p.id}">${esc(p.nome||"")}</option>`).join("")}</select><button class="btn sec" data-a="rcpj-ligar" data-v="${esc(x.cnpj)}">Ligar ao acesso</button></div>`:`<div class="vazio">Nenhum acesso de RC disponível.</div>`}`}</section>`:""}`;}
 const vePerfisRC=()=>!S.demo&&(ehAdmin()||temPerfil("Customer Service"));
 async function carregarPerfisRC(){if(S.prcBusy)return;S.prcBusy=true;try{const [p,c]=await Promise.all([sb.from("profiles").select("id,nome,email,telefone,cidade,uf,perfil,perfis,ativo,comercial_resp,ultimo_acesso,formacao,rc_crm,nascimento").or("perfil.eq.RC,perfis.cs.{RC}").order("nome"),sb.from("rc_cadastro").select("user_id,status,ficha")]);
   const cad={};(c.data||[]).forEach(x=>cad[x.user_id]=x);S.prcL=(p.data||[]).map(x=>({...x,cad:cad[x.id]||null}));}catch(e){S.prcL=[];}S.prcBusy=false;render();}
@@ -7834,12 +7864,14 @@ function vRCCadastros(){
   if(!veRcCadastros())return vRCApresentacao();
   if(!S.rcCads){carregarRcCads();return `<div class="carregando">Carregando os cadastros…</div>`;}
   if(S.rcCadSel)return vRCCadastroDet();
+  if(S.rcPjSel)return vRCPjDet();
   const {L,P,livres}=S.rcCads;const g=rcCadGestor();
   return `<div><h1 class="titulo">Cadastro RCs</h1><p class="sub">O RC envia a Ficha Cadastral e os documentos pelo portal, o Customer Service confere, o contrato sai pela Clicksign e, assinado, fica no cadastro do RC e libera o acesso completo.</p></div>
   ${rcPassosHTML()}
   <section class="bloco rcc-b" id="rcc-pedir"><h2 class="sec">Passo 2 · Pedir a ficha e os documentos</h2><p class="meta" style="margin:0">Escolha o RC que você acabou de cadastrar e clique em Pedir ficha e documentos. Só aparecem aqui os RCs que já têm acesso e ainda não têm cadastro aberto.</p>
     ${livres.length?`<div class="mk-link" style="margin-top:6px"><select id="rcc_novo" aria-label="RC"><option value="">Escolha o RC</option>${livres.map(p=>`<option value="${p.id}">${esc(p.nome||"")}${p.comercial_resp?" · "+esc(p.comercial_resp):""}</option>`).join("")}</select><button class="btn" data-a="rcc-abrir-cad">Pedir ficha e documentos</button></div>`:`<div class="vazio">Todos os RCs ativos já têm cadastro aberto, ou nenhum RC novo foi criado ainda.</div>`}</section>
   <section class="bloco rcc-b"><h2 class="sec">Cadastros</h2>${L.length?`<div class="lista">${L.map(c=>{const p=P[c.user_id]||{};return `<button class="linha rcc-it" data-a="rcc-ver" data-v="${c.user_id}"><div style="min-width:0;text-align:left"><strong>${esc((c.ficha||{}).razao||p.nome||"RC")}</strong><span class="meta">${esc(p.nome||"")}${p.comercial_resp?" · responsável: "+esc(p.comercial_resp):""} · atualizado ${fmtDataHora(c.atualizado_em)}</span></div>${stTag(c.status,RCCAD_COR[c.status])}</button>`;}).join("")}</div>`:`<div class="vazio">Nenhum cadastro aberto ainda.</div>`}</section>
+  ${rcPjLista()}
   ${g?`<section class="bloco rcc-b"><h2 class="sec">Modelo do contrato da safra</h2><p class="meta" style="margin:0">O contrato padrão em Word, com os campos marcados com XXXXXXX, como no modelo da safra 26/27. O portal preenche razão social, CNPJ, sede, cidade, sócio, CPF, CORE e a data a partir da ficha. Os campos do anuente ficam para preencher à mão, quando for o caso. Ao trocar de safra, envie o modelo novo.</p><label class="btn sec pgd-up" style="margin-top:6px">Enviar modelo (.docx)<input type="file" data-rcmodelo="1" accept=".docx"></label></section>`:""}`;}
 function vRCCadastroDet(){
   const {L,P}=S.rcCads;const c=L.find(x=>x.user_id===S.rcCadSel);if(!c){S.rcCadSel=null;return vRCCadastros();}
@@ -7860,6 +7892,7 @@ function vRCCadastroDet(){
   ${bnTxt?`<p class="meta">${bnTxt}</p>`:""}
   <section class="bloco"><h2 class="sec">Contato no portal</h2><dl class="fv-dl"><div><dt>Nome</dt><dd>${esc(p.nome||"—")}</dd></div><div><dt>E-mail de acesso</dt><dd>${esc(p.email||"—")}</dd></div><div><dt>Cidade</dt><dd>${esc([p.cidade,p.uf].filter(Boolean).join("/")||"—")}</dd></div><div><dt>Responsável comercial</dt><dd>${esc(p.comercial_resp||"—")}</dd></div></dl></section>
   <section class="bloco"><h2 class="sec">Ficha cadastral</h2>${rcCadFichaVer(c,g?(S.rcCadBanco||{})[c.user_id]:undefined,g)}</section>`;}
+document.addEventListener("input",ev=>{const t=ev.target;if(t&&t.id==="rcpj_q"){S.rcPjQ=t.value;render();const n=document.getElementById("rcpj_q");if(n){n.focus();n.setSelectionRange(n.value.length,n.value.length);}return;}});
 document.addEventListener("input",ev=>{const t=ev.target;if(!t||!t.dataset||!t.dataset.rcc)return;(S.rcCadForm=S.rcCadForm||{})[t.dataset.rcc]=t.value;});
 document.addEventListener("change",ev=>{const t=ev.target;if(!t||!t.dataset)return;if(t.dataset.ffquem!==undefined){ffEstado().quem=t.value||"__todos";S.ffMais=false;render();return;}if(t.dataset.ffmes!==undefined){const f=ffEstado();if(t.value){f.jan="m";f.mes=t.value;}S.ffMais=false;render();return;}if(t.dataset.ffpaus!==undefined){ffEstado().paus=t.checked;render();return;}if(t.dataset.rccmat){(S.rcCadForm=S.rcCadForm||{}).m_igual=t.checked;render();return;}if(t.dataset.rcc&&t.tagName==="SELECT"){(S.rcCadForm=S.rcCadForm||{})[t.dataset.rcc]=t.value;render();return;}if(!t.dataset.rccuf)return;const o=(S.rcCadForm=S.rcCadForm||{});const L=new Set(o.area_ufs||[]);if(t.checked)L.add(t.dataset.rccuf);else L.delete(t.dataset.rccuf);o.area_ufs=[...L].sort();render();});
 document.addEventListener("change",async ev=>{const t=ev.target;if(!t||!t.dataset)return;
@@ -15973,6 +16006,9 @@ if(a==="secao"){if(!secaoLiberada(v)){aviso("Conclua os cursos obrigatórios par
   if(a==="pr-doc-del"){const d=(S.prD||[]).find(x=>x.id===+v);if(!d)return;const {error}=await sb.from("premio_docs").delete().eq("id",d.id);if(error){aviso("Não foi possível remover.");return;}if(ehAdmin())await sb.storage.from("premio").remove([d.path]);S.prD=S.prD.filter(x=>x.id!==d.id);const w=window.scrollY;render();window.scrollTo(0,w);aviso("Documento removido da ficha.");return;}
   if(a==="rcc-abrir"){if(!v)return;try{const {data}=await sb.storage.from("rc-cadastro").createSignedUrl(v,600);if(data&&data.signedUrl)window.open(data.signedUrl,"_blank","noopener");else aviso("Não foi possível abrir o arquivo.");}catch(e){aviso("Não foi possível abrir o arquivo.");}return;}
   if(a==="rcc-ver"){S.rcCadSel=v||null;render();window.scrollTo(0,0);return;}
+  if(a==="rcpj-ver"){S.rcPjSel=v||null;render();window.scrollTo(0,0);return;}
+  if(a==="rcpj-f"){S.rcPjF=v;render();return;}
+  if(a==="rcpj-ligar"){if(!rcCadGestor())return;const id=(document.getElementById("rcpj_user")||{}).value;if(!id){aviso("Escolha o acesso do RC.");return;}b.disabled=true;const {error}=await sb.from("rc_cadastro_pj").update({user_id:id,atualizado_em:new Date().toISOString()}).eq("cnpj",v);if(error){b.disabled=false;aviso("Não foi possível ligar.");return;}S.rcCads=null;render();aviso("Cadastro ligado ao acesso do RC.");return;}
   if(a==="rcp-pedir"){const el=document.getElementById("rcc-pedir");if(el)el.scrollIntoView({behavior:"smooth",block:"start"});return;}
   if(a==="rcc-abrir-cad"){const id=(document.getElementById("rcc_novo")||{}).value;if(!id){aviso("Escolha o RC.");return;}b.disabled=true;const {error}=await sb.rpc("rc_cad_abrir",{p_user:id});if(error){b.disabled=false;aviso("Não foi possível abrir o cadastro.");return;}S.rcCads=null;render();aviso("Cadastro aberto. O RC recebe o aviso e vê a ficha ao entrar.");return;}
   if(a==="rcc-conf"&&v==="receber"){if(!rcCadGestor())return;b.disabled=true;const {error}=await sb.rpc("rc_cad_conferir",{p_user:S.rcCadSel,p_marcas:{},p_acao:"receber",p_obs:null});if(error){b.disabled=false;aviso("Não foi possível registrar: "+(error.message||"erro"));return;}S.rcCads=null;render();aviso("Cadastro recebido. Agora confira os documentos.");return;}
