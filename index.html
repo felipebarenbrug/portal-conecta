@@ -1421,6 +1421,7 @@ label.chk{display:flex;gap:8px;align-items:flex-start;font-weight:400;margin:4px
 .mk-regra-barra{display:grid;grid-template-columns:2fr 3fr;border-radius:12px;overflow:hidden;margin-top:8px}.mk-rb{display:flex;flex-direction:column;gap:2px;padding:10px 14px;min-width:0}.mk-rb.nao{background:repeating-linear-gradient(135deg,#fff6cc 0 10px,#fff0b0 10px 20px);color:#5c4a00}.mk-rb.sim{background:#00557A;color:#fff}.mk-rb.sim .meta{color:#d8eef7}.mk-rb strong{font-size:15px}.mk-colv{display:inline-block;margin-top:4px;font-size:11px;font-weight:800;letter-spacing:.03em;text-transform:uppercase;border-radius:6px;padding:2px 6px}.mk-colv.sim{background:#00557A;color:#fff}.mk-colv.nao{background:#fff0b0;color:#5c4a00}@media(max-width:600px){.mk-regra-barra{grid-template-columns:1fr}}
 .pgd-ov{position:fixed;inset:0;z-index:1200;background:var(--fundo,#f3f5f7);overflow-y:auto;-webkit-overflow-scrolling:touch;padding:calc(env(safe-area-inset-top,0px) + 12px) max(16px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 24px) max(16px,env(safe-area-inset-left,0px))}.pgd-ov-in{max-width:980px;margin:0 auto;display:grid;gap:14px}.pgd-ov-in>.form-card,.pgd-ov-in>section{max-width:none;width:100%}.pgd-ov-top{position:sticky;top:0;z-index:2;display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:var(--fundo,#f3f5f7);padding:6px 0}body.ov-aberto{overflow:hidden}.ph-l{list-style:none;margin:0;padding:0;display:grid;gap:8px}.ph-it{border-left:3px solid #d6dde3;padding:4px 0 4px 10px}.ph-h{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}.ph-m{margin:4px 0 0;padding-left:18px;display:grid;gap:2px;font-size:14px}.ph-de{text-decoration:line-through;color:#8a8f98}
 .pgd-som-b{position:relative;display:flex;height:16px;border-radius:8px;background:#dfe5ea;overflow:hidden;margin:4px 0}.pgd-som-b i{display:block;height:100%}.pgd-som-b b{position:absolute;top:0;bottom:0;width:3px;background:#c0392b}
+.ff-quem{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}.ff-quem .filtros{margin:0}.ff-quem select{min-height:40px;max-width:100%}
 </style>
 </head>
 <body>
@@ -1985,7 +1986,7 @@ function vTour(){
 }
 function paintTour(){let tl=document.getElementById("tourlayer");if(!tl){tl=document.createElement("div");tl.id="tourlayer";document.body.appendChild(tl);}tl.innerHTML=vTour();}
 
-const APP_VER="20261130115141";
+const APP_VER="20261130142142";
 async function sessaoConfere(){
   try{const {data}=await sb.auth.getSession();const id=data&&data.session&&data.session.user&&data.session.user.id;
     if(S.user&&id&&id!==S.user.id){aviso("Você entrou com outro usuário neste navegador. Esta aba vai recarregar; nada foi gravado.");setTimeout(()=>location.reload(),2500);return false;}
@@ -6401,12 +6402,12 @@ function crmOrigemHTML(alvo){const O=(S.crmOrig||{})[alvo];if(O===undefined){car
 async function carregarFF(){S.ffD=null;try{let L=[],de=0;for(;;){const {data,error}=await sb.from("crm_origem").select("did,dono,resp,nome,etapa,rt,rs,kg_h,kg_c,fat,prev,rep,st,atualizado_em").in("st",["A","Z"]).range(de,de+999);if(error)throw error;L=L.concat(data||[]);if(!data||data.length<1000)break;de+=1000;}S.ffD=L;}catch(e){S.ffD=[];S.ffErro=true;}render();}
 const FF_PESO={1:.05,2:.15,3:.35,4:.7,5:.9};
 function ffQuem(x){return x.dono==="Inside Sales"?"IS: "+(x.resp||""):x.dono;}
-function ffRot(q){return /^IS: /.test(q)?"Inside Sales · "+(q.slice(4)==="Felipe"?"Tobias":q.slice(4)):q;}
+function ffRot(q){return /^IS: /.test(q)?q.slice(4):q;}
 function ffEstado(){if(!S.ff){const meu=S.profile&&S.profile.crm_dono;const ven=S.profile&&S.profile.is_vendedora;S.ff={base:"prev",jan:"mes",quem:ven?"IS: "+ven:meu||"__todos",paus:false,mes:""};}return S.ff;}
 function ffFiltrar(D,f){
   const hj=new Date(Date.now()-3*3600e3).toISOString().slice(0,10);const add=n=>new Date(new Date(hj+"T12:00:00Z").getTime()+n*864e5).toISOString().slice(0,10);
   const m0=hj.slice(0,7);const m1=(()=>{const [a,b]=m0.split("-").map(Number);return b===12?(a+1)+"-01":a+"-"+String(b+1).padStart(2,"0");})();
-  return D.filter(x=>{if(!f.paus&&x.st==="Z")return false;if(f.quem!=="__todos"){if(f.quem==="__is"){if(x.dono!=="Inside Sales")return false;}else if(ffQuem(x)!==f.quem)return false;}
+  return D.filter(x=>{if(!f.paus&&x.st==="Z")return false;if(f.quem!=="__todos"){if(f.quem==="__is"){if(x.dono!=="Inside Sales")return false;}else if(f.quem==="__com"){if(x.dono==="Inside Sales")return false;}else if(ffQuem(x)!==f.quem)return false;}
     const d=f.base==="prev"?x.prev:x.fat;
     if(f.jan==="sem")return !d;if(f.jan==="todas")return true;if(!d)return false;
     if(f.jan==="mes")return d.slice(0,7)===m0;if(f.jan==="prox")return d.slice(0,7)===m1;if(f.jan==="venc")return d<hj;if(f.jan==="m")return d.slice(0,7)===f.mes;
@@ -6419,9 +6420,13 @@ function vFechFat(){
   const N=x=>Number(x)||0;const ton=k=>(N(k)/1000).toLocaleString("pt-BR",{minimumFractionDigits:1,maximumFractionDigits:1})+" t";const rsF=n=>"R$ "+Math.round(N(n)).toLocaleString("pt-BR");
   const br=d=>d?d.split("-").reverse().join("/"):"";const nomeMes=m=>{const [a,b]=String(m).split("-");return (["jan","fev","mar","abr","mai","jun","jul","ago","set","out","nov","dez"][(+b||1)-1]||"")+"/"+String(a).slice(2);};
   const quem=[...new Set(D.map(ffQuem))].sort((a,b)=>(/^IS: /.test(a)?1:0)-(/^IS: /.test(b)?1:0)||a.localeCompare(b));
-  if(f.quem!=="__todos"&&f.quem!=="__is"&&!quem.includes(f.quem))f.quem=quem.length===1?quem[0]:"__todos";
+  if(f.quem!=="__todos"&&f.quem!=="__is"&&f.quem!=="__com"&&!quem.includes(f.quem))f.quem=quem.length===1?quem[0]:"__todos";
   const temIS=quem.some(q=>/^IS: /.test(q));
-  const chipQ=quem.length>1?`<div class="filtros"><button class="chip" data-a="ff" data-k="quem" data-v="__todos" aria-pressed="${f.quem==="__todos"}">Todos</button>${temIS&&quem.filter(q=>/^IS: /.test(q)).length>1?`<button class="chip" data-a="ff" data-k="quem" data-v="__is" aria-pressed="${f.quem==="__is"}">Inside Sales · time</button>`:""}${quem.map(q=>`<button class="chip" data-a="ff" data-k="quem" data-v="${esc(q)}" aria-pressed="${f.quem===q}">${esc(ffRot(q))}</button>`).join("")}</div>`:"";
+  const qIS=quem.filter(q=>/^IS: /.test(q)),qCom=quem.filter(q=>!/^IS: /.test(q));const nQ=q=>D.filter(x=>(f.paus||x.st!=="Z")&&ffQuem(x)===q).length;
+  const grp=f.quem==="__todos"?"__todos":f.quem==="__is"||/^IS: /.test(f.quem)?"__is":"__com";
+  const chipQ=quem.length>1?`<div class="ff-quem"><div class="filtros" role="group" aria-label="Time">${[["__todos","Todos"],qCom.length?["__com","Comercial · time"]:null,qIS.length?["__is","Inside Sales · time"]:null].filter(Boolean).map(([k,t])=>`<button class="chip" data-a="ff" data-k="quem" data-v="${k}" aria-pressed="${f.quem===k}">${t}</button>`).join("")}</div>
+   <select data-ffquem aria-label="Ver uma pessoa"><option value="${grp}">${f.quem.startsWith("__")?"Ver uma pessoa…":"Todos do time"}</option>${qCom.length?`<optgroup label="Comercial">${qCom.map(q=>`<option value="${esc(q)}" ${f.quem===q?"selected":""}>${esc(ffRot(q))} (${nQ(q)})</option>`).join("")}</optgroup>`:""}${qIS.length?`<optgroup label="Inside Sales">${qIS.map(q=>`<option value="${esc(q)}" ${f.quem===q?"selected":""}>${esc(ffRot(q))} (${nQ(q)})</option>`).join("")}</optgroup>`:""}</select>
+   ${f.quem.startsWith("__")?"":`<span class="meta">Vendo: <strong>${esc(ffRot(f.quem))}</strong> · ${/^IS: /.test(f.quem)?"Inside Sales":"Comercial"}</span>`}</div>`:"";
   const meses=[...new Set(D.map(x=>(f.base==="prev"?x.prev:x.fat)||"").filter(Boolean).map(d=>d.slice(0,7)))].sort();
   const J=[["mes","Este mês"],["prox","Próximo mês"],["30","Próximos 30 dias"],["45","Próximos 45 dias"],["60","Próximos 60 dias"],["90","Próximos 90 dias"],["venc","Data já passou"],["sem","Sem a data"],["todas","Todas"]];
   const L=ffFiltrar(D,f).sort((a,b)=>String((f.base==="prev"?a.prev:a.fat)||"9").localeCompare(String((f.base==="prev"?b.prev:b.fat)||"9"))||N(b.rs)-N(a.rs));
@@ -7793,7 +7798,7 @@ function vRCCadastroDet(){
   <section class="bloco"><h2 class="sec">Contato no portal</h2><dl class="fv-dl"><div><dt>Nome</dt><dd>${esc(p.nome||"—")}</dd></div><div><dt>E-mail de acesso</dt><dd>${esc(p.email||"—")}</dd></div><div><dt>Cidade</dt><dd>${esc([p.cidade,p.uf].filter(Boolean).join("/")||"—")}</dd></div><div><dt>Responsável comercial</dt><dd>${esc(p.comercial_resp||"—")}</dd></div></dl></section>
   <section class="bloco"><h2 class="sec">Ficha cadastral</h2>${rcCadFichaVer(c,g?(S.rcCadBanco||{})[c.user_id]:undefined,g)}</section>`;}
 document.addEventListener("input",ev=>{const t=ev.target;if(!t||!t.dataset||!t.dataset.rcc)return;(S.rcCadForm=S.rcCadForm||{})[t.dataset.rcc]=t.value;});
-document.addEventListener("change",ev=>{const t=ev.target;if(!t||!t.dataset)return;if(t.dataset.ffmes!==undefined){const f=ffEstado();if(t.value){f.jan="m";f.mes=t.value;}S.ffMais=false;render();return;}if(t.dataset.ffpaus!==undefined){ffEstado().paus=t.checked;render();return;}if(t.dataset.rccmat){(S.rcCadForm=S.rcCadForm||{}).m_igual=t.checked;render();return;}if(t.dataset.rcc&&t.tagName==="SELECT"){(S.rcCadForm=S.rcCadForm||{})[t.dataset.rcc]=t.value;render();return;}if(!t.dataset.rccuf)return;const o=(S.rcCadForm=S.rcCadForm||{});const L=new Set(o.area_ufs||[]);if(t.checked)L.add(t.dataset.rccuf);else L.delete(t.dataset.rccuf);o.area_ufs=[...L].sort();render();});
+document.addEventListener("change",ev=>{const t=ev.target;if(!t||!t.dataset)return;if(t.dataset.ffquem!==undefined){ffEstado().quem=t.value||"__todos";S.ffMais=false;render();return;}if(t.dataset.ffmes!==undefined){const f=ffEstado();if(t.value){f.jan="m";f.mes=t.value;}S.ffMais=false;render();return;}if(t.dataset.ffpaus!==undefined){ffEstado().paus=t.checked;render();return;}if(t.dataset.rccmat){(S.rcCadForm=S.rcCadForm||{}).m_igual=t.checked;render();return;}if(t.dataset.rcc&&t.tagName==="SELECT"){(S.rcCadForm=S.rcCadForm||{})[t.dataset.rcc]=t.value;render();return;}if(!t.dataset.rccuf)return;const o=(S.rcCadForm=S.rcCadForm||{});const L=new Set(o.area_ufs||[]);if(t.checked)L.add(t.dataset.rccuf);else L.delete(t.dataset.rccuf);o.area_ufs=[...L].sort();render();});
 document.addEventListener("change",async ev=>{const t=ev.target;if(!t||!t.dataset)return;
   if(t.dataset.rcdoc){const f=t.files&&t.files[0];if(!f)return;if(f.size>15*1024*1024){aviso("Arquivo acima de 15 MB.");return;}const k=t.dataset.rcdoc,uid=S.profile.id;const ext=(f.name.split(".").pop()||"pdf").toLowerCase().replace(/[^a-z0-9]/g,"").slice(0,5);
     const path=`${uid}/${k}-${Date.now().toString(36)}.${ext}`;aviso("Enviando "+f.name+"…");const up=await sb.storage.from("rc-cadastro").upload(path,f,{contentType:f.type||"application/octet-stream",upsert:false});if(up.error){aviso("Não foi possível enviar o arquivo.");return;}
