@@ -1419,6 +1419,7 @@ label.chk{display:flex;gap:8px;align-items:flex-start;font-weight:400;margin:4px
 .mk-anexar2{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.mk-doc{display:inline-flex;gap:6px;flex-wrap:wrap;align-items:center}.mk-doc select{min-height:40px}
 .lote.mk-regra{background:#fffbe0;border:1px solid #f0dc6a;border-radius:12px;padding:10px 14px}.mk-regra>summary{font-weight:800;cursor:pointer}.mk-regra-c{display:grid;gap:10px;margin-top:10px;max-width:900px}.mk-regra-c td,.mk-regra-c th{vertical-align:top;white-space:normal}.mk-regra-c td:last-child{min-width:220px}
 .mk-regra-barra{display:grid;grid-template-columns:2fr 3fr;border-radius:12px;overflow:hidden;margin-top:8px}.mk-rb{display:flex;flex-direction:column;gap:2px;padding:10px 14px;min-width:0}.mk-rb.nao{background:repeating-linear-gradient(135deg,#fff6cc 0 10px,#fff0b0 10px 20px);color:#5c4a00}.mk-rb.sim{background:#00557A;color:#fff}.mk-rb.sim .meta{color:#d8eef7}.mk-rb strong{font-size:15px}.mk-colv{display:inline-block;margin-top:4px;font-size:11px;font-weight:800;letter-spacing:.03em;text-transform:uppercase;border-radius:6px;padding:2px 6px}.mk-colv.sim{background:#00557A;color:#fff}.mk-colv.nao{background:#fff0b0;color:#5c4a00}@media(max-width:600px){.mk-regra-barra{grid-template-columns:1fr}}
+.pgd-ov{position:fixed;inset:0;z-index:1200;background:var(--fundo,#f3f5f7);overflow-y:auto;-webkit-overflow-scrolling:touch;padding:calc(env(safe-area-inset-top,0px) + 12px) max(16px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 24px) max(16px,env(safe-area-inset-left,0px))}.pgd-ov-in{max-width:980px;margin:0 auto;display:grid;gap:14px}.pgd-ov-in>.form-card,.pgd-ov-in>section{max-width:none;width:100%}.pgd-ov-top{position:sticky;top:0;z-index:2;display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:var(--fundo,#f3f5f7);padding:6px 0}body.ov-aberto{overflow:hidden}.ph-l{list-style:none;margin:0;padding:0;display:grid;gap:8px}.ph-it{border-left:3px solid #d6dde3;padding:4px 0 4px 10px}.ph-h{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}.ph-m{margin:4px 0 0;padding-left:18px;display:grid;gap:2px;font-size:14px}.ph-de{text-decoration:line-through;color:#8a8f98}
 </style>
 </head>
 <body>
@@ -9200,7 +9201,8 @@ const fmtKg=n=>(Number(n)||0).toLocaleString("pt-BR")+" kg";
 /* No Conecta Revendas, quem é do Comercial (sem ser administrador) vê só as revendas vinculadas a ele. */
 const rvSoVinculo=()=>S.secao==="conecta-revendas"&&!ehAdmin()&&temPerfil("Comercial Barenbrug")&&!temPerfil("Gestor de Revenda")&&!temPerfil("Vendedor de Revenda");
 function canaisDaSecao(){const A=S.canaisAll||[];return rvSoVinculo()?A.filter(k=>S.user&&k.comercial_id===S.user.id):A;}
-async function carregarCanais(){
+function _pgdHistLimpa(){S.pgdHist={};}
+async function carregarCanais(){S.pgdHist={};
   const {data:cs}=await sb.from("canais").select("*");
   const {data:as}=await sb.from("acoes_pgd").select("*");
   const porCanal={};(as||[]).forEach(a=>{(porCanal[a.canal_id]=porCanal[a.canal_id]||[]).push(a);});
@@ -9738,6 +9740,25 @@ function vCanalValidado(c,m){
   </div>${lib?igdbPagNota():""}
   <div class="precos-nota">O IGDB e o Bônus só viram direito depois que o pedido é faturado e a revenda paga a nota; pedido cancelado ou não pago sai da conta. O IGDB é reembolsado pelas ações de PGD aprovadas e comprovadas. ${statusBonus(m)}.</div></section>
 `;}
+/* ===== PGD: ação aberta em tela cheia + histórico de quem preencheu, alterou e aprovou ===== */
+function pgdOverlay(c,a,bp){const adm=ehAdmin();
+  return `<div class="pgd-ov" role="dialog" aria-modal="true" aria-label="Ação do PGD"><div class="pgd-ov-in">
+   <div class="pgd-ov-top"><button class="btn sec" data-a="fecharacao">‹ Voltar ao canal</button><span class="meta">${esc(c.nome)} · ${bp?"Bônus de Performance":"IGDB"}</span></div>
+   ${adm?vAcaoEditor(a):vAcaoArquivos(a)}
+   ${pgdHistHTML(a)}</div></div>`;}
+const PGD_CAMPO={tipo:"Tipo",categoria:"Categoria",cidade:"Cidade / quem participa",descricao:"Descrição",data_acao:"Quando",data_ini:"Início",data_fim:"Fim",valor_igdb:"Valor",valor_dinheiro:"Valor em dinheiro",valor_produto:"Valor em produto",verba:"Verba",pagamento:"Pagamento",sementes:"Sementes",desconta_verba:"Desconta da verba",status:"Situação",comentario:"Comentário da Barenbrug",alteracao_obs:"O que a revenda alterou",foto_path:"Arte",anexos:"Documentos"};
+function pgdHistVal(k,v){if(v==null||v==="")return "vazio";if(k==="anexos")return v+" "+(v===1?"documento":"documentos");if(k==="foto_path")return v?"arte enviada":"sem arte";if(/^valor/.test(k))return fmtR(+v||0);if(k==="desconta_verba")return v?"sim":"não";if(k==="sementes"){try{return (Array.isArray(v)?v:[]).map(x=>(x.cult||x.cultivar||"")+" "+(x.kg||0)+" kg").join(", ")||"nenhuma";}catch(_){return "alterado";}}if(/^data_(ini|fim)$/.test(k))return mkData?mkData(v):String(v);const t=typeof v==="string"?v:JSON.stringify(v);return t.length>160?t.slice(0,160)+"…":t;}
+function pgdHistHTML(a){S.pgdHist=S.pgdHist||{};const H=S.pgdHist[a.id];
+  if(H===undefined){S.pgdHist[a.id]=null;(async()=>{try{const {data}=await sb.from("acoes_pgd_hist").select("*").eq("acao_id",a.id).order("em",{ascending:true});S.pgdHist[a.id]=data||[];}catch(_){S.pgdHist[a.id]=[];}if(S.acaoSel===a.id)render();})();}
+  const EV={"criada":["Preencheu a ação","azul"],"alterada":["Alterou","amarelo"],"aprovada":["Aprovou","verde"],"reprovada":["Não aprovou","vermelho"],"voltou para análise":["Voltou para análise","amarelo"],"status alterado":["Mudou a situação","cinza"],"excluida":["Excluiu","vermelho"],"situação no início do histórico":["Situação no início do histórico","cinza"]};
+  const it=h=>{const e=EV[h.evento]||[h.evento,"cinza"];const M=Object.entries(h.mudancas||{}).filter(([k])=>!(h.evento==="aprovada"||h.evento==="reprovada"||h.evento==="voltou para análise")||k!=="status");
+    return `<li class="ph-it"><div class="ph-h">${stTag(e[0],e[1])}<strong>${esc(h.quem_nome||"Não registrado")}</strong>${h.quem_perfil?`<span class="meta">${esc(h.quem_perfil)}</span>`:""}<span class="meta">${fmtDataHora(h.em)}</span></div>
+     ${h.obs?`<p class="meta" style="margin:2px 0 0">${esc(h.obs)}</p>`:""}
+     ${h.evento==="situação no início do histórico"&&h.status?`<p class="meta" style="margin:2px 0 0">Situação: ${esc(h.status)}</p>`:""}
+     ${M.length?`<ul class="ph-m">${M.map(([k,[x,y]])=>`<li><strong>${esc(PGD_CAMPO[k]||k)}:</strong> <span class="ph-de">${esc(pgdHistVal(k,x))}</span> → <span>${esc(pgdHistVal(k,y))}</span></li>`).join("")}</ul>`:""}</li>`;};
+  return `<section class="bloco pgd-hist"><h2 class="sec">Histórico da ação${inf("Cada movimento fica registrado: quem preencheu, quem alterou o quê (antes e depois), quem aprovou ou não aprovou, com dia e hora. Ninguém consegue apagar este histórico.")}</h2>
+   ${H==null?`<div class="carregando">Carregando o histórico…</div>`:H.length?`<ol class="ph-l">${H.map(it).join("")}</ol>`:`<div class="vazio">Sem movimentos registrados.</div>`}</section>`;}
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&S.acaoSel&&document.querySelector(".pgd-ov")){S.acaoSel=null;render();}});
 function vRVCanal(){
   const c=S.canais&&S.canais.find(x=>x.id===S.canalSel);
   if(!c) return `<div class="carregando">Carregando…</div>`;
@@ -9772,16 +9793,15 @@ function vRVCanal(){
   ${S.novaAcao&&S.novaAcao!=="bp"?vNovaAcao():""}
   ${(()=>{const e=S.editAcao&&acIG.find(x=>x.id===S.editAcao);return e?vNovaAcao("",e):"";})()}
   ${acIG.length?`<div class="acoes-grid">${acIG.map(cardFn).join("")}</div>`:`<div class="vazio">Nenhuma ação de IGDB cadastrada.</div>`}
-  ${sel&&!ehBP(sel)?(adm?vAcaoEditor(sel):podePgdArq()?vAcaoArquivos(sel):""):""}
   </section>
   <section class="bloco"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><h2 class="sec">PGD · campanhas do Bônus de Performance (${acBP.length})</h2>${adm||!B?`<button class="btn" data-a="novaacao" data-v="bp">${B?"+ Nova campanha":"Propor campanha"}</button>`:""}</div>
   <p class="sub" style="margin:0 0 8px">Como o canal vai usar o Bônus de Performance: premiações, viagens e incentivo por saco vendido. Estimativa disponível: <strong>${fmtK0(m.bonus)}</strong>${m.bonus<m.bonusCheio?` (com a meta batida: ${fmtK0(m.bonusCheio)})`:""} · já comprometido em campanhas aprovadas: ${fmtK0(m.aprovBP)} · saldo ${fmtK0(m.bonus-m.aprovBP)}.</p>
   ${S.novaAcao==="bp"?vNovaAcao("bp"):""}
   ${(()=>{const e=S.editAcao&&acBP.find(x=>x.id===S.editAcao);return e?vNovaAcao("bp",e):"";})()}
   ${acBP.length?`<div class="acoes-grid">${acBP.map(cardFn).join("")}</div>`:`<div class="vazio">Nenhuma campanha de Bônus de Performance cadastrada.</div>`}
-  ${sel&&ehBP(sel)?(adm?vAcaoEditor(sel):podePgdArq()?vAcaoArquivos(sel):""):""}
   </section>
   ${eq.length||!B?`<section class="bloco"><h2 class="sec">Equipe da revenda no portal (${eq.length})</h2>${eq.length?`<div class="lista">${eq.map(p=>`<div class="linha"><div><strong>${esc(p.nome||"—")}</strong><span class="meta">${esc(p.perfil||"")} · último acesso ${fmtDataHora(p.ultimo_acesso)}</span></div><span class="selo">${p.modulos||0} módulos do curso</span></div>`).join("")}</div>`:`<div class="vazio">Nenhum vendedor da revenda com acesso ainda. Peça os acessos à Barenbrug.</div>`}</section>`:""}
+  ${sel&&(adm||podePgdArq())?pgdOverlay(c,sel,ehBP(sel)):""}
   ${vCanalReunioes(c)}
   ${vCanalContatos(c)}
   ${vCanalFiliais(c)}
@@ -15408,7 +15428,7 @@ function rodapeMkt(){
 (function(){const el=document.getElementById("app");const D=Object.getOwnPropertyDescriptor(Element.prototype,"innerHTML");if(!el||!D)return;let ult=null;
   Object.defineProperty(el,"innerHTML",{configurable:true,get(){return D.get.call(this);},set(v){if(v===ult&&this.querySelector("iframe")){window.__appIgual=true;return;}ult=v;D.set.call(this,v);}});})();
 const videoNaTela=()=>!!document.querySelector('#app iframe[src*="youtube.com/embed"]');
-function render(){window.__appIgual=false;renderApp();if(window.__appIgual){window.__appIgual=false;pushAbrirPendente();setTimeout(appModal,0);return;}if(LANG()==="es")traduzES(document.getElementById("app"));else document.documentElement.lang="pt-BR";tsMontar();pushAbrirPendente();setTimeout(appModal,0);protMarca();document.body.classList.toggle("prot-sel",protAtiva());document.querySelectorAll("#f-criar,#f-lote").forEach(cadAbasSync);injetarAvisoCRM();rodapeMkt();mobTabelas();barraApp();document.body.classList.toggle("em-secao",!!S.secao||S.pag==="perfil");paintTour();const n=document.querySelector(".nav"),c=n&&n.querySelector("[aria-current=page]");if(c)n.scrollLeft=Math.max(0,c.offsetLeft-n.offsetLeft-(n.clientWidth-c.offsetWidth)/2);}
+function render(){window.__appIgual=false;renderApp();if(window.__appIgual){window.__appIgual=false;pushAbrirPendente();setTimeout(appModal,0);return;}if(LANG()==="es")traduzES(document.getElementById("app"));else document.documentElement.lang="pt-BR";tsMontar();pushAbrirPendente();setTimeout(appModal,0);protMarca();document.body.classList.toggle("prot-sel",protAtiva());document.querySelectorAll("#f-criar,#f-lote").forEach(cadAbasSync);injetarAvisoCRM();rodapeMkt();mobTabelas();barraApp();document.body.classList.toggle("em-secao",!!S.secao||S.pag==="perfil");document.body.classList.toggle("ov-aberto",!!document.querySelector(".pgd-ov"));paintTour();const n=document.querySelector(".nav"),c=n&&n.querySelector("[aria-current=page]");if(c)n.scrollLeft=Math.max(0,c.offsetLeft-n.offsetLeft-(n.clientWidth-c.offsetWidth)/2);}
 const COMERCIAIS_EXTRA=["Mayane Costa"];
 const ABAS_REG={"academia":[["trilha","Cursos"],["manejo","Guia de manejo"],["guias","Guias técnicos"],["yj","Yellow Jacket"],["posicionar","Onde posicionar"],["objecoes","Objeções do produtor"],["suporte","Capacidade de suporte"],["ranking","Ranking"],["faq","Perguntas e respostas"],["base","Base de conhecimento"],["apostilas","Apostilas de vendas"],["casos","Casos de sucesso"],["comunicar","Comunicação e encantamento"],["cert","Certificado"]],
   "inside-sales":IS_GRUPOS.flatMap(g=>g[1]).filter(([k])=>k!=="is-ger"),
@@ -15734,7 +15754,7 @@ if(a==="secao"){if(!secaoLiberada(v)){aviso("Conclua os cursos obrigatórios par
   if(a==="filial-del"){await sb.from("canal_filiais").delete().eq("id",v);S.canais=null;render();return;}
   if(a==="estoque-del"){await sb.from("canal_estoque").delete().eq("id",v);S.canais=null;render();return;}
   if(a==="preco-del"){await sb.from("canal_precos").delete().eq("id",v);S.canais=null;render();return;}
-  if(a==="veracao"){S.acaoSel=S.acaoSel===v?null:v;render();}
+  if(a==="veracao"){S.acaoSel=S.acaoSel===v?null:v;if(S.pgdHist)delete S.pgdHist[v];render();}
   if(a==="editacao"){S.editAcao=v==="fechar"||S.editAcao===v?null:v;S.novaAcao=false;render();if(S.editAcao){const f=document.getElementById("f-novaacao");if(f)f.scrollIntoView({behavior:"smooth",block:"start"});}return;}
   if(a==="editarcanal"){S.editCanal=!S.editCanal;S.novaAcao=false;render();}
   if(a==="home-pedir-mkt"){const rv=!temPerfil("RC")&&!temPerfil("Franqueado Nutron")&&!!(S.profile&&S.profile.canal_id);if(rv){S.secao="conecta-revendas";S.pag="rv-meucanal";S.novaAcao=true;S.editCanal=false;}else{S.secao="acoes-mkt";S.pag="acoes-solic-nova";if(!S.mk)carregarMkt();}render();window.scrollTo(0,0);return;}
