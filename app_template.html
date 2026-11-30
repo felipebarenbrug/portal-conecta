@@ -263,6 +263,7 @@ td{padding:10px 12px;border-bottom:1px solid var(--linha);font-variant-numeric:t
 .stbadge.ok{background:#E3F7E8;color:#1E7A34}
 .stbadge.no{background:#FBE9EA;color:var(--vermelho)}
 .stbadge.an{background:var(--amarelo-claro);color:#6b5e00}
+.stbadge.sg{background:#e6f5fc;color:#00557A}
 .anexo-item{display:flex;justify-content:space-between;gap:8px;font-size:14px;padding:4px 0;border-bottom:1px solid var(--linha)}
 .checks{display:flex;flex-wrap:wrap;gap:8px 16px;margin-top:4px}
 .checks .check{font-weight:500}
@@ -8913,7 +8914,7 @@ const CAL_SAFRA_INI="2026-07-01",CAL_SAFRA_FIM="2027-06-30";
 const CAL_PROG=["Conecta Revendas","Conecta RC","Cooperativas e revendas","Institucional","Inside Sales","Exportação"];
 const CAL_PROG_CLS={"Conecta Revendas":"cp-rv","Conecta RC":"cp-rc","Cooperativas e revendas":"cp-coop","Institucional":"cp-inst","Inside Sales":"cp-is","Exportação":"cp-exp","Marco do programa":"cp-marco"};
 const CAL_NAT=ACAO_TIPOS.map(x=>x[0]);
-const CAL_PGD_COR={"Aprovado":"verde","Em Análise":"amarelo","Reprovado":"vermelho"};
+const CAL_PGD_COR={"Aprovado":"verde","Em Análise":"amarelo","Reprovado":"vermelho","Sugerida":"azul"};
 const CAL_MES=["jan","fev","mar","abr","mai","jun","jul","ago","set","out","nov","dez"];
 const CAL_MES_L=["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];
 function calNat(t){return acaoTipoNorm(t);}
@@ -9004,7 +9005,7 @@ function vRVCal(){
     <div class="metric"><span>Sem data</span><strong>${sem.length}</strong><span class="meta">${E.filter(e=>e.prec==="mes"||e.prec==="safra").length} só com o mês</span></div></div>
   <section class="bloco"><div class="cal-filtros">
     ${geral?`<label class="cal-sel-c">Canal <select id="cal_canal"><option value="">Todos os canais (${canaisCom.length})</option>${canaisCom.map(c=>`<option value="${c.id}" ${c.id===fc?"selected":""}>${esc(c.nome)}</option>`).join("")}</select></label>`:""}
-    ${calChips("cal-st",[["Todas","Todas"],["Aprovado","Aprovadas"],["Em Análise","Em análise"],["Reprovado","Reprovadas"]],fs)}
+    ${calChips("cal-st",[["Todas","Todas"],["Aprovado","Aprovadas"],["Em Análise","Em análise"],["Sugerida","Sugeridas"],["Reprovado","Reprovadas"]],fs)}
     ${calChips("cal-vb",[["Todas","IGDB e BF"],["IGDB","IGDB"],["Bônus de Performance","Bônus de Performance"]],fv)}
     ${nat.length>1?`<label class="cal-sel-c">Natureza <select id="cal_nat"><option>Todas</option>${nat.map(n=>`<option ${n===fn?"selected":""}>${esc(n)}</option>`).join("")}</select></label>`:""}
     <label class="chk" style="margin:0"><input type="checkbox" id="cal_marcos" ${S.calMarcos!==false?"checked":""}> Marcos do programa</label></div></section>
@@ -9447,7 +9448,7 @@ function vRVPainel(){
   <p class="meta">Clique no nome do canal para abrir.</p>
   ${semPgd.length?`<p class="precos-nota">Sem PGD cadastrado: ${semPgd.map(esc).join(", ")}.</p>`:""}</section>
   <section class="bloco"><h2 class="sec">Plano de Geração de Demanda · ações</h2>
-  <div class="filtros" style="margin-bottom:10px">${["Todas","Em Análise","Aprovado","Reprovado"].map(t=>`<button class="chip" data-a="pgd-filtro" data-v="${t}" aria-pressed="${fl===t}">${t}</button>`).join("")}</div>
+  <div class="filtros" style="margin-bottom:10px">${[["Todas","Todas"],["Sugerida","Sugeridas"],["Em Análise","Em Análise"],["Aprovado","Aprovado"],["Reprovado","Reprovado"]].map(([t,r])=>`<button class="chip" data-a="pgd-filtro" data-v="${t}" aria-pressed="${fl===t}">${r}</button>`).join("")}</div>
   ${acoes.length?`<div class="tab"><table><thead><tr><th>Canal</th><th>Ação</th><th>Onde / quando</th><th>Status</th><th class="val">Valor</th><th></th></tr></thead><tbody>${acoes.map(({a,c})=>`<tr><td>${esc(c.nome)}</td><td><strong>${esc(a.tipo||"Ação")}</strong><br><span class="meta">${esc(a.verba||"IGDB")} · ${esc((a.descricao||"").slice(0,90))}</span>${pgdPagTxt(a)?`<br><span class="meta pgd-pt">${pgdPagTxt(a)}</span>`:""}</td><td>${esc(a.cidade||"—")}${a.data_acao?`<br><span class="meta">${esc(a.data_acao)}</span>`:""}</td><td>${stBadge(a.status)}</td><td class="val">${Number(a.valor_igdb)?fmtK0(a.valor_igdb):`<span class="meta">a definir</span>`}</td><td><button class="link" data-a="vercanal" data-v="${c.id}">Abrir canal</button></td></tr>`).join("")}</tbody></table></div>`:`<div class="vazio">Nenhuma ação com esse status.</div>`}
   </section>
   <section class="bloco"><h2 class="sec">Premissas do cálculo</h2>
@@ -9500,7 +9501,7 @@ function injetarAvisoCRM(){
     const d=document.createElement("div");d.className="aviso-est aviso-crm";d.setAttribute("role","note");d.innerHTML=["inside-sales","financeiro","inteligencia"].includes(S.secao)?AVISO_CRM_INT:AVISO_CRM_TXT;
     const h=m.querySelector(":scope > div:first-child");if(h&&h.querySelector("h1"))h.after(d);else m.prepend(d);}catch(e){}
 }
-const stBadge=st=>{const c=st==="Aprovado"?"ok":st==="Reprovado"?"no":"an";return `<span class="stbadge ${c}">${esc(st||"Em Análise")}</span>`;};
+const stBadge=st=>{const c=st==="Aprovado"?"ok":st==="Reprovado"?"no":st==="Sugerida"?"sg":"an";return `<span class="stbadge ${c}">${esc(st==="Sugerida"?"Sugerida pela Barenbrug":st||"Em Análise")}</span>`;};
 /* Vitrine dos canais Yellow Master: logo e Instagram de cada canal */
 function rvYMHTML(){const TI=["Yellow Master","Yellow Pro","Yellow","Blue"];const bq=finNorm(S.rvBusca||"");const L=(S.canais||[]).filter(c=>!bq||finNorm([c.nome,c.responsavel,c.tier].join(" ")).includes(bq));if(!L.length)return bq?`<div class="vazio">Nenhum canal encontrado.</div>`:"";const ed=ehAdmin()||ehMkt();const grupos=[...TI.filter(t=>L.some(c=>c.tier===t)),...(L.some(c=>!TI.includes(c.tier))?["Outros"]:[])];
   const ini=n=>String(n||"").split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join("").toUpperCase();
@@ -9589,7 +9590,7 @@ function vAcaoEditor(a){
     <div class="meta">${esc(a.categoria||"")}${a.cidade?" · "+esc(a.cidade):""}${a.data_acao?" · "+esc(a.data_acao):""}</div>
     <div class="dupla"><div><label for="a_cidade">${(a.verba||"IGDB")==="Bônus de Performance"?"Quem participa":"Cidade"}</label><input id="a_cidade" maxlength="120" value="${esc(a.cidade||"")}"></div><div><label for="a_data">Quando</label><input id="a_data" maxlength="80" value="${esc(a.data_acao||"")}" placeholder="Ex: 15/03/2027, março de 2027 ou durante a safra"></div></div>
     <div><label>Descrição</label><textarea id="a_descr" rows="3">${esc(a.descricao||"")}</textarea></div>
-    <div class="dupla"><div><label>Status (aprovação Barenbrug)</label><select id="a_status">${["Em Análise","Aprovado","Reprovado"].map(s=>`<option ${a.status===s?"selected":""}>${s}</option>`).join("")}</select></div>
+    <div class="dupla"><div><label>Status (aprovação Barenbrug)</label><select id="a_status">${[["Sugerida","Sugerida pela Barenbrug (ainda não pedida)"],["Em Análise","Em análise"],["Aprovado","Aprovado"],["Reprovado","Reprovado"]].map(([s,t])=>`<option value="${s}" ${(a.status||"Em Análise")===s?"selected":""}>${t}</option>`).join("")}</select></div>
       ${(a.verba||"IGDB")==="Bônus de Performance"?`<div><label>Custo da campanha (R$)</label><input id="a_valor" type="number" step="0.01" value="${Number(a.valor_igdb)||0}"></div>`:"<div></div>"}</div>
     ${(a.verba||"IGDB")==="Bônus de Performance"?"":pgdPagForm("a",a,true)+`<p class="meta" style="margin:0">Desconta da verba hoje: <strong>${fmtR(a.valor_igdb)}</strong>.</p>`}
     <div><label>Comentário de status (Barenbrug)</label><textarea id="a_coment" rows="2" placeholder="Observações sobre esta ação…">${esc(a.comentario||"")}</textarea></div>
@@ -9652,7 +9653,7 @@ function vNovaAcao(modo,ed){
     <div class="dupla"><div><label for="na_cidade">${bp?"Quem participa":"Cidade *"}</label><input id="na_cidade" value="${v(a.cidade)}" ${bp?'placeholder="Ex: vendedores de todas as filiais"':'placeholder="Ex: Paragominas/PA"'}></div><div><label for="na_data">Quando *</label><input id="na_data" maxlength="80" value="${v(a.data_acao)}" placeholder="Ex: 15/03/2027, março de 2027 ou durante a safra"></div></div>
     ${bp?`<div><label for="na_valor">Custo estimado (R$) *</label><input id="na_valor" inputmode="decimal" value="${a.valor_igdb?v(String(a.valor_igdb).replace(".",",")):""}" placeholder="0,00" style="max-width:220px"></div>`:pgdPagForm("na",ed||null,ehAdmin())}
     <div><label for="na_descr">${bp?"Regra da campanha *":"O que será feito *"}</label><textarea id="na_descr" rows="3" placeholder="${bp?"Ex: R$ 4,50 por saco de híbrido vendido; os 3 melhores vendedores ganham viagem a Barretos.":"Ex: dia de campo com 40 pecuaristas na fazenda X, com área de Sabiá. Inclui almoço e transporte."}">${v(a.descricao)}</textarea></div>
-    ${ed&&ed.status!=="Em Análise"&&!ehAdmin()?`<div><label for="na_alt">O que foi alterado e por quê *</label><textarea id="na_alt" rows="2" maxlength="1000" placeholder="Ex.: mudamos a data para abril porque o produtor adiou o plantio; o valor subiu R$ 800 pelo transporte."></textarea><span class="meta">O Marketing lê isto para aprovar de novo mais rápido.</span></div>`:""}
+    ${ed&&ed.status!=="Em Análise"&&ed.status!=="Sugerida"&&!ehAdmin()?`<div><label for="na_alt">O que foi alterado e por quê *</label><textarea id="na_alt" rows="2" maxlength="1000" placeholder="Ex.: mudamos a data para abril porque o produtor adiou o plantio; o valor subiu R$ 800 pelo transporte."></textarea><span class="meta">O Marketing lê isto para aprovar de novo mais rápido.</span></div>`:""}
     ${ed?"":`<p class="meta" style="margin:0">A ação entra como Em análise e não desconta do saldo até o Marketing aprovar. Depois de adicionar, anexe orçamento, fotos ou material em "Fotos e documentos". Se faltar alguma informação, o Marketing avisa no comentário da ação.</p>`}
     <div class="acoes"><button class="btn" type="submit">${ed?(aprov?"Salvar e enviar para nova aprovação":"Salvar alterações"):bp?"Adicionar campanha":"Adicionar ação"}</button><button class="btn sec" type="button" data-a="${ed?"editacao":"novaacao"}" data-v="fechar">Cancelar</button></div></form>`;
 }
@@ -9785,7 +9786,7 @@ const PGD_CAMPO={tipo:"Tipo",categoria:"Categoria",cidade:"Cidade / quem partici
 function pgdHistVal(k,v){if(v==null||v==="")return "vazio";if(k==="anexos")return v+" "+(v===1?"documento":"documentos");if(k==="foto_path")return v?"arte enviada":"sem arte";if(/^valor/.test(k))return fmtR(+v||0);if(k==="desconta_verba")return v?"sim":"não";if(k==="sementes"){try{return (Array.isArray(v)?v:[]).map(x=>(x.cult||x.cultivar||"")+" "+(x.kg||0)+" kg").join(", ")||"nenhuma";}catch(_){return "alterado";}}if(/^data_(ini|fim)$/.test(k))return mkData?mkData(v):String(v);const t=typeof v==="string"?v:JSON.stringify(v);return t.length>160?t.slice(0,160)+"…":t;}
 function pgdHistHTML(a){S.pgdHist=S.pgdHist||{};const H=S.pgdHist[a.id];
   if(H===undefined){S.pgdHist[a.id]=null;(async()=>{try{const {data}=await sb.from("acoes_pgd_hist").select("*").eq("acao_id",a.id).order("em",{ascending:true});S.pgdHist[a.id]=data||[];}catch(_){S.pgdHist[a.id]=[];}if(S.acaoSel===a.id)render();})();}
-  const EV={"criada":["Preencheu a ação","azul"],"alterada":["Alterou","amarelo"],"aprovada":["Aprovou","verde"],"reprovada":["Não aprovou","vermelho"],"voltou para análise":["Voltou para análise","amarelo"],"status alterado":["Mudou a situação","cinza"],"excluida":["Excluiu","vermelho"],"situação no início do histórico":["Situação no início do histórico","cinza"]};
+  const EV={"criada":["Preencheu a ação","azul"],"alterada":["Alterou","amarelo"],"aprovada":["Aprovou","verde"],"reprovada":["Não aprovou","vermelho"],"voltou para análise":["Voltou para análise","amarelo"],"sugerida":["Marcou como sugerida pela Barenbrug","azul"],"confirmada":["A revenda confirmou a sugestão","azul"],"status alterado":["Mudou a situação","cinza"],"excluida":["Excluiu","vermelho"],"situação no início do histórico":["Situação no início do histórico","cinza"]};
   const it=h=>{const e=EV[h.evento]||[h.evento,"cinza"];const M=Object.entries(h.mudancas||{}).filter(([k])=>!(h.evento==="aprovada"||h.evento==="reprovada"||h.evento==="voltou para análise")||k!=="status");
     return `<li class="ph-it"><div class="ph-h">${stTag(e[0],e[1])}<strong>${esc(h.quem_nome||"Não registrado")}</strong>${h.quem_perfil?`<span class="meta">${esc(h.quem_perfil)}</span>`:""}<span class="meta">${fmtDataHora(h.em)}</span></div>
      ${h.obs?`<p class="meta" style="margin:2px 0 0">${esc(h.obs)}</p>`:""}
@@ -9796,15 +9797,16 @@ function pgdHistHTML(a){S.pgdHist=S.pgdHist||{};const H=S.pgdHist[a.id];
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&S.acaoSel&&document.querySelector(".pgd-ov")){S.acaoSel=null;render();}});
 /* PGD: pedido pelo canal × potencial (IGDB, Bônus e somado) */
 const pgdVal=L=>L.reduce((x,a)=>x+(Number(a.valor_igdb)||0),0);
-const pgdPed=L=>L.filter(a=>(a.status||"Em Análise")!=="Reprovado");
-function pgdPedidoHTML(L,pot,ger,rot){const st=k=>L.filter(a=>(a.status||"Em Análise")===k);const A=st("Aprovado"),E=st("Em Análise"),R=st("Reprovado");const ped=pgdVal(A)+pgdVal(E),dif=(pot||0)-ped;
+const pgdPed=L=>L.filter(a=>{const st=a.status||"Em Análise";return st!=="Reprovado"&&st!=="Sugerida";});
+function pgdPedidoHTML(L,pot,ger,rot){const st=k=>L.filter(a=>(a.status||"Em Análise")===k);const A=st("Aprovado"),E=st("Em Análise"),R=st("Reprovado"),G=st("Sugerida");const ped=pgdVal(A)+pgdVal(E),dif=(pot||0)-ped;
   return `<div class="metrics" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin:0 0 10px">
    <div class="metric"><span>Pedido em ${rot}${inf("Soma das ações aprovadas e em análise. As não aprovadas ficam fora.")}</span><strong>${fmtK0(ped)}</strong><span class="meta">${A.length+E.length} ${A.length+E.length===1?"ação":"ações"}</span></div>
    <div class="metric"><span>Potencial de ${rot} na meta${inf("Quanto o canal terá se bater a meta de híbridos, dentro do teto do programa. Entre parênteses, o que já gerou com as compras até hoje.")}</span><strong>${fmtK0(pot||0)}</strong><span class="meta">gerado até agora ${fmtK0(ger||0)}</span></div>
    <div class="metric" style="box-shadow:inset 0 0 0 2px ${dif<0?"#c0392b":"#2E8B57"}"><span>${dif<0?"Pediu a mais":"Ainda disponível"}</span><strong style="${dif<0?"color:#c0392b":""}">${fmtK0(Math.abs(dif))}</strong><span class="meta">${pot?pctTxt(ped/pot)+" do potencial pedido":"sem potencial calculado"}</span></div>
    <div class="metric" style="box-shadow:inset 0 0 0 2px #2E8B57"><span>Aprovadas</span><strong>${A.length}</strong><span class="meta">${fmtK0(pgdVal(A))}</span></div>
    <div class="metric"><span>Em análise</span><strong>${E.length}</strong><span class="meta">${fmtK0(pgdVal(E))}</span></div>
-   <div class="metric"><span>Não aprovadas</span><strong>${R.length}</strong><span class="meta">${fmtK0(pgdVal(R))}</span></div></div>`;}
+   <div class="metric"><span>Não aprovadas</span><strong>${R.length}</strong><span class="meta">${fmtK0(pgdVal(R))}</span></div>
+   ${G.length?`<div class="metric" style="box-shadow:inset 0 0 0 2px #9ad6ee"><span>Sugeridas pela Barenbrug${inf("Ações que o Marketing Barenbrug sugeriu e que a revenda ainda não pediu. Não entram no pedido nem na análise até a revenda confirmar.")}</span><strong>${G.length}</strong><span class="meta">${fmtK0(pgdVal(G))} · fora do pedido</span></div>`:""}</div>`;}
 function pgdSomadoHTML(ig,bp,m){const pI=pgdVal(pgdPed(ig)),pB=pgdVal(pgdPed(bp)),ped=pI+pB,pot=m.mTotal||((m.mIgdb||0)+(m.mBonus||0)),dif=pot-ped,pc=pot>0?ped/pot:0;
   const sit=dif<0?["Pediu a mais","vermelho",`passa o potencial em ${fmtK0(-dif)}`]:pc>=.9?["Perto do potencial","amarelo",`sobram ${fmtK0(dif)}`]:["Dentro do potencial","verde",`sobram ${fmtK0(dif)}`];
   const ap=pgdVal(ig.filter(a=>a.status==="Aprovado"))+pgdVal(bp.filter(a=>a.status==="Aprovado"));const w=x=>pot>0?Math.max(0,Math.min(100,x/Math.max(pot,ped)*100)):0;
@@ -9827,6 +9829,7 @@ function vRVCanal(){
     <div class="meta">${esc(a.categoria||"")}${a.cidade?" · "+esc(a.cidade):""}</div>
     <div class="meta">${esc((a.descricao||"").slice(0,110))}</div>
     ${pgdPagTxt(a)?`<div class="meta pgd-pt">${pgdPagTxt(a)}</div>`:""}
+    ${a.status==="Sugerida"?`<div class="meta" style="color:#00557A"><strong>Sugestão da Barenbrug.</strong> Ainda não é um pedido da revenda${a.comentario?": "+esc(String(a.comentario).slice(0,160)):"."}</div>${!veBarenbrugRV()&&podePgdArq()?`<button type="button" class="btn" style="justify-self:start" data-a="pgd-aceitar" data-v="${a.id}">Quero fazer esta ação: enviar para análise</button>`:""}`:""}
     ${a.alteracao_obs&&(a.status||"Em Análise")==="Em Análise"?`<div class="meta" style="color:var(--azul-escuro,#00557f)"><strong>Alterada pela revenda:</strong> ${esc(a.alteracao_obs.slice(0,160))}</div>`:""}
     ${(()=>{const n=(Array.isArray(a.anexos)?a.anexos.length:0);return n?`<div class="meta">${n} ${n===1?"documento":"documentos"}</div>`:"";})()}
     ${a.foto_path?`<button type="button" class="btn sec pgd-baixa" data-a="pgd-baixar" data-v="${esc(a.foto_path)}" data-n="${esc(((a.tipo||"arte")+" "+(a.categoria||"")).trim())}">Baixar a arte</button>`:""}
@@ -15851,6 +15854,7 @@ if(a==="secao"){if(!secaoLiberada(v)){aviso("Conclua os cursos obrigatórios par
   if(a==="home-pedir-mkt"){const rv=!temPerfil("RC")&&!temPerfil("Franqueado Nutron")&&!!(S.profile&&S.profile.canal_id);if(rv){S.secao="conecta-revendas";S.pag="rv-meucanal";S.novaAcao=true;S.editCanal=false;}else{S.secao="acoes-mkt";S.pag="acoes-solic-nova";if(!S.mk)carregarMkt();}render();window.scrollTo(0,0);return;}
   if(a==="novaacao"){S.novaAcao=v==="fechar"?false:v==="bp"?(S.novaAcao==="bp"?false:"bp"):(S.novaAcao===true?false:true);S.editCanal=false;render();}
   if(a==="fecharacao"){S.acaoSel=null;render();}
+  if(a==="pgd-aceitar"){const {error}=await sb.rpc("pgd_aceitar_sugestao",{p_id:v});if(error){aviso("Não foi possível enviar: "+error.message);return;}S.canais=null;render();aviso("Pronto: a ação foi para análise da Barenbrug.");return;}
   if(a==="delacao"){await sb.from("acoes_pgd").delete().eq("id",v);S.canais=null;S.acaoSel=null;render();aviso("Ação excluída.");}
   if(a==="delanexo"){const sel=(S.acoesCanal[S.canalSel]||[]).find(x=>x.id===S.acaoSel);if(sel){const an=Array.isArray(sel.anexos)?sel.anexos.slice():[];an.splice(+v,1);await sb.from("acoes_pgd").update({anexos:an}).eq("id",sel.id);S.canais=null;render();}}
   if(a==="reg-f"){S.regF=v||"";render();return;}
