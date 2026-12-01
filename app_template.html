@@ -1445,6 +1445,7 @@ label.chk{display:flex;gap:8px;align-items:flex-start;font-weight:400;margin:4px
 .ag-dia{margin:8px 0}.ag-dia>strong{display:block;margin-bottom:6px}.ag-hs{display:flex;flex-wrap:wrap;gap:8px}
 .ag-h{border:2px solid var(--azul,#00a8e2);background:#fff;color:var(--preto,#1e1e1e);border-radius:10px;padding:10px 16px;font-weight:700;font-size:1rem;cursor:pointer;min-width:84px}.ag-h:hover{background:#e6f6fc}
 .ag-h-adm{cursor:default;display:inline-flex;gap:8px;align-items:center;padding:6px 10px;font-size:.95rem}.ag-h-adm .link{font-size:1.1rem;line-height:1}
+.isvm-t td,.isvm-t th{white-space:nowrap}.isvm-t td strong{display:block}.isvm-t .isvm-on{background:#fff8d6}.isvm-tot td{border-top:2px solid var(--linha,#d8dde2);background:#f6f8fa}
 </style>
 </head>
 <body>
@@ -4431,9 +4432,21 @@ function isListaHTML(L,mostraDono){
     <span class="meta">${x.orig==="carteira"?"carteira Forecast":"funil próprio"} · ${x.tarefa?"próxima tarefa "+x.tarefa.split("-").reverse().join("/"):"sem tarefa"} · atualizada há ${isN(x.upd)} dias${x.fora?" · fatura depois da safra":""}</span>
     ${(x.al||[]).length?`<span class="meta" style="color:#c0392b">${(x.al||[]).map(k=>IS_AL[k]||k).join(" · ")}</span>`:""}${crmLnk(x.id)}</div>`).join("")}</div>${rows.length>200?`<p class="dica">Mostrando 200 de ${rows.length}.</p>`:""}`:`<div class="vazio">Nenhuma negociação neste filtro.</div>`}`;
 }
+function isVendMesTab(cfg,P){const base=S.isVmBase||"vend";const chave=base==="fat"?"fat_mes":"vend_mes";const ms=isMeses(cfg);
+  const pes=[...P.filter(p=>p.papel==="vendedora"||p.papel==="rampagem"),...P.filter(p=>p.papel==="supervisao"||p.papel==="fora_cobranca")].filter(p=>S.isp[p.p]);
+  const lin=[...pes.map(p=>[p.p,p.p]),["Carteira com RC","Carteira com RC"],["Time","Time Inside Sales"]].filter(([n])=>S.isp[n]);
+  const v=(n,m)=>((((S.isp[n]||{}).dados||{})[chave]||{})[m])||{};const tot=(n)=>isSoma((((S.isp[n]||{}).dados||{})[chave])||{},ms);
+  const cel=x=>+x.n||+x.kgh||+x.rs?`<strong>${isT(x.kgh)}</strong><span class="meta">${isR(x.rs)} · ${isN(x.n)} ${+x.n===1?"venda":"vendas"}</span>`:`<span class="meta">—</span>`;
+  const sel=S.isPer&&S.isPer!=="safra"&&S.isPer!=="3m"?S.isPer:null;
+  return `<h3 class="isv-h">Mês a mês, por pessoa</h3>
+   <div style="display:flex;gap:6px;flex-wrap:wrap;margin:0 0 6px"><button class="chip" aria-pressed="${base==="vend"}" data-a="is-vmbase" data-v="vend">Pela data da venda</button><button class="chip" aria-pressed="${base==="fat"}" data-a="is-vmbase" data-v="fat">Pela data de faturamento</button></div>
+   <div class="tab"><table class="sim-t isvm-t"><thead><tr><th>Pessoa</th>${ms.map(m=>`<th class="val${m===sel?" isvm-on":""}">${esc(isNomeMes(m))}</th>`).join("")}<th class="val">Safra</th></tr></thead>
+   <tbody>${lin.map(([n,r])=>`<tr${n==="Time"?' class="isvm-tot"':""}><td><strong>${esc(r)}</strong></td>${ms.map(m=>`<td class="val${m===sel?" isvm-on":""}">${cel(v(n,m))}</td>`).join("")}<td class="val">${cel(tot(n))}</td></tr>`).join("")}</tbody></table></div>
+   <p class="meta" style="margin:4px 0 0">Híbridos em toneladas, valor e número de vendas. ${base==="fat"?"Pela data de faturamento dos pedidos.":"Pela data em que a venda foi ganha no CRM."}</p>`;}
 function vISVend(cfg){
   const ms=isPeriodo(cfg);const meta=+cfg.meta_kg||60000;const P=cfg.pessoas||[];
-  const dado=nome=>{const r=S.isp[nome];if(!r)return null;const A=r.dados||{};const re=A.real||{},ab=A.ab||{};const mq=isSoma(A.mql,ms),dc=isSoma(A.dec,ms);let g=0,p=0;Object.entries(dc).forEach(([k,v])=>{if(k.endsWith("_g"))g+=v;else if(k.endsWith("_p"))p+=v;});const at=isEst(isLista(A.atrib,ms));return {r,A,re,ab,mq,g,p,at};};
+  const perSafra=(S.isPer||"safra")==="safra";
+  const dado=nome=>{const r=S.isp[nome];if(!r)return null;const A=r.dados||{};const reS=A.real||{};const re=perSafra?reS:isSoma(A.vend_mes||{},ms),ab=A.ab||{};const mq=isSoma(A.mql,ms),dc=isSoma(A.dec,ms);let g=0,p=0;Object.entries(dc).forEach(([k,v])=>{if(k.endsWith("_g"))g+=v;else if(k.endsWith("_p"))p+=v;});const at=isEst(isLista(A.atrib,ms));return {r,A,re,reS,ab,mq,g,p,at};};
   const vend=P.filter(p=>p.papel==="vendedora"||p.papel==="rampagem");
   const maxH=Math.max(1,...vend.map(p=>{const d=dado(p.p);return d?+d.re.kgh||0:0;}));
   const card=(nome,rot,extra,tipo)=>{const d=dado(nome);if(!d)return "";const {re,ab,mq,g,p,at,A}=d;
@@ -4443,7 +4456,7 @@ function vISVend(cfg){
     const lin=(t,v)=>`<div class="isv-l"><span>${t}</span><span>${v}</span></div>`;
     return `<article class="isv-c${nome==="Time"?" tot":""}${tipo==="aparte"?" ap":""}">
      <header>${clic}${extra?`<span class="meta">${extra}</span>`:""}</header>
-     <div class="isv-top"><div><span class="meta">Híbridos vendidos</span><strong>${isT(re.kgh)}</strong><span class="meta">${isPct(re.kgh,meta)} da meta do time</span></div><div><span class="meta">Valor</span><strong class="isv-s">${isR(re.rs)}</strong><span class="meta">${isN(re.n)} ${+re.n===1?"venda":"vendas"}${re.n?" · ticket "+isR(re.rs/re.n):""}</span></div></div>
+     <div class="isv-top"><div><span class="meta">Híbridos vendidos${perSafra?"":" no período"}</span><strong>${isT(re.kgh)}</strong><span class="meta">${perSafra?isPct(re.kgh,meta)+" da meta do time":"safra: "+isT(d.reS.kgh)+" · "+isPct(d.reS.kgh,meta)+" da meta"}</span></div><div><span class="meta">Valor${perSafra?"":" no período"}</span><strong class="isv-s">${isR(re.rs)}</strong><span class="meta">${isN(re.n)} ${+re.n===1?"venda":"vendas"}${re.n?" · ticket "+isR(re.rs/re.n):""}</span></div></div>
      ${barra}
      <div class="isv-g"><p class="isv-t">Funil</p>
       ${lin("Em andamento",`${isN(ab.n)} · ${isT(ab.kgh)}${+ab.kgc?" + "+isT(ab.kgc)+" conv.":""}`)}
@@ -4469,7 +4482,8 @@ function vISVend(cfg){
     <h3 class="isv-h">Supervisão e carteira <span class="meta">(entram nos números do time, fora da cobrança)</span></h3>
     <div class="isv-grid">${outros.map(([n,r,e])=>card(n,r,e,"out")).join("")}</div>
     ${aparte.length?`<h3 class="isv-h">À parte <span class="meta">(fora da meta de ${isT(meta)})</span></h3><div class="isv-grid">${aparte.map(([n,r,e])=>card(n,r,e,"aparte")).join("")}</div>`:""}
-    <p class="dica">Híbridos, valor, vendas e % da meta: safra inteira, a contribuição de cada pessoa para as ${isT(meta)} do time. Conversão e atendimento: período escolhido acima. Taxa em cinza: menos de 10 casos, não serve para comparar. Em vermelho: fora da régua (mais de 5% dos leads acima de 3 dias, ou negociação sem próximo passo).</p></section>`;
+    ${isVendMesTab(cfg,P)}
+    <p class="dica">Híbridos, valor e vendas: período escolhido acima, pela data da venda no CRM (na safra inteira, aparece também o % da meta de ${isT(meta)} do time). Conversão e atendimento: período escolhido acima. Taxa em cinza: menos de 10 casos, não serve para comparar. Em vermelho: fora da régua (mais de 5% dos leads acima de 3 dias, ou negociação sem próximo passo).</p></section>`;
 }
 
 const ICP_DIC={"Volume (área no ano)":"Volume comprado no período. Com a taxa de 10 kg/ha usada nas propostas, vira a área plantada.","Clientes":"Número de clientes e a fatia de cada perfil no total.","Faturamento":"Valor vendido ao perfil e a fatia no faturamento B2C.","Ticket por cliente":"Faturamento dividido pelo número de clientes.","Híbrido no volume":"Parte dos kg que é Sabiá, Cayana, Carcará ou Mulato II.","Recompra":"Clientes com mais de um pedido no período.","De onde vêm":"Origens mais frequentes das vendas do perfil no CRM.","Área declarada":"Área da propriedade que o lead informa no formulário.","Conversão em venda":"Vendas dividido por vendas mais perdas, nas negociações ligadas ao lead.","Ticket médio":"Valor médio das vendas desse grupo.","Faturamento por lead":"Faturamento do grupo dividido por todos os leads da faixa. Mostra quanto vale cada lead que entra."};
@@ -16265,6 +16279,7 @@ if(a==="secao"){if(!secaoLiberada(v)){aviso("Conclua os cursos obrigatórios par
   if(a==="ag-msgteams"){const h=(S.agenda||[]).find(q=>q.id===+v);if(!h)return;const x=(S.cand||[]).find(q=>q.id===h.cand_id);try{await navigator.clipboard.writeText(agMsgTeams(x,h));aviso("Confirmação copiada. Cole no WhatsApp ou no e-mail do candidato.");}catch(e){aviso("Não consegui copiar.");}return;}
   if(a==="ag-liberar"){const {error}=await sb.from("agenda_horarios").update({status:"livre",cand_id:null,reservado_em:null,teams_link:null}).eq("id",+v);if(error){aviso("Não foi possível desmarcar.");return;}S.agenda=null;render();aviso("Horário liberado. Avise o candidato.");return;}
   if(a==="ag-del"){const {error}=await sb.from("agenda_horarios").update({status:"cancelado"}).eq("id",+v).eq("status","livre");if(error){aviso("Não foi possível tirar.");return;}S.agenda=(S.agenda||[]).filter(h=>h.id!==+v);render();return;}
+  if(a==="is-vmbase"){S.isVmBase=v;render();return;}
   if(a==="kb-av"){const [id,et]=v.split("|");const ok=await kbMover(+id,et);if(ok&&et==="contrato")aviso("Levado para Cadastro e contrato. Próximo passo: criar o acesso do RC e pedir a ficha em Cadastro RCs.");if(ok&&et==="entrevista"){S.candEd=+id;S.candF=null;render();window.scrollTo(0,0);aviso("Preencha o comportamental do scorecard.");}if(ok&&et==="agendada"){S.candEd=+id;S.candF=null;render();window.scrollTo(0,0);setTimeout(()=>{const e=document.getElementById("cd_pd");if(e){e.scrollIntoView({block:"center"});e.focus();}},60);aviso("Coloque a data e o horário da entrevista no próximo passo.");}return;}
   if(a==="cs-pt"||a==="cs-pes"){const V=csEstado(),k=a==="cs-pt"?"pts":"pesagens";const L=V[k]=V[k]||[];if(v==="1")L.push(L.length?L[L.length-1]:"");else if(L.length>1)L.pop();csSalvar();render();return;}
   if(a==="gt-abre"){S.gtSel=v||null;render();window.scrollTo(0,0);return;}
