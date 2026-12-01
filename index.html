@@ -2016,7 +2016,7 @@ function vTour(){
 }
 function paintTour(){let tl=document.getElementById("tourlayer");if(!tl){tl=document.createElement("div");tl.id="tourlayer";document.body.appendChild(tl);}tl.innerHTML=vTour();}
 
-const APP_VER="20261201155124";
+const APP_VER="20261201155204";
 async function sessaoConfere(){
   try{const {data}=await sb.auth.getSession();const id=data&&data.session&&data.session.user&&data.session.user.id;
     if(S.user&&id&&id!==S.user.id){aviso("Você entrou com outro usuário neste navegador. Esta aba vai recarregar; nada foi gravado.");setTimeout(()=>location.reload(),2500);return false;}
@@ -12593,7 +12593,7 @@ function vIntRaci(){
   const filhos=id=>D.pessoas.filter(x=>x.chefe===id);
   const tamGrupo=x=>x.frente?0:Array.isArray(x.membros)&&x.membros.length?x.membros.length:(parseInt(String(x.qtd||"").replace(/\D/g,""),10)||0);
   const cadeia=(id,vis=new Set())=>filhos(id).reduce((t,f)=>{if(vis.has(f.id))return t;vis.add(f.id);return t+(f.frente?0:f.grupo?tamGrupo(f):1)+cadeia(f.id,vis);},0);
-  const cadeiaTxt=x=>{if(x.grupo||x.id==="gustavo")return "";const n=cadeia(x.id);if(!n)return "";const dirL=id=>filhos(id).reduce((t,f)=>t+(f.frente?dirL(f.id):f.grupo?tamGrupo(f):1),0);const dir=dirL(x.id);
+  const cadeiaTxt=x=>{if(x.grupo||x.frente||x.id==="gustavo"||x.id==="felipe")return "";const n=cadeia(x.id);if(!n)return "";const dirL=id=>filhos(id).reduce((t,f)=>t+(f.frente?dirL(f.id):f.grupo?tamGrupo(f):1),0);const dir=dirL(x.id);
     return `<span class="meta org-q"><strong>${n} ${n===1?"pessoa responde":"pessoas respondem"} a ${x.id==="felipe"||x.id==="gustavo"?"ele":"ela"}</strong>${dir!==n?` · ${dir} direto${dir===1?"":"s"}`:""}</span>`;};
   const box=x=>{if(x.frente)return `<div class="org-box fr"><span class="org-flag">Frente${x.seg?" · "+esc(x.seg):""}</span><strong>${esc(x.nome)}</strong>${x.papel?`<span class="meta">${esc(x.papel)}</span>`:""}${Array.isArray(x.membros)&&x.membros.length?`<span class="org-mem">${x.membros.map(m=>`<span>${esc(m)}</span>`).join("")}</span>`:""}</div>`;
     const cls=x.id==="gustavo"?"top":x.id==="rc"?"rcx":(x.seg==="B2C"||x.id==="mayane"||x.id==="laura"||x.id==="is")?"isx":"mk";
