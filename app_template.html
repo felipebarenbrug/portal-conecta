@@ -1442,6 +1442,9 @@ label.chk{display:flex;gap:8px;align-items:flex-start;font-weight:400;margin:4px
 .conv-top{background:var(--amarelo,#ffdb00);display:flex;align-items:center;gap:14px;padding:14px max(16px,env(safe-area-inset-left,0px))}.conv-top .logo{height:30px}.conv-top span{font-weight:800}
 .conv-main{max-width:760px;margin:0 auto;padding:24px max(16px,env(safe-area-inset-right,0px)) 48px max(16px,env(safe-area-inset-left,0px))}
 .conv-p{border:1px solid var(--linha,#e2e6ea);border-radius:12px;padding:12px 14px;display:grid;gap:8px;margin-bottom:10px;background:#fbfcfd}.conv-n{display:flex;justify-content:space-between;align-items:center}
+.ag-dia{margin:8px 0}.ag-dia>strong{display:block;margin-bottom:6px}.ag-hs{display:flex;flex-wrap:wrap;gap:8px}
+.ag-h{border:2px solid var(--azul,#00a8e2);background:#fff;color:var(--preto,#1e1e1e);border-radius:10px;padding:10px 16px;font-weight:700;font-size:1rem;cursor:pointer;min-width:84px}.ag-h:hover{background:#e6f6fc}
+.ag-h-adm{cursor:default;display:inline-flex;gap:8px;align-items:center;padding:6px 10px;font-size:.95rem}.ag-h-adm .link{font-size:1.1rem;line-height:1}
 </style>
 </head>
 <body>
@@ -2038,6 +2041,7 @@ setInterval(()=>{if(document.visibilityState==="visible")checarVersao(true);},5*
 document.addEventListener("change",ev=>{if(ev.target&&ev.target.id==="ng_novo"){const x=document.getElementById("ng_extra");if(x)x.hidden=!ev.target.checked;}if(ev.target&&ev.target.id==="mkt_pasta"&&ev.target.files&&ev.target.files.length){if(!ehAdmin())return;ev.target.disabled=true;importarPastaMkt(ev.target.files);}});
 async function boot(){
   if(convTok){convIniciar();return;}
+  if(agTok){agIniciar();return;}
   checarVersao();
   const {data:{session}}=await sb.auth.getSession();
   if(!session){render();return;}
@@ -2206,6 +2210,51 @@ async function tsToken(){
   for(let i=0;i<40&&!TS.tok;i++)await new Promise(r=>setTimeout(r,250));
   const t=TS.tok;TS.tok=null;if(TS.wid!==null){try{turnstile.reset(TS.wid);}catch(e){}}return t;
 }
+/* ===== Agenda: candidato a RC escolhe o horário da reunião (?agenda=TOKEN, sem login) ===== */
+const agTok=(()=>{try{const t=new URLSearchParams(location.search).get("agenda");return t&&/^[a-f0-9]{24,64}$/i.test(t)?t:null;}catch(_){return null;}})();
+const agDia=v=>new Date(v).toLocaleDateString("pt-BR",{weekday:"long",day:"2-digit",month:"long",timeZone:"America/Sao_Paulo"});
+const agHora=v=>new Date(v).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit",timeZone:"America/Sao_Paulo"});
+function vAgendaPub(){const A=S.agPub||{};const topo=`<header class="conv-top"><img src="${LOGO}" alt="Barenbrug" class="logo"><span>Barenbrug · Conecta RC</span></header>`;
+  const box=h=>topo+`<main class="conv-main"><div class="form-card">${h}</div></main>`;
+  if(!A.estado||A.estado==="carregando")return topo+`<main class="conv-main"><div class="carregando">Carregando…</div></main>`;
+  if(A.estado==="invalido")return box(`<h1 class="titulo" style="font-size:1.5rem">Link inválido</h1><p>Este link não está mais valendo. Responda a mensagem que você recebeu da Barenbrug para combinarmos outro horário.</p>`);
+  if(A.estado==="ok"||(A.reservado&&!A.trocar)){const r=A.reservado;return box(`<span class="rot">Reunião confirmada</span><h1 class="titulo" style="font-size:1.6rem;margin:4px 0">Tudo certo, ${esc(A.nome||"")}!</h1>
+    <p>Sua reunião online com a Barenbrug ficou para <strong>${esc(agDia(r.inicio))}, às ${esc(agHora(r.inicio))}</strong> (horário de Brasília), com duração de ${r.dur} minutos.</p><p>Vamos enviar o link da reunião no Microsoft Teams pelo WhatsApp e pelo e-mail que você informou no cadastro.</p>
+    <button class="btn sec" data-ag="trocar">Trocar o horário</button>`);}
+  const H=A.horarios||[];const dias={};H.forEach(h=>{const k=agDia(h.inicio);(dias[k]=dias[k]||[]).push(h);});
+  return box(`<span class="rot">Conecta RC · reunião online</span><h1 class="titulo" style="font-size:1.6rem;margin:4px 0">Olá, ${esc(A.nome||"")}! Escolha o melhor horário</h1>
+   <p class="sub" style="margin:0 0 8px">Gostamos do seu perfil pelo cadastro que você preencheu e queremos conversar com você sobre ser Representante Comercial da Barenbrug. A reunião é online, pelo Microsoft Teams, com a Laura Costa, do nosso time de Inside Sales. Horários de Brasília.</p>
+   ${A.erro?`<div class="erro" role="alert">${esc(A.erro)}</div>`:""}
+   ${H.length?Object.entries(dias).map(([d,L])=>`<div class="ag-dia"><strong>${esc(d.charAt(0).toUpperCase()+d.slice(1))}</strong><div class="ag-hs">${L.map(h=>`<button class="ag-h" data-ag="pick" data-v="${h.id}">${esc(agHora(h.inicio))}</button>`).join("")}</div></div>`).join(""):`<div class="vazio">No momento não há horários livres. Responda a mensagem da Barenbrug que combinamos um horário com você.</div>`}`);}
+async function agIniciar(){S.agPub={estado:"carregando"};render();try{const {data,error}=await sb.rpc("agenda_info",{p_token:agTok});S.agPub=error||!data?{estado:"invalido"}:{estado:"form",...data};}catch(_){S.agPub={estado:"invalido"};}render();}
+document.addEventListener("click",async ev=>{const b=ev.target.closest&&ev.target.closest("[data-ag]");if(!b||!S.agPub)return;ev.preventDefault();const A=S.agPub;
+  if(b.dataset.ag==="trocar"){A.trocar=true;A.estado="form";render();return;}
+  if(b.dataset.ag==="pick"){const h=(A.horarios||[]).find(x=>String(x.id)===b.dataset.v);if(!h)return;b.disabled=true;b.textContent="Reservando…";
+    try{const {data,error}=await sb.rpc("agenda_reservar",{p_token:agTok,p_id:+b.dataset.v});if(error)throw error;S.agPub={...A,estado:"ok",trocar:false,reservado:{inicio:data.inicio,dur:data.dur},erro:null};}
+    catch(e){const {data}=await sb.rpc("agenda_info",{p_token:agTok});S.agPub={...A,...(data||{}),estado:"form",erro:/outra pessoa/i.test(e.message||"")?"Esse horário acabou de ser escolhido por outra pessoa. Escolha outro.":"Não foi possível reservar agora. Tente de novo."};}
+    render();window.scrollTo(0,0);}});
+/* Agenda da Laura dentro do portal (recrutamento de RCs) */
+const AG_DONO="Laura Costa";
+async function carregarAgenda(){if(S.agBusy)return;S.agBusy=true;try{const {data}=await sb.from("agenda_horarios").select("*").neq("status","cancelado").gte("inicio",new Date(Date.now()-864e5).toISOString()).order("inicio");S.agenda=data||[];}catch(e){S.agenda=[];}S.agBusy=false;render();}
+const agLinkCand=t=>location.origin+location.pathname+"?agenda="+t;
+const agMsgConvite=(x,t)=>`Olá, ${String(x.nome||"").trim().split(/\s+/)[0]}! Aqui é da Barenbrug.\n\nGostamos muito do seu perfil pelo cadastro que você preencheu para ser Representante Comercial (RC) da Barenbrug, e queremos conversar com você.\n\nA conversa é online, de 30 minutos, com a Laura Costa, do nosso Inside Sales. Escolha o melhor horário neste link:\n${agLinkCand(t)}\n\nDepois que você escolher, mandamos o link da reunião no Teams.`;
+const agMsgTeams=(x,h)=>`Olá, ${String((x&&x.nome)||"").trim().split(/\s+/)[0]}! Reunião confirmada: ${agDia(h.inicio)}, às ${agHora(h.inicio)} (horário de Brasília), com a Laura Costa, da Barenbrug.\n\nLink do Teams:\n${h.teams_link||"[cole o link do Teams]"}\n\nAté lá!`;
+function vAgendaPainel(){if(!S.agAberto)return "";if(!S.agenda){carregarAgenda();return `<div class="carregando">Carregando os horários…</div>`;}
+  const C=S.cand||[];const cand=id=>C.find(x=>x.id===id);const L=S.agenda;const fut=L.filter(h=>new Date(h.inicio)>Date.now()-36e5);
+  const res=fut.filter(h=>h.status==="reservado"),liv=fut.filter(h=>h.status==="livre");const dias={};liv.forEach(h=>{const k=agDia(h.inicio);(dias[k]=dias[k]||[]).push(h);});
+  const hoje=new Date().toISOString().slice(0,10);
+  return `<section class="bloco ag-pn"><h2 class="sec">Horários da Laura para reunião com candidatos</h2>
+   <p class="sub" style="margin:0">Cadastre os horários livres da Laura. No card do candidato, "Convidar para reunião" copia a mensagem com o link; o candidato escolhe o horário, o card vai para Entrevista agendada e você recebe a notificação. Depois é só colar o link do Teams e mandar a confirmação.</p>
+   <h3 class="pgd-h" style="margin:12px 0 6px">Reuniões marcadas (${res.length})</h3>
+   ${res.length?`<div class="lista">${res.map(h=>{const x=cand(h.cand_id);return `<div class="linha" style="align-items:flex-start"><div style="flex:1;min-width:0"><strong>${esc((d=>d.charAt(0).toUpperCase()+d.slice(1))(agDia(h.inicio)))}, ${esc(agHora(h.inicio))}</strong><span class="meta">${x?esc(x.nome)+(x.telefone?" · "+esc(x.telefone):"")+(x.email?" · "+esc(x.email):""):"candidato"} · ${h.dur_min} min</span>
+     <div class="mk-link" style="margin-top:6px"><input id="ag_tm_${h.id}" placeholder="Cole aqui o link do Teams" value="${esc(h.teams_link||"")}"><button class="btn sec" data-a="ag-teams" data-v="${h.id}">Salvar link</button></div></div>
+     <div class="acoes"><button class="btn" data-a="ag-msgteams" data-v="${h.id}"${h.teams_link?"":" disabled title=\"Salve o link do Teams primeiro\""}>Copiar confirmação</button><button class="btn sec" data-a="ag-liberar" data-v="${h.id}">Desmarcar</button></div></div>`;}).join("")}</div>`:`<div class="vazio">Nenhuma reunião marcada ainda.</div>`}
+   <h3 class="pgd-h" style="margin:14px 0 6px">Horários livres (${liv.length})</h3>
+   ${liv.length?Object.entries(dias).map(([d,H])=>`<div class="ag-dia"><strong>${esc(d.charAt(0).toUpperCase()+d.slice(1))}</strong><div class="ag-hs">${H.map(h=>`<span class="ag-h ag-h-adm">${esc(agHora(h.inicio))}<button class="link" data-a="ag-del" data-v="${h.id}" aria-label="Tirar o horário">×</button></span>`).join("")}</div></div>`).join(""):`<div class="vazio">Nenhum horário livre. Cadastre abaixo.</div>`}
+   <form class="form-card" id="f-agenda" style="margin-top:10px"><h3 class="sec" style="margin:0">Adicionar horários livres</h3>
+    <div class="dupla"><div><label for="ag_dia">Dia</label><input id="ag_dia" type="date" min="${hoje}" required></div><div><label for="ag_dur">Duração</label><select id="ag_dur"><option value="30">30 minutos</option><option value="45">45 minutos</option><option value="60">1 hora</option></select></div></div>
+    <div><label for="ag_hs">Horários de início</label><input id="ag_hs" required placeholder="Ex.: 09:00, 09:30, 14:00, 15:30"><span class="meta">Horário de Brasília, separados por vírgula.</span></div>
+    <div class="acoes"><button class="btn" type="submit">Adicionar</button></div></form></section>`;}
 /* ===== Convite das revendas: página sem login (?convite=TOKEN) para a revenda indicar quem vai acessar o portal. Cada revenda tem o seu link. ===== */
 const CONV_CARGOS=["Proprietário ou gestor","Gerente comercial","Vendedor","Financeiro","Marketing","Outro"];
 const convTok=(()=>{try{const t=new URLSearchParams(location.search).get("convite");return t&&/^[a-f0-9]{24,64}$/i.test(t)?t:null;}catch(_){return null;}})();
@@ -7604,6 +7653,7 @@ function kbCard(x){const s=jrScoreForm(x);const d=kbDias(x);const tel=String(x.t
     ${x.prox_acao||x.prox_data?`<div class="kb-prox${atr?" atr":""}"><strong style="display:inline;font-size:12px">Próximo passo${x.prox_data?" · "+esc(x.prox_data.split("-").reverse().join("/")):""}:</strong> ${esc(x.prox_acao||"")}</div>`:""}
     <div class="kb-ac">${prox?`<button class="btn" data-a="kb-av" data-v="${x.id}|${prox[0]}">${prox[1]}</button>`:`<button class="btn" data-a="pag" data-v="rc-cadastros">Abrir Cadastro RCs</button>`}
       ${tel.length>=10?`<a class="btn sec" href="https://wa.me/${tel.length<=11?"55":""}${tel}" target="_blank" rel="noopener">WhatsApp</a>`:""}
+      ${["novo","contato","agendada"].includes(x.etapa)?`<button class="btn sec" data-a="ag-convidar" data-v="${x.id}">${x.etapa==="agendada"?"Reenviar convite de horário":"Convidar para reunião"}</button>`:""}
       <button class="btn sec" data-a="cand-ed" data-v="${x.id}">${["contato","agendada","entrevista"].includes(x.etapa)?"Scorecard e notas":"Abrir perfil"}</button>
       <select data-cand-et="${x.id}" aria-label="Mover ${esc(x.nome)} para outra etapa"><option value="">Mover para…</option>${Object.entries(JR_ETAPA).filter(([k])=>k!==x.etapa).map(([k,t])=>`<option value="${k}">${esc(t)}</option>`).join("")}</select></div></div>`;}
 /* Régua de contratação: prioridade de contato pela pré-nota e decisão pela nota final */
@@ -7626,7 +7676,7 @@ function jrReguaHTML(){return `<details class="bloco rcp" id="jr-regua" ${S.jrRe
 function jrKanban(){
   const C=S.cand;const n=k=>C.filter(x=>x.etapa===k).length;const dep=S.kbDep||"";
   const novos=n("novo");
-  return `<div class="kb-top"><button class="btn" data-a="cand-novo">+ Novo candidato</button><span class="meta">${C.filter(x=>KB_COLS.some(c=>c[0]===x.etapa)).length} em andamento${novos?` · <strong style="color:#8a6d00">${novos} ${novos===1?"novo aguardando":"novos aguardando"} contato</strong>`:""}</span></div>
+  return `${vAgendaPainel()}<div class="kb-top"><button class="btn" data-a="cand-novo">+ Novo candidato</button><button class="btn sec" data-a="ag-abrir">${S.agAberto?"Fechar horários da Laura":"Horários da Laura"}</button><span class="meta">${C.filter(x=>KB_COLS.some(c=>c[0]===x.etapa)).length} em andamento${novos?` · <strong style="color:#8a6d00">${novos} ${novos===1?"novo aguardando":"novos aguardando"} contato</strong>`:""}</span></div>
   ${C.length?`<div class="kb">${KB_COLS.map(([k,d])=>{const ord=x=>{const s=jrScoreForm(x);return s.pct==null?-1:s.pct;};const L=C.filter(x=>x.etapa===k).sort((a,b)=>(["novo","contato","agendada"].includes(k)?(jrPrio(jrScoreForm(a))[1]-jrPrio(jrScoreForm(b))[1])||(ord(b)-ord(a)):0)||String(a.etapa_em||a.criado_em).localeCompare(String(b.etapa_em||b.criado_em)));return `<section class="kb-col" aria-label="${esc(JR_ETAPA[k])}"><h3>${esc(JR_ETAPA[k])}<span>${L.length}</span></h3><p>${esc(d)}</p>${L.length?L.map(kbCard).join(""):`<div class="kb-vazio">Ninguém nesta etapa.</div>`}</section>`;}).join("")}</div>
   <div class="kb-dep"><h3 style="margin:0 0 6px;font-size:14px">Depois do cadastro</h3><div class="filtros" role="group" aria-label="Depois do cadastro">${KB_DEP.map(k=>`<button class="chip" data-a="kb-dep" data-v="${k}" aria-pressed="${dep===k}">${esc(JR_ETAPA[k])} (${n(k)})</button>`).join("")}</div>
   ${dep?(C.filter(x=>x.etapa===dep).length?`<div class="kb" style="margin-top:8px">${C.filter(x=>x.etapa===dep).map(kbCard).join("")}</div>`:`<div class="vazio">Ninguém em ${esc(JR_ETAPA[dep].toLowerCase())}.</div>`):""}</div>`
@@ -15796,6 +15846,7 @@ const semOcultas=abas=>{const o=abasOcultas();return abas.filter(([k])=>!o.inclu
 function renderApp(){
   const app=document.getElementById("app");
   if(convTok&&S.convite){app.innerHTML=vConvite();return;}
+  if(agTok&&S.agPub){app.innerHTML=vAgendaPub();return;}
   if(S.secao&&S.secao!=="guia"&&secOculta(S.secao)){S.secao=null;S.pag="hub";}
   if(S.canais&&S.canaisAll)S.canais=canaisDaSecao();
   if(S.canalSel&&rvSoVinculo()&&S.canais&&!S.canais.some(k=>k.id===S.canalSel))S.canalSel=null;
@@ -16206,6 +16257,14 @@ if(a==="secao"){if(!secaoLiberada(v)){aviso("Conclua os cursos obrigatórios par
   if(a==="cand-et"){S.candEt=v;render();return;}
   if(a==="kb-nao-com"){const id=+v;const x=(S.cand||[]).find(q=>q.id===id);if(!x)return;const F=S.candF;const ob=((x.obs?x.obs+"\n":"")+"Encerrado na abertura: não aceitou trabalhar só por comissão.").slice(0,2000);const {data,error}=await sb.from("rc_candidatos").update({etapa:"nao_seguiu",obs:ob,roteiro:(F&&F.rot)||x.roteiro||{}}).eq("id",id).select().maybeSingle();if(error||!data){aviso("Não foi possível encerrar.");return;}S.cand=S.cand.map(q=>q.id===id?data:q);S.candEd=undefined;S.candF=null;render();aviso("Candidato movido para Não seguiu, com o motivo registrado.");return;}
   if(a==="kb-dep"){S.kbDep=S.kbDep===v?"":v;render();return;}
+  if(a==="ag-abrir"){S.agAberto=!S.agAberto;if(S.agAberto)S.agenda=null;render();return;}
+  if(a==="ag-convidar"){const x=(S.cand||[]).find(q=>q.id===+v);if(!x)return;let t=x.agenda_token;if(!t){const r=new Uint8Array(16);crypto.getRandomValues(r);t=[...r].map(n=>n.toString(16).padStart(2,"0")).join("");const {error}=await sb.from("rc_candidatos").update({agenda_token:t}).eq("id",x.id);if(error){aviso("Não foi possível gerar o link.");return;}x.agenda_token=t;}
+    try{await navigator.clipboard.writeText(agMsgConvite(x,t));aviso("Mensagem copiada com o link dos horários. Cole no WhatsApp do candidato.");}catch(e){aviso("Não consegui copiar. Link: "+agLinkCand(t));}
+    if(!(S.agenda||[]).some(h=>h.status==="livre"&&new Date(h.inicio)>Date.now()+3*36e5))setTimeout(()=>aviso("Atenção: a Laura não tem horários livres cadastrados. Abra Horários da Laura e cadastre antes de mandar."),2600);return;}
+  if(a==="ag-teams"){const el=document.getElementById("ag_tm_"+v);const t=(el&&el.value||"").trim();if(t&&!/^https:\/\//.test(t)){aviso("Cole o link completo do Teams, começando com https://");return;}const {error}=await sb.from("agenda_horarios").update({teams_link:t||null}).eq("id",+v);if(error){aviso("Não foi possível salvar.");return;}const h=(S.agenda||[]).find(q=>q.id===+v);if(h)h.teams_link=t||null;render();aviso("Link do Teams salvo.");return;}
+  if(a==="ag-msgteams"){const h=(S.agenda||[]).find(q=>q.id===+v);if(!h)return;const x=(S.cand||[]).find(q=>q.id===h.cand_id);try{await navigator.clipboard.writeText(agMsgTeams(x,h));aviso("Confirmação copiada. Cole no WhatsApp ou no e-mail do candidato.");}catch(e){aviso("Não consegui copiar.");}return;}
+  if(a==="ag-liberar"){const {error}=await sb.from("agenda_horarios").update({status:"livre",cand_id:null,reservado_em:null,teams_link:null}).eq("id",+v);if(error){aviso("Não foi possível desmarcar.");return;}S.agenda=null;render();aviso("Horário liberado. Avise o candidato.");return;}
+  if(a==="ag-del"){const {error}=await sb.from("agenda_horarios").update({status:"cancelado"}).eq("id",+v).eq("status","livre");if(error){aviso("Não foi possível tirar.");return;}S.agenda=(S.agenda||[]).filter(h=>h.id!==+v);render();return;}
   if(a==="kb-av"){const [id,et]=v.split("|");const ok=await kbMover(+id,et);if(ok&&et==="contrato")aviso("Levado para Cadastro e contrato. Próximo passo: criar o acesso do RC e pedir a ficha em Cadastro RCs.");if(ok&&et==="entrevista"){S.candEd=+id;S.candF=null;render();window.scrollTo(0,0);aviso("Preencha o comportamental do scorecard.");}if(ok&&et==="agendada"){S.candEd=+id;S.candF=null;render();window.scrollTo(0,0);setTimeout(()=>{const e=document.getElementById("cd_pd");if(e){e.scrollIntoView({block:"center"});e.focus();}},60);aviso("Coloque a data e o horário da entrevista no próximo passo.");}return;}
   if(a==="cs-pt"||a==="cs-pes"){const V=csEstado(),k=a==="cs-pt"?"pts":"pesagens";const L=V[k]=V[k]||[];if(v==="1")L.push(L.length?L[L.length-1]:"");else if(L.length>1)L.pop();csSalvar();render();return;}
   if(a==="gt-abre"){S.gtSel=v||null;render();window.scrollTo(0,0);return;}
@@ -16587,6 +16646,11 @@ document.addEventListener("submit",async ev=>{
     if(error){aviso("Erro ao salvar.");render();return;}
     S.canais=null;S.editCanal=false;render();aviso("Canal atualizado.");return;
   }
+  if(f.id==="f-agenda"){const dia=f.querySelector("#ag_dia").value;const dur=+f.querySelector("#ag_dur").value||30;const hs=[...new Set((f.querySelector("#ag_hs").value||"").split(/[,;\s]+/).map(t=>t.trim().replace("h",":").replace(/^(\d{1,2})$/,"$1:00")).filter(t=>/^\d{1,2}:\d{2}$/.test(t)))];
+    if(!dia||!hs.length){aviso("Escolha o dia e escreva os horários, por exemplo 09:00, 14:30.");return;}
+    const rows=hs.map(t=>{const [H,M]=t.split(":");return {dono:AG_DONO,inicio:`${dia}T${H.padStart(2,"0")}:${M}:00-03:00`,dur_min:dur};}).filter(r=>new Date(r.inicio)>Date.now());
+    if(!rows.length){aviso("Esses horários já passaram.");return;}const {error}=await sb.from("agenda_horarios").upsert(rows,{onConflict:"dono,inicio",ignoreDuplicates:true});if(error){aviso("Não foi possível adicionar.");return;}
+    S.agenda=null;render();aviso(rows.length===1?"Horário adicionado.":rows.length+" horários adicionados.");return;}
   if(f.id==="f-novaacao"){
     const q=id=>{const e=f.querySelector("#"+id);return e?e.value.trim():"";};const bpv=f.dataset.verba==="Bônus de Performance";
     const dados={canal_id:S.canalSel,tipo:q("na_tipo"),categoria:bpv?null:q("na_cat")||null,cidade:q("na_cidade"),data_acao:q("na_data"),valor_igdb:bpv?mkNum(q("na_valor")):0,descricao:q("na_descr"),verba:f.dataset.verba||"IGDB",status:"Em Análise"};
