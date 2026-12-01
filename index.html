@@ -2016,7 +2016,7 @@ function vTour(){
 }
 function paintTour(){let tl=document.getElementById("tourlayer");if(!tl){tl=document.createElement("div");tl.id="tourlayer";document.body.appendChild(tl);}tl.innerHTML=vTour();}
 
-const APP_VER="20261201161401";
+const APP_VER="20261201161809";
 async function sessaoConfere(){
   try{const {data}=await sb.auth.getSession();const id=data&&data.session&&data.session.user&&data.session.user.id;
     if(S.user&&id&&id!==S.user.id){aviso("Você entrou com outro usuário neste navegador. Esta aba vai recarregar; nada foi gravado.");setTimeout(()=>location.reload(),2500);return false;}
@@ -11309,7 +11309,7 @@ function vIntB2B(){
     <p style="margin-top:8px">Por isso ele aparece separado aqui: no BI da Barenbrug ele entra na conta geral de híbridos (Subgrupo Hybrid), mas no Conecta RC e no Conecta Revendas conta como convencional. Os totais desta página seguem os programas (só Sabiá, Cayana e Carcará), e o Mulato II fica ao lado para não sumir da leitura.</p>
     <p style="margin-top:8px">Em estudo, ainda sem decisão: manter o Mulato II só na venda direta (Inside Sales e RCs de campo), com preço mínimo, em MS e GO, como nicho técnico para ILP/ILPF e sombreamento. Descontinuar o pioneiro iria contra a aposta em híbridos.</p></section>
   <section class="bloco"><details class="ps-met"><summary><strong>Como os números foram calculados</strong></summary><ul class="cond"><li>Base: negociações ganhas no Funil de Vendas Barenbrug da safra 26/27, pela data de faturamento (julho a junho).</li><li>B2B é a venda para revendas, cooperativas, distribuidores e key account. Exportação fica fora.</li><li>Híbridos: Sabiá, Cayana e Carcará. Mulato II à parte. Cynodon e linhas experimentais ficam fora.</li><li>R$ é o valor dos produtos híbridos nas negociações, antes de impostos. O BI é o número oficial.</li><li>Responsável é o dono da negociação no CRM. Em aberto são negociações ainda não ganhas, com data de faturamento na safra.</li></ul></details></section>`;}
-const INT_GRUPOS=[["Comece aqui",[["int-insumos","Insumos para o marketing"],["int-insumos-ed","Escrever insumo"],["int-macro","Análise macro do agro"],["int-metodo","Metodologia e fontes"]]],
+const INT_GRUPOS=[["Comece aqui",[["int-macro","Análise macro do agro"],["int-metodo","Metodologia e fontes"]]],
   ["Para quem",[["int-icp","ICPs e personas"],["int-contas","Grandes contas da pecuária"],["int-b2c","B2C por responsável"],["int-b2b","B2B de híbridos"],["int-nps","NPS dos clientes diretos"]]],
   ["Onde atuar",[["int-pot","Potencial de mercado"],["int-hh","Histórico de híbridos"],["int-mapa","Mapas B2B e B2C"],["int-perfil","Perfil dos canais"]]],
   ["Quando atuar",[["int-saz","Calendário de plantio"],["int-eventos","Eventos e janela de compra"]]],
@@ -11341,8 +11341,8 @@ const INT_PROP={"int-insumos-ed":["O que o Marketing viu e os dados ainda não m
   "int-rc":["Quem vende, onde e quanto?","Direcionar leads, treinamento e apoio de marketing a cada RC e ao Inside Sales."],
   "int-seg":["Quanto vem do produtor direto e quanto vem do canal?","Equilibrar a verba entre geração de demanda no produtor e apoio ao canal."],
   "int-modelos":["Como estão desenhados os contratos de representação?","Apoiar a revisão dos modelos e os materiais de integração dos representantes."]};
-function intPropHTML(pag){const P=INT_PROP[pag];if(!P)return "";let L=[];try{if(S.insOk)L=insumosCalc().filter(x=>x.aba===pag);}catch(e){}S.insCache=S.insCache||[];L.forEach(x=>{if(!S.insCache.some(y=>y.k===x.k))S.insCache.push(x);});
-  return `<div class="aviso-est" role="note" style="margin-bottom:12px"><strong>Para que serve esta aba</strong><p>${esc(P[0])} Use para: ${esc(P[1])}</p>${L.length?`<div style="display:grid;gap:8px;margin-top:6px">${L.map(x=>`<div><strong>${esc(x.titulo)}</strong> <span class="meta">· ${esc(x.valTxt)}</span><br><span class="meta">${esc(x.acao)}</span><div class="mk-link" style="margin-top:4px">${x.feito?`<span class="seg-st seg-ok">Virou ação: ${esc(x.feito.status||"")}</span> <button type="button" class="link" data-a="ins-ver" data-v="${x.feito.id}">abrir</button>`:`<button type="button" class="btn sec" data-a="ins-acao" data-v="${esc(x.k)}">Transformar em ação</button>`}</div></div>`).join("")}</div>`:["int-pot","int-hh","int-concorrentes"].includes(pag)?`<p class="meta" style="margin:6px 0 0">${S.insOk?"Nenhum insumo automático desta aba acima dos limites agora.":`<button type="button" class="link" data-a="pag" data-v="int-insumos">Ver os insumos da semana</button>`}</p>`:""}</div>`;}
+function intPropHTML(pag){const P=INT_PROP[pag];if(!P)return "";let L=[];const INS_OFF=true;try{if(S.insOk&&!INS_OFF)L=insumosCalc().filter(x=>x.aba===pag);}catch(e){}S.insCache=S.insCache||[];L.forEach(x=>{if(!S.insCache.some(y=>y.k===x.k))S.insCache.push(x);});
+  return `<div class="aviso-est" role="note" style="margin-bottom:12px"><strong>Para que serve esta aba</strong><p>${esc(P[0])} Use para: ${esc(P[1])}</p>${L.length?`<div style="display:grid;gap:8px;margin-top:6px">${L.map(x=>`<div><strong>${esc(x.titulo)}</strong> <span class="meta">· ${esc(x.valTxt)}</span><br><span class="meta">${esc(x.acao)}</span><div class="mk-link" style="margin-top:4px">${x.feito?`<span class="seg-st seg-ok">Virou ação: ${esc(x.feito.status||"")}</span> <button type="button" class="link" data-a="ins-ver" data-v="${x.feito.id}">abrir</button>`:`<button type="button" class="btn sec" data-a="ins-acao" data-v="${esc(x.k)}">Transformar em ação</button>`}</div></div>`).join("")}</div>`:!INS_OFF&&["int-pot","int-hh","int-concorrentes"].includes(pag)?`<p class="meta" style="margin:6px 0 0">${S.insOk?"Nenhum insumo automático desta aba acima dos limites agora.":`<button type="button" class="link" data-a="pag" data-v="int-insumos">Ver os insumos da semana</button>`}</p>`:""}</div>`;}
 /* ---------- Análise macro do agro e da pecuária (material do consultor de GTM + fontes públicas novas) ---------- */
 const MACRO={atual:"01/12/2026",
  leitura:[
@@ -11796,7 +11796,6 @@ function metOculto(d){const h=new Date();const m=h.getMonth()+1,y=h.getFullYear(
   if(d&&String(d).slice(0,10)>=ini)return `<span class="met-st met-ok">Em dia</span>`;
   return em[0]===y&&em[1]===m?`<span class="met-st met-sem">Rodada de ${nomes[em[1]]} em andamento</span>`:`<span class="met-st met-at">Falta a rodada de ${nomes[em[1]]}</span>`;}
 const MET_AN=[
- {aba:"int-insumos",n:"Insumos para o marketing",f:"Todas as análises desta área, mais os registros de campo, reuniões e conversas com revendas (Escrever insumo).",m:"Cada análise gera achados com valor e ação sugerida; o insumo de campo entra com data e autor e vira ação.",rec:"continuo",como:"Automático a partir das análises; registros de campo pelo Marketing.",k:"insumos",resp:"Marketing"},
  {aba:"int-icp",n:"ICPs e personas",f:"Canais: histórico de compras e o RD Station CRM e potencial de mercado. Produtores e representantes: pesquisas públicas de comportamento do produtor (ABMRA, pesquisas de conectividade rural) e NPS Barenbrug.",m:"Canais classificados pelo histórico e pelo potencial da região; personas B2C e de representantes descritas a partir de pesquisa pública, sem dado pessoal.",rec:"anual",como:"Revisão no início da safra (julho).",k:"icp",resp:"Marketing"},
  {aba:"int-macro",n:"Análise macro do agro",f:"Fiesp/Deagro, Monitor de Tendências do Agro 2025 · Cepea/Fiesp, PIB do agro de SP 2024 · Top 100 municípios (IBGE PAM 2023, Nota Técnica MAPA 01-2024) · Cepea/CNA, PIB do agro · IBGE PPM e abate trimestral · Cepea/Esalq, boi gordo · Conab · Abiec/Secex · Banco Central · Plano Safra 26/27 · Embrapa e Atlas das Pastagens Lapig/UFG · NOAA/Inmet.",m:"Leitura dos indicadores públicos mais recentes de economia do agro, pecuária de corte, crédito, clima e pastagens, somada à pesquisa de comportamento do produtor da Fiesp trazida pelo consultor de GTM. Cada número traz a fonte e a data.",rec:"mensal",como:"Revisão manual pelo Marketing a cada novo PIB do agro, abate trimestral do IBGE, Copom e nova edição do Monitor da Fiesp.",resp:"Marketing"},
  {aba:"int-pot",n:"Potencial de mercado",f:"MapBiomas Coleção 11 (pastagem 2024, por UF) · IBGE PPM 2024, tabela 3939 (rebanho) · IBGE Censo Agropecuário, tabela 6882 · Atlas das Pastagens Lapig-UFG (vigor 2024) · Embrapa Gado de Corte, CT-38 · MAPA/SIGEF, dados abertos (oferta de semente) · Modelo interno v4.0 · vendas da safra no RD Station CRM.",m:"Área de pastagem por UF × taxa de renovação anual (8%) × 10 kg/ha de semente, ajustado por vigor da pastagem e áreas de ILP; comparado com a oferta nacional de semente híbrida no SIGEF e com o realizado da Barenbrug.",rec:"anual",como:"Revisão no segundo semestre, quando saem a nova PPM do IBGE e a nova coleção do MapBiomas; vendas Barenbrug ao vivo pelo CRM.",k:"pot",resp:"Marketing, com o estudo SIGEF de Gustavo Aguiar"},
@@ -11827,7 +11826,7 @@ function vIntMetodo(){
     <li><strong>Pergunta</strong><span>Cada análise parte de uma pergunta de marketing e da decisão que ela apoia, escritas no topo de cada aba.</span></li>
     <li><strong>Coleta</strong><span>Fonte oficial primeiro (IBGE, MapBiomas, MAPA, Embrapa, Cepea, INMET); depois os dados da Barenbrug (CRM, histórico de vendas, Meta Ads); depois o campo (cliente oculto, revendas, RCs).</span></li>
     <li><strong>Tratamento</strong><span>Cruzamento de pelo menos duas fontes quando possível, data de corte registrada, premissas escritas e limitações declaradas na própria aba.</span></li>
-    <li><strong>Insumo</strong><span>O achado vira insumo para o marketing, com valor e ação sugerida, em Insumos para o marketing.</span></li>
+    <li><strong>Leitura</strong><span>Cada aba fecha com o que o achado muda para a Barenbrug e a ação sugerida, para o Marketing decidir o que fazer.</span></li>
     <li><strong>Medição</strong><span>Inteligência × execução confere se as ações seguiram o que a análise apontou e o que deu de resultado.</span></li></ol></section>
   <section class="bloco"><h2 class="sec">Regras de qualidade</h2><ul class="cond">
     <li>Toda análise mostra a fonte e a data dos dados.</li>
@@ -16169,9 +16168,9 @@ function renderApp(){
       if(S.pag==="int-contas"){app.innerHTML=cabecalho()+subnavInt()+`<main class="largo">${intPropHTML(S.pag)}${vIntContas()}</main>`;return;}
       if(S.pag==="int-nps"){app.innerHTML=cabecalho()+subnavInt()+`<main class="largo">${intPropHTML(S.pag)}${vIntNps()}</main>`;return;}
       if(S.pag==="int-metodo"){app.innerHTML=cabecalho()+subnavInt()+`<main class="largo">${vIntMetodo()}</main>`;return;}
-      if(S.pag==="int-alcance"){if(!ehMkt()){S.pag="int-insumos";}else{app.innerHTML=cabecalho()+subnavInt()+`<main class="largo">${intPropHTML(S.pag)}${vIntAlcance()}${S.mp?vIntPersonaAlc()+vIntEmailAlc():""}</main>`;return;}}
-      if(S.pag==="int-digital"){if(!ehMkt()){S.pag="int-insumos";}else{app.innerHTML=cabecalho()+subnavInt()+`<main class="largo">${intPropHTML(S.pag)}${vAcoesDigital()}</main>`;if(!S.mk)carregarMkt();return;}}
-      if(!INT_ABAS.some(x=>x[0]===S.pag))S.pag="int-insumos";
+      if(S.pag==="int-alcance"){if(!ehMkt()){S.pag="int-macro";}else{app.innerHTML=cabecalho()+subnavInt()+`<main class="largo">${intPropHTML(S.pag)}${vIntAlcance()}${S.mp?vIntPersonaAlc()+vIntEmailAlc():""}</main>`;return;}}
+      if(S.pag==="int-digital"){if(!ehMkt()){S.pag="int-macro";}else{app.innerHTML=cabecalho()+subnavInt()+`<main class="largo">${intPropHTML(S.pag)}${vAcoesDigital()}</main>`;if(!S.mk)carregarMkt();return;}}
+      if(!INT_ABAS.some(x=>x[0]===S.pag))S.pag="int-macro";
       const an=["int-vendas","int-rc","int-seg","int-perfil","int-saz"].includes(S.pag);
       const corpo=an?(S.intMapa?(S.pag==="int-perfil"?vIntPerfil():S.pag==="int-saz"?vIntSaz():S.pag==="int-rc"?vIntRC(intCalc()):S.pag==="int-seg"?vIntSeg(intCalc()):vIntVendas(intCalc())):`<div class="carregando">Carregando os pedidos do CRM…</div>`):S.pag==="int-raci"?vIntRaci():(S.pag==="int-marca"||S.pag==="int-redes")?vIntMarca():S.pag==="int-pot"?vIntPot():S.pag==="int-macro"?vIntMacro():S.pag==="int-hh"?vIntHH():S.pag==="int-insumos"?vIntInsumos():S.pag==="int-insumos-ed"?vIntInsumosEd():S.pag==="int-icp"?vIntICP():S.pag==="int-eventos"?vIntEventos():S.pag==="int-ader"?vIntAder():S.pag==="int-diretriz"?vDiretriz():S.pag==="int-redes"?vIntRedes():S.pag==="int-mapa"?vIntMapa():S.pag==="int-hibridos"?vConcorrentes():S.pag==="int-modelos"?vIntModelos():S.pag==="int-concorrentes"?vIntConcorrentes():vIntCanais();
       app.innerHTML=cabecalho()+subnavInt()+`<main class="largo">${intPropHTML(S.pag)}${corpo}</main>`;if(!S.insOk&&S.pag!=="int-insumos"&&S.pag!=="int-insumos-ed")carregarInsumos();
@@ -16231,7 +16230,7 @@ async function concluir(id,nota){
 document.addEventListener("click",async ev=>{
   const b=ev.target.closest("[data-a]");if(!b)return;const a=b.dataset.a,v=b.dataset.v;
   if(a==="visto")return;
-  if(a==="secao"&&v==="inteligencia"){if(!veInt())return;S.secao=v;S.pag="int-insumos";S.novoPreco=false;render();window.scrollTo(0,0);return;}
+  if(a==="secao"&&v==="inteligencia"){if(!veInt())return;S.secao=v;S.pag="int-macro";S.novoPreco=false;render();window.scrollTo(0,0);return;}
   if(a==="int-cult"){S.intCult=v;render();return;}
   if(a==="int-rod"){S.intRod=v==="todas"?"todas":+v;render();return;}
   if(a==="int-perfil"){S.intPerfil=v;render();return;}
