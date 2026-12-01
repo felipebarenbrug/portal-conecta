@@ -3592,8 +3592,9 @@ async function carregarMidia(forca){
     sb.from("midia_contas").select("*"),
     sb.from("midia_campanha_mes").select("campanha_id,mes,objetivo,gasto,alcance,impressoes,leads")]);
     let bm=[];try{const x=await sb.from("social_benchmark").select("*").order("foto_em",{ascending:false});bm=x.data||[];}catch(e){}
-    S.md={d:d.data||[],c:c.data||[],r:r.data||[],a:a.data||[],ct:ct.data||[],cm:cm.data||[],bm};}
-  catch(e){S.md={d:[],c:[],r:[],a:[],ct:[],cm:[],bm:[]};}
+    let an=[];try{const x=await sb.from("midia_anuncios").select("*").order("gasto_30d",{ascending:false});an=x.data||[];}catch(e){}
+    S.md={d:d.data||[],c:c.data||[],r:r.data||[],a:a.data||[],ct:ct.data||[],cm:cm.data||[],bm,an};}
+  catch(e){S.md={d:[],c:[],r:[],a:[],ct:[],cm:[],bm:[],an:[]};}
   render();
 }
 const BM_DESC={seguidores:"Total de seguidores do perfil na data da foto.",seg_liq:"Seguidores ganhos menos os perdidos no período do Instagram.",reels:"Quantidade de Reels publicados no período.",posts:"Quantidade de posts publicados no período."};
@@ -3659,6 +3660,27 @@ function vMdDestino(){const G=mdGrupos();const tot=G.reduce((t,x)=>t+x.g,0);if(!
   <p class="sub" style="margin:0 0 10px">${Math.round(pm/tot*100)}% do investimento (${isR(pm)}) vai para construir a marca, com ${mdK(im)} impressões; ${Math.round((tot-pm)/tot*100)}% (${isR(tot-pm)}) vai para gerar demanda para o time comercial.</p>
   <div class="md-dest">${G.map(x=>{const p=x.g/tot*100;return `<div class="md-dest-i"><div class="md-dest-top"><strong>${esc(x.t)}</strong><span>${isR(x.g)} · ${p.toLocaleString("pt-BR",{maximumFractionDigits:0})}%</span></div><div class="md-bar"><div style="width:${p.toFixed(1)}%"></div></div><span class="meta">${esc(x.d)} · ${mdK(x.i)} impressões · ${mdK(x.a)} de alcance somado das campanhas${x.l?" · "+isN(x.l)+" leads":""}</span></div>`;}).join("")}</div></section>`;}
 
+/* materiais no ar: links dos vídeos, reels e posts dos anúncios ativos */
+const mdCurto=t=>String(t||"").replace(/^BAR \| (B2C|B2B) \| /,"").replace(/ \| 2627$/,"").replace(/\s+\|\s+/g," · ");
+document.addEventListener("click",ev=>{const b=ev.target.closest&&ev.target.closest("[data-a='md-mat-f']");if(!b)return;ev.preventDefault();S.mdMatF=b.dataset.v;render();});
+function vMdMateriais(){
+  const A=(S.md||{}).an||[];if(!A.length)return "";
+  const o={};A.forEach(x=>{const m=o[x.material_id]||(o[x.material_id]={id:x.material_id,nome:x.material,produto:x.produto,tipo:x.tipo,ig:x.ig_link,fb:x.fb_link,lp:x.link_destino,g:0,l:0,c:0,ads:[]});m.g+=Number(x.gasto_30d)||0;m.l+=Number(x.leads_30d)||0;m.c+=Number(x.cliques_30d)||0;m.ads.push(x);});
+  const ehVid=t=>t==="Vídeo"||t==="Reel";const f=S.mdMatF||"todos";
+  let M=Object.values(o).sort((a,b)=>b.g-a.g);const nV=M.filter(m=>ehVid(m.tipo)).length;
+  if(f==="video")M=M.filter(m=>ehVid(m.tipo));else if(f==="post")M=M.filter(m=>!ehVid(m.tipo));
+  const at=A.reduce((t,x)=>x.atualizado_em>t?x.atualizado_em:t,"");
+  const lk=(u,t)=>u?`<a class="btn sec" href="${esc(u)}" target="_blank" rel="noopener">${t}</a>`:"";
+  return `<section class="bloco"><h2 class="sec">Anúncios no ar · vídeos, reels e materiais</h2>
+  <p class="sub" style="margin:0 0 10px">${Object.keys(o).length} materiais em ${A.length} anúncios ativos no Meta Ads, ${nV} deles em vídeo ou reel. Cada material abre no Instagram ou no Facebook; abaixo, as campanhas e públicos em que está rodando. Gasto, cliques e leads dos últimos 30 dias.</p>
+  <div class="mk-link" style="gap:6px;margin:0 0 10px;flex-wrap:wrap">${[["todos","Todos"],["video","Vídeos e reels"],["post","Posts e imagens"]].map(([k,l])=>`<button class="btn ${k===f?"":"sec"}" data-a="md-mat-f" data-v="${k}">${l}</button>`).join("")}</div>
+  <div class="tab"><table class="sim-t fin-t"><thead><tr><th>Material</th><th>Links</th><th>Onde está rodando</th><th class="val">Gasto</th><th class="val">Cliques</th><th class="val">Leads</th></tr></thead>
+  <tbody>${M.map(m=>`<tr><td style="min-width:200px;white-space:normal"><strong>${esc(m.nome)}</strong><br><span class="meta">${esc(m.tipo)} · ${esc(m.produto)} · ${m.ads.length} anúncio${m.ads.length>1?"s":""}</span></td>
+   <td style="min-width:150px"><div style="display:flex;gap:6px;flex-wrap:wrap">${lk(m.ig,ehVid(m.tipo)?"Ver o reel":"Ver o post")}${lk(m.fb,m.ig?"Facebook":ehVid(m.tipo)?"Ver o vídeo":"Ver o post")}${lk(m.lp,"Página de destino")}</div></td>
+   <td style="min-width:240px;max-width:360px;white-space:normal"><span class="meta">${[...new Set(m.ads.map(x=>mdCurto(x.campanha)))].map(esc).join("<br>")}<br>Públicos: ${[...new Set(m.ads.map(x=>mdCurto(x.conjunto).split(" · ").filter(p=>/^(T\d|SellOut|Nacional|GO-|MT-|PR-|RS-)/.test(p)).join(" ")))].filter(Boolean).map(esc).join(", ")}</span></td>
+   <td class="val">${isR(m.g)}</td><td class="val">${isN(m.c)}</td><td class="val">${m.l?isN(m.l):"—"}</td></tr>`).join("")}</tbody></table></div>
+  <p class="meta" style="margin:6px 0 0">Lista dos anúncios ativos em ${at?fmtDataHora(at):"—"}. Os vídeos de influenciador e de parceiros são publicados no perfil deles, por isso o link abre no Facebook. As peças de recrutamento de RCs são anúncios que não estão no feed do Instagram.</p></section>`;}
+
 /* por que a publicidade é digital: dados ABMRA e mensuração própria */
 const DIG_FONTES=[
  {n:"98%",t:"das propriedades rurais têm internet",d:"Eram 39% há pouco mais de dez anos. Muitas acessam só pelo celular.",f:"ABMRA, 9ª Pesquisa Hábitos do Produtor Rural (3.100 produtores, 16 estados), 2025",u:"https://forbes.com.br/forbesagro/2025/09/internet-atinge-98-das-propriedades-e-whatsapp-vira-principal-canal-do-agro-diz-nova-pesquisa-abmra/"},
@@ -3715,6 +3737,7 @@ function vAcoesDigital(){
     <div class="metric"><span>Campanhas ativas</span><strong>${R.ativas.length}</strong><span class="meta">de ${C.length} com gasto na safra</span></div>
   </div></section>
   ${vMdDestino()}
+  ${vMdMateriais()}
   <section class="bloco"><h2 class="sec">Dia a dia</h2>${mdGrafico(R.D)}
     <div class="tab" style="margin-top:10px"><table class="sim-t fin-t"><thead><tr><th>Mês</th><th class="val">Gasto</th><th class="val">Média/dia</th><th class="val">Impressões</th><th class="val">Cliques</th><th class="val">Leads</th><th class="val">Custo por lead</th></tr></thead>
     <tbody>${meses.map(m=>`<tr><td>${mdMesTxt(m.k)}${m.k===R.mes?" (parcial)":""}</td><td class="val">${isR(m.g)}</td><td class="val">${isR(m.g/m.n)}</td><td class="val">${mdK(m.i)}</td><td class="val">${mdK(m.c)}</td><td class="val">${isN(m.l)}</td><td class="val">${m.l?mdR2(m.g/m.l):"—"}</td></tr>`).join("")}</tbody>
