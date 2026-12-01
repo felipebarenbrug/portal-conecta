@@ -1439,6 +1439,9 @@ label.chk{display:flex;gap:8px;align-items:flex-start;font-weight:400;margin:4px
 .regras-rv ul{margin:0;padding-left:18px;display:grid;gap:5px;line-height:1.45}.regras-f{margin-top:12px!important;padding-top:10px;border-top:1px solid var(--linha,#e2e6ea)}
 .termo-ck{display:flex;gap:10px;align-items:flex-start;font-weight:400;background:#fff8d6;border:1px solid #f0d64a;border-radius:10px;padding:10px 12px;line-height:1.45;cursor:pointer}.termo-ck input{width:auto;margin-top:3px;flex:0 0 auto}
 .termo-ok{background:#eaf6ee;border-left:4px solid #2e7d4f;border-radius:8px;padding:8px 12px;margin:6px 0}.termo-pend{background:#fff8d6;border-left:4px solid #f0c400;border-radius:8px;padding:8px 12px;margin:6px 0}
+.conv-top{background:var(--amarelo,#ffdb00);display:flex;align-items:center;gap:14px;padding:14px max(16px,env(safe-area-inset-left,0px))}.conv-top .logo{height:30px}.conv-top span{font-weight:800}
+.conv-main{max-width:760px;margin:0 auto;padding:24px max(16px,env(safe-area-inset-right,0px)) 48px max(16px,env(safe-area-inset-left,0px))}
+.conv-p{border:1px solid var(--linha,#e2e6ea);border-radius:12px;padding:12px 14px;display:grid;gap:8px;margin-bottom:10px;background:#fbfcfd}.conv-n{display:flex;justify-content:space-between;align-items:center}
 </style>
 </head>
 <body>
@@ -2034,6 +2037,7 @@ document.addEventListener("visibilitychange",()=>{if(document.visibilityState===
 setInterval(()=>{if(document.visibilityState==="visible")checarVersao(true);},5*60*1000);
 document.addEventListener("change",ev=>{if(ev.target&&ev.target.id==="ng_novo"){const x=document.getElementById("ng_extra");if(x)x.hidden=!ev.target.checked;}if(ev.target&&ev.target.id==="mkt_pasta"&&ev.target.files&&ev.target.files.length){if(!ehAdmin())return;ev.target.disabled=true;importarPastaMkt(ev.target.files);}});
 async function boot(){
+  if(convTok){convIniciar();return;}
   checarVersao();
   const {data:{session}}=await sb.auth.getSession();
   if(!session){render();return;}
@@ -2202,6 +2206,44 @@ async function tsToken(){
   for(let i=0;i<40&&!TS.tok;i++)await new Promise(r=>setTimeout(r,250));
   const t=TS.tok;TS.tok=null;if(TS.wid!==null){try{turnstile.reset(TS.wid);}catch(e){}}return t;
 }
+/* ===== Convite das revendas: página sem login (?convite=TOKEN) para a revenda indicar quem vai acessar o portal. Cada revenda tem o seu link. ===== */
+const CONV_CARGOS=["Proprietário ou gestor","Gerente comercial","Vendedor","Financeiro","Marketing","Outro"];
+const convTok=(()=>{try{const t=new URLSearchParams(location.search).get("convite");return t&&/^[a-f0-9]{24,64}$/i.test(t)?t:null;}catch(_){return null;}})();
+function convLinhaHTML(i,x){x=x||{};return `<div class="conv-p" data-cp="${i}"><div class="conv-n"><strong>Pessoa ${i+1}</strong>${i?`<button type="button" class="link" data-cv="rm" data-i="${i}">Remover</button>`:""}</div>
+  <div class="dupla"><div><label for="cv_n${i}">Nome completo *</label><input id="cv_n${i}" data-k="nome" required maxlength="120" value="${esc(x.nome||"")}" autocomplete="off"></div>
+  <div><label for="cv_c${i}">Cargo *</label><select id="cv_c${i}" data-k="cargo" required><option value="">Escolha</option>${CONV_CARGOS.map(c=>`<option${x.cargo===c?" selected":""}>${c}</option>`).join("")}</select></div></div>
+  <div class="dupla"><div><label for="cv_e${i}">E-mail *</label><input id="cv_e${i}" data-k="email" type="email" required maxlength="160" value="${esc(x.email||"")}" autocomplete="off"></div>
+  <div><label for="cv_w${i}">WhatsApp *</label><input id="cv_w${i}" data-k="whatsapp" type="tel" required maxlength="30" placeholder="(00) 00000-0000" value="${esc(x.whatsapp||"")}" autocomplete="off"></div></div></div>`;}
+function vConvite(){const C=S.convite||{};
+  const topo=`<header class="conv-top"><img src="${LOGO}" alt="Barenbrug" class="logo"><span>Portal Conecta Barenbrug</span></header>`;
+  if(C.estado==="carregando"||!C.estado)return topo+`<main class="conv-main"><div class="carregando">Carregando…</div></main>`;
+  if(C.estado==="invalido")return topo+`<main class="conv-main"><div class="form-card"><h1 class="titulo" style="font-size:1.5rem">Link inválido ou desativado</h1><p>Este link de convite não está mais valendo. Fale com o Marketing Barenbrug para receber um link novo.</p></div></main>`;
+  if(C.estado==="ok")return topo+`<main class="conv-main"><div class="form-card"><span class="rot">Conecta Revendas · ${esc(C.canal)}</span><h1 class="titulo" style="font-size:1.6rem">Recebemos as indicações</h1><p>${C.novos?`${C.novos} ${C.novos===1?"pessoa indicada":"pessoas indicadas"}.`:"Essas pessoas já tinham sido indicadas."} O Marketing Barenbrug vai criar os acessos, e cada pessoa recebe o convite no e-mail informado, com a senha provisória.</p><p>Faltou alguém? Use este mesmo link quando quiser.</p><button class="btn sec" data-cv="mais">Indicar mais pessoas</button></div></main>`;
+  const L=C.linhas||[{}];
+  return topo+`<main class="conv-main"><form class="form-card" id="f-convite" novalidate><span class="rot">Conecta Revendas · ${esc(C.canal)}</span>
+   <h1 class="titulo" style="font-size:1.6rem;margin:4px 0">Quem da ${esc(C.canal)} vai acessar o novo portal?</h1>
+   <p class="sub" style="margin:0 0 6px">O Portal Conecta é o novo espaço da Barenbrug para as revendas do programa: o seu canal, o PGD, os materiais, os cursos e os leads. Indique abaixo as pessoas da revenda que devem ter acesso. Cada uma recebe o convite no próprio e-mail.</p>
+   ${C.enviados?`<p class="meta" style="margin:0 0 6px">Esta revenda já indicou ${C.enviados} ${C.enviados===1?"pessoa":"pessoas"} por este link.</p>`:""}
+   <div id="cv_lista">${L.map((x,i)=>convLinhaHTML(i,x)).join("")}</div>
+   <button type="button" class="btn sec" data-cv="add" style="align-self:flex-start">+ Adicionar outra pessoa</button>
+   <div><label for="cv_quem">Quem está preenchendo</label><input id="cv_quem" maxlength="120" placeholder="Seu nome" value="${esc(C.quem||"")}"></div>
+   <p class="meta" style="margin:0">Os dados são usados só para criar o acesso ao Portal Conecta e para falar com essas pessoas sobre o programa, conforme a LGPD. Indique só pessoas da revenda que concordaram em receber o acesso.</p>
+   ${C.erro?`<div class="erro" role="alert">${esc(C.erro)}</div>`:""}
+   <div class="acoes"><button class="btn" type="submit">Enviar indicações</button></div></form></main>`;}
+function convLer(){return [...document.querySelectorAll(".conv-p")].map(el=>{const o={};el.querySelectorAll("[data-k]").forEach(i=>o[i.dataset.k]=i.value.trim());return o;});}
+async function convIniciar(){S.convite={estado:"carregando",token:convTok};render();
+  try{const {data,error}=await sb.rpc("convite_info",{p_token:convTok});if(error||!data){S.convite={estado:"invalido"};}else S.convite={estado:"form",token:convTok,canal:data.canal,enviados:data.enviados,linhas:[{}]};}catch(_){S.convite={estado:"invalido"};}render();}
+document.addEventListener("click",ev=>{const b=ev.target.closest&&ev.target.closest("[data-cv]");if(!b||!S.convite)return;ev.preventDefault();const C=S.convite;
+  if(b.dataset.cv==="add"){C.linhas=convLer();if(C.linhas.length>=30){C.erro="Até 30 pessoas por envio. Envie estas e depois use o link de novo.";render();return;}C.linhas.push({});C.quem=(document.getElementById("cv_quem")||{}).value;render();const n=document.getElementById("cv_n"+(C.linhas.length-1));if(n)n.focus();return;}
+  if(b.dataset.cv==="rm"){C.linhas=convLer();C.linhas.splice(+b.dataset.i,1);C.quem=(document.getElementById("cv_quem")||{}).value;render();return;}
+  if(b.dataset.cv==="mais"){S.convite={...C,estado:"form",linhas:[{}],erro:null,enviados:(C.enviados||0)+(C.novos||0)};render();return;}});
+document.addEventListener("submit",async ev=>{if(!ev.target||ev.target.id!=="f-convite")return;ev.preventDefault();ev.stopImmediatePropagation();const C=S.convite;C.linhas=convLer();C.quem=(document.getElementById("cv_quem")||{}).value.trim();
+  const P=C.linhas.filter(x=>x.nome||x.email||x.whatsapp||x.cargo);const ruim=P.findIndex(x=>!x.nome||!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x.email)||!x.cargo||x.whatsapp.replace(/\D/g,"").length<10);
+  if(!P.length){C.erro="Preencha pelo menos uma pessoa.";render();return;}if(ruim>=0){C.erro=`Confira a pessoa ${C.linhas.indexOf(P[ruim])+1}: nome, cargo, e-mail e WhatsApp com DDD são obrigatórios.`;render();return;}
+  const bt=ev.target.querySelector("button[type=submit]");bt.disabled=true;bt.textContent="Enviando…";
+  try{const {data,error}=await sb.rpc("convite_enviar",{p_token:C.token,p_quem:C.quem,p_pessoas:P});if(error)throw error;S.convite={...C,estado:"ok",novos:(data&&data.novos)||0,erro:null};}
+  catch(e){C.erro=/Link inv/i.test(e.message||"")?"Este link não está mais valendo. Fale com o Marketing Barenbrug.":/Limite/i.test(e.message||"")?e.message:"Não foi possível enviar agora. Confira os dados e tente de novo.";}
+  render();window.scrollTo(0,0);},true);
 function vLogin(erro){
   const m=S.acessoModo||"login";
   const marca=`<div class="acesso-marca"><img class="logo" src="${LOGO}" alt="Barenbrug">
@@ -10281,6 +10323,20 @@ document.addEventListener("click",async ev=>{const b=ev.target.closest&&ev.targe
   catch(e){aviso("Não foi possível gerar o arquivo agora. Tente de novo.");}
   b.disabled=false;b.textContent=t0;},true);
 
+document.addEventListener("toggle",e=>{if(e.target&&e.target.id==="conv-det")S.convAberto=e.target.open;},true);
+const convPerfil=c=>c==="Vendedor"?"Vendedor de Revenda":"Gestor de Revenda";
+const convLink=t=>location.origin+location.pathname+"?convite="+t;
+const convMsg=(c)=>`Olá! A Barenbrug está lançando o Portal Conecta, o novo espaço das revendas do Conecta Revendas: o seu canal, o PGD, os materiais, os cursos e os leads em um só lugar.\n\nPara liberarmos o acesso, indique neste link quem da ${c.nome} vai usar o portal, com nome, cargo, e-mail e WhatsApp:\n${convLink(c.convite_token)}\n\nLeva 2 minutos. Cada pessoa recebe o convite no próprio e-mail.`;
+function vIndicacoes(){if(!ehAdmin()||!S.convCanais)return "";const I=S.indic||[],C=S.convCanais;const nome=id=>(C.find(k=>k.id===id)||{}).nome||"";
+  const pend=I.filter(x=>x.status==="Pendente");const porC=id=>I.filter(x=>x.canal_id===id);
+  const grupos=[...new Set(pend.map(x=>x.canal_id))];
+  return `<section class="bloco"><h2 class="sec">Indicações das revendas para o portal${pend.length?` (${pend.length} pendentes)`:""}</h2>
+   <p class="sub" style="margin:0">Cada revenda tem um link próprio, sem login, para indicar quem vai acessar o portal. As indicações chegam aqui; clique em Cadastrar para criar o acesso já com o perfil e a revenda preenchidos.</p>
+   ${pend.length?grupos.map(cid=>`<h3 class="pgd-h" style="margin:12px 0 4px">${esc(nome(cid))}</h3><div class="lista">${pend.filter(x=>x.canal_id===cid).map(x=>`<div class="linha"><div><strong>${esc(x.nome)}</strong><span class="meta">${esc(x.cargo)} · ${esc(x.email)}${x.whatsapp?" · "+esc(x.whatsapp):""} · vai como ${convPerfil(x.cargo)}${x.enviado_por?" · indicado por "+esc(x.enviado_por):""} · ${fmtDataHora(x.criado_em)}</span></div><div class="acoes"><button class="btn" data-a="ind-cadastrar" data-v="${x.id}">Cadastrar</button><button class="btn sec" data-a="ind-recusar" data-v="${x.id}">Recusar</button></div></div>`).join("")}</div>`).join(""):`<div class="vazio" style="margin-top:8px">Nenhuma indicação pendente.</div>`}
+   <details class="lote" id="conv-det" style="margin-top:12px"${S.convAberto?" open":""}><summary>Links de convite por revenda (${C.length})</summary>
+    <p class="meta" style="margin:8px 0">Copie o link ou a mensagem pronta e mande para a revenda. Desative o link de uma revenda quando não quiser mais receber indicações por ele.</p>
+    <div class="lista">${C.map(c=>{const n=porC(c.id);const cad=n.filter(x=>x.status==="Cadastrado").length;return `<div class="linha"><div><strong>${esc(c.nome)}</strong><span class="meta">${esc(c.tier||"")}${n.length?` · ${n.length} ${n.length===1?"indicada":"indicadas"}, ${cad} ${cad===1?"cadastrada":"cadastradas"}`:" · ainda não respondeu"}${c.convite_ativo?"":" · link desativado"}</span></div>
+     <div class="acoes"><button class="btn sec" data-a="conv-copiar" data-v="${c.id}"${c.convite_ativo?"":" disabled"}>Copiar link</button><button class="btn sec" data-a="conv-msg" data-v="${c.id}"${c.convite_ativo?"":" disabled"}>Copiar mensagem</button><button class="btn sec" data-a="conv-ativo" data-v="${c.id}">${c.convite_ativo?"Desativar":"Reativar"}</button></div></div>`;}).join("")}</div></details></section>`;}
 function vSolic(){
   const L=S.solic||[];if(!L.length)return "";
   return `<section class="bloco"><h2 class="sec">Solicitações pendentes (${L.length})</h2><div class="lista">${L.map(x=>{
@@ -10323,14 +10379,15 @@ function vCriarAcesso(){
   <p class="sub" style="margin:0">Crie o acesso com nome, e-mail e perfil. O sistema gera uma senha provisória, envia o convite por e-mail e mostra a mensagem pronta para você mandar pelo WhatsApp.</p>
   ${cadMapaHTML()}
   ${p.solicId?`<div class="nota-admin">Preenchido a partir da solicitação de <strong>${esc(p.nome||"")}</strong>. Confira o perfil e as seções antes de criar.</div>`:""}
+  ${p.indId?`<div class="nota-admin">Preenchido a partir da indicação da revenda: <strong>${esc(p.nome||"")}</strong>, ${esc(p.cargo||"")}. Confira o perfil e as seções antes de criar.</div>`:""}
   <form class="form-card" id="f-criar">
     <div><label for="n_nome">Nome completo *</label><input id="n_nome" required value="${esc(p.nome||"")}"></div>
     <div><label for="n_email">E-mail *</label><input id="n_email" type="email" required value="${esc(p.email||"")}"></div>
     <div><label for="n_perfil">Perfil *</label><select id="n_perfil" required>${PERFIS.filter(x=>souMasterAdm()||x!=="Administrador").map(x=>`<option value="${esc(x)}" ${x===perfilSel?"selected":""}>${esc(x)}</option>`).join("")}</select></div>
     ${souMasterAdm()?`<fieldset id="n_admtipo" class="adm-tipo" ${perfilSel==="Administrador"?"":"hidden"}><legend>Tipo de administrador *</legend><label class="check"><input type="radio" name="n_master" value="0" checked> Administrador padrão <span class="meta">vê tudo, cadastra e gerencia pessoas, mas não exclui nem dá o nível de administrador</span></label><label class="check"><input type="radio" name="n_master" value="1"> Administrador master <span class="meta">igual a você: também exclui pessoas e dá ou tira o nível de administrador</span></label><p class="meta" style="margin:6px 0 0"><strong>O que este administrador vê</strong> (desmarque o que ele não deve ver; para o master, tudo fica liberado)</p><div class="checks">${ADM_SECS().map(([id,n])=>`<label class="check"><input type="checkbox" data-nsecadm="${id}" checked> ${esc(n)}</label>`).join("")}</div></fieldset>`:""}
-    <div><label>Acesso às seções *</label><div class="checks">${SECOES_ACESSO.map(([id,nome])=>`<label class="check"><input type="checkbox" class="n_acesso" value="${id}" ${id==="academia"?"checked":""}> ${nome}${inf(secDesc(id))}</label>`).join("")}</div></div>
+    <div><label>Acesso às seções *</label><div class="checks">${SECOES_ACESSO.map(([id,nome])=>`<label class="check"><input type="checkbox" class="n_acesso" value="${id}" ${id==="academia"||(p.canal_id&&id==="conecta-revendas")?"checked":""}> ${nome}${inf(secDesc(id))}</label>`).join("")}</div></div>
     ${cadAbasHTML("n")}
-    <div><label for="n_canal">Revenda do Conecta <span class="meta">— obrigatório para Gestor de Revenda e Vendedor de Revenda</span></label><select id="n_canal"><option value="">— escolha a revenda —</option>${(S.canaisLista||[]).map(k=>`<option value="${esc(k.id)}">${esc(k.nome)}${k.tier?" · "+esc(k.tier):""}</option>`).join("")}</select><span class="meta">Só entram no portal pessoas de revendas que estão no programa Conecta. Se a revenda não está na lista, cadastre-a antes em Conecta Revendas.</span></div>
+    <div><label for="n_canal">Revenda do Conecta <span class="meta">— obrigatório para Gestor de Revenda e Vendedor de Revenda</span></label><select id="n_canal"><option value="">— escolha a revenda —</option>${(S.canaisLista||[]).map(k=>`<option value="${esc(k.id)}"${p.canal_id===k.id?" selected":""}>${esc(k.nome)}${k.tier?" · "+esc(k.tier):""}</option>`).join("")}</select><span class="meta">Só entram no portal pessoas de revendas que estão no programa Conecta. Se a revenda não está na lista, cadastre-a antes em Conecta Revendas.</span></div>
     <div><label for="n_rccrm">Vínculo no ranking (nome no CRM) <span class="meta">— para RC e Assessor de Vendas Digital</span></label><select id="n_rccrm"><option value="">— não vincular —</option>${RC_RANKING.map(x=>`<option value="${esc(x.crm)}">${esc(x.nome)}</option>`).join("")}</select></div>
     <div><label for="n_resp">Responsável comercial <span class="meta">— para RC, Assessor de Vendas Digital e Franqueado Nutron</span></label><select id="n_resp"><option value="">— definir depois —</option>${(()=>{const L=[...new Set([...(S.crmDonos||[]).filter(d=>!/^IS:|^Inside Sales$/.test(d)),...CRM_DONOS.filter(d=>d!=="Inside Sales"),...COMERCIAIS_EXTRA].filter(Boolean))].sort((a,b)=>a.localeCompare(b));return L.map(d=>`<option value="${esc(d)}">${esc(d)}</option>`).join("");})()}</select><span class="meta">Quem acompanha esta pessoa. Ao escolher o vínculo no CRM, o portal sugere o responsável do contrato.</span></div>
     <div><label for="n_crmdono">Nome no CRM (painel Meu CRM) <span class="meta">— para Comercial Barenbrug</span></label><select id="n_crmdono"><option value="">— não vincular —</option>${[...new Set([...(S.crmDonos||[]),...COMERCIAIS_EXTRA])].map(d=>`<option value="${esc(d)}">${esc(d)}</option>`).join("")}</select></div>
@@ -10339,7 +10396,7 @@ function vCriarAcesso(){
       ${comRCsHTML("",true)}</details>
     <div><label>Cursos obrigatórios</label><span class="meta">Quem não concluir, com a prova, em ${PRAZO_CURSO_DIAS} dias do primeiro acesso fica bloqueado nas demais áreas. Desmarque tudo para quem não precisa (ex.: dono de revenda).</span><div class="checks">${CURSOS_OBRIG.map(([id,n,d])=>`<label class="check"><input type="checkbox" data-ncobrig="${id}" ${id==="hibridos"?"checked":""}> ${n} <span class="meta">${d}</span></label>`).join("")}</div></div>
     ${S._erroCriar?`<div class="erro" role="alert">${esc(S._erroCriar)}</div>`:""}
-    <div class="acoes"><button class="btn" type="submit">Criar acesso</button>${p.solicId?`<button class="btn sec" type="button" data-a="prefill-limpar">Limpar</button>`:""}</div>
+    <div class="acoes"><button class="btn" type="submit">Criar acesso</button>${p.solicId||p.indId?`<button class="btn sec" type="button" data-a="prefill-limpar">Limpar</button>`:""}</div>
   </form>
   ${r?caixaCred({k:"novo",nome:r.nome,email:r.email,senha:r.senha,telefone:r.telefone,emailEnviado:r.emailEnviado,emailErro:r.emailErro,novo:true}):""}
   <details class="lote" ${S.loteAberto?"open":""}><summary>Cadastrar várias pessoas de uma vez</summary>
@@ -10611,7 +10668,7 @@ function gtAcessos(){if(!ehAdmin())return `<div class="vazio">Só administradore
 document.addEventListener("change",ev=>{const t=ev.target;if(t&&t.dataset&&t.dataset.acf){if(t.dataset.acf==="tela")S.acTela=t.value;else S.acQuem=t.value;render();}});
 document.addEventListener("click",ev=>{const b=ev.target.closest&&ev.target.closest('[data-a="ac-recarrega"]');if(b){S.acLog=undefined;render();}});
 function gtCad(){
-  return `  ${vSolic()}
+  return `  ${vSolic()}${vIndicacoes()}
   ${S.senhaReset&&S.senhaReset.viaSolic?(S.senhaReset.alerta?`<div class="aviso-bloq">${esc(S.senhaReset.alerta)}</div>`:"")+caixaCred(S.senhaReset):""}
   ${vCriarAcesso()}`;
 }
@@ -10703,6 +10760,7 @@ async function carregarEquipe(){
   const falhou=(u,id)=>tent.some(t=>t.user_id===u&&t.prova===id&&(!quando[u]||!quando[u][id]||t.criado_em<quando[u][id]));
   S.pontosPorUser={};Object.entries(porUser).forEach(([u,rs])=>{const o={};ETAPAS_ATIVAS.forEach(id=>{if(rs[id]!=null)o[id]=rs[id]*10+(falhou(u,id)?0:20);});S.pontosPorUser[u]=o;});
   try{const {data:so}=await sb.from("solicitacoes_acesso").select("*").eq("status","Pendente").order("criado_em",{ascending:true});S.solic=so||[];}catch(e){S.solic=[];}
+  if(ehAdmin()){try{const [ii,cc]=await Promise.all([sb.from("canal_indicacoes").select("*").order("criado_em",{ascending:true}),sb.from("canais").select("id,nome,tier,convite_token,convite_ativo,contrato_assinado").order("nome")]);S.indic=ii.data||[];S.convCanais=cc.data||[];}catch(e){S.indic=[];S.convCanais=[];}}
   try{const {data:cd}=await sb.rpc("crm_donos");S.crmDonos=(cd||[]).map(x=>typeof x==="string"?x:(x.crm_donos||x.dono)).filter(Boolean);}catch(e){S.crmDonos=[];}
   S.equipe=(profs||[]).map(p=>{
     const rs=porUser[p.id]||{};
@@ -15737,6 +15795,7 @@ const chaveAba=k=>(k==="precos"?S.secao+":precos":k);
 const semOcultas=abas=>{const o=abasOcultas();return abas.filter(([k])=>!o.includes(chaveAba(k)));};
 function renderApp(){
   const app=document.getElementById("app");
+  if(convTok&&S.convite){app.innerHTML=vConvite();return;}
   if(S.secao&&S.secao!=="guia"&&secOculta(S.secao)){S.secao=null;S.pag="hub";}
   if(S.canais&&S.canaisAll)S.canais=canaisDaSecao();
   if(S.canalSel&&rvSoVinculo()&&S.canais&&!S.canais.some(k=>k.id===S.canalSel))S.canalSel=null;
@@ -16307,6 +16366,10 @@ if(a==="pj-fsub"){pjColeta();const F=S.pjEd.dados.fases,i=+v;if(i>0)[F[i-1],F[i]
   if(a==="mfa-reset-ok"){if(!ehAdmin()||!S.adminUser)return;b.disabled=true;const id=S.adminUser.id;const {error}=await sb.rpc("mfa_resetar",{p_user:id});S.mfaReset=null;if(error){aviso("Não foi possível resetar o autenticador.");render();return;}S.mfaInfo=S.mfaInfo||{};delete S.mfaInfo[id];render();aviso("Autenticador resetado. No próximo login a pessoa cadastra um novo.");return;}
   if(a==="reset-senha"){if(!gerePessoas()||!S.adminUser||(!ehAdmin()&&alvoAdm(S.adminUser)))return;b.disabled=true;b.textContent="Gerando…";const ok=await redefinirSenha(S.adminUser);render();if(ok)aviso("Senha redefinida.");return;}
   if(a==="prefill-limpar"){S.prefill=null;render();return;}
+  if(a==="conv-copiar"||a==="conv-msg"){const c=(S.convCanais||[]).find(k=>k.id===v);if(!c)return;const t=a==="conv-copiar"?convLink(c.convite_token):convMsg(c);try{await navigator.clipboard.writeText(t);aviso(a==="conv-copiar"?"Link copiado.":"Mensagem copiada. Cole no WhatsApp ou no e-mail da revenda.");}catch(e){aviso("Não consegui copiar.");}return;}
+  if(a==="conv-ativo"){if(!ehAdmin())return;const c=(S.convCanais||[]).find(k=>k.id===v);if(!c)return;const {error}=await sb.from("canais").update({convite_ativo:!c.convite_ativo}).eq("id",v);if(error){aviso("Não foi possível alterar.");return;}c.convite_ativo=!c.convite_ativo;render();return;}
+  if(a==="ind-cadastrar"){const x=(S.indic||[]).find(q=>String(q.id)===String(v));if(!x)return;S.prefill={indId:x.id,nome:x.nome,email:x.email,perfil:convPerfil(x.cargo),telefone:x.whatsapp,canal_id:x.canal_id,cargo:x.cargo};S.novoAcesso=null;S._erroCriar=null;render();const b2=document.getElementById("bloco-criar");if(b2)b2.scrollIntoView({behavior:"smooth",block:"start"});return;}
+  if(a==="ind-recusar"){const {error}=await sb.from("canal_indicacoes").update({status:"Recusado",tratado_em:new Date().toISOString(),tratado_por:S.profile.id}).eq("id",v);if(error){aviso("Não foi possível atualizar.");return;}const x=(S.indic||[]).find(q=>String(q.id)===String(v));if(x)x.status="Recusado";render();return;}
   if(a==="solic-cadastrar"){const x=(S.solic||[]).find(q=>String(q.id)===String(v));if(!x)return;S.prefill={solicId:x.id,nome:x.nome,email:x.email,perfil:x.perfil,telefone:x.telefone};S.novoAcesso=null;S._erroCriar=null;render();const b=document.getElementById("bloco-criar");if(b)b.scrollIntoView({behavior:"smooth",block:"start"});return;}
   if(a==="solic-recusar"){const {error}=await sb.from("solicitacoes_acesso").update({status:"Recusada"}).eq("id",v);if(error){aviso("Não foi possível atualizar.");return;}S.solic=(S.solic||[]).filter(q=>String(q.id)!==String(v));render();aviso("Solicitação encerrada.");return;}
   if(a==="solic-senha"){const x=(S.solic||[]).find(q=>String(q.id)===String(v));if(!x)return;const u=(S.equipe||[]).find(p=>(p.email||"").toLowerCase()===(x.email||"").toLowerCase());if(!u)return;b.disabled=true;b.textContent="Gerando…";const ok=await redefinirSenha(u,x.telefone);if(ok){S.senhaReset.viaSolic=true;await sb.from("solicitacoes_acesso").update({status:"Atendida"}).eq("id",v);S.solic=(S.solic||[]).filter(q=>String(q.id)!==String(v));}render();return;}
@@ -16728,6 +16791,7 @@ document.addEventListener("submit",async ev=>{
         for(const id of pfs)if(!(await comRCGravar("pf",id,chave)))falhou++;
         S.canais=null;S.canaisLista=null;if(falhou)aviso(`Acesso criado, mas ${falhou} ${falhou===1?"vínculo não foi gravado":"vínculos não foram gravados"}. Confira na ficha da pessoa ou em Vínculos.`);}}
     if(S.prefill&&S.prefill.solicId){await sb.from("solicitacoes_acesso").update({status:"Atendida"}).eq("id",S.prefill.solicId);}
+    if(S.prefill&&S.prefill.indId){await sb.from("canal_indicacoes").update({status:"Cadastrado",tratado_em:new Date().toISOString(),tratado_por:S.profile.id}).eq("id",S.prefill.indId);const xi=(S.indic||[]).find(q=>q.id===S.prefill.indId);if(xi)xi.status="Cadastrado";}
     if(rcCrm){await sb.from("profiles").update({rc_crm:rcCrm}).eq("email",email);}
     S.novoAcesso={nome,email:data.email,senha:data.senha,telefone:S.prefill&&S.prefill.telefone,emailEnviado:!!data.email_enviado,emailErro:data.email_erro||null};S.prefill=null;S._erroCriar=null;S.equipe=null;render();
     return;
