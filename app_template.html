@@ -1445,7 +1445,7 @@ label.chk{display:flex;gap:8px;align-items:flex-start;font-weight:400;margin:4px
 .ag-dia{margin:8px 0}.ag-dia>strong{display:block;margin-bottom:6px}.ag-hs{display:flex;flex-wrap:wrap;gap:8px}
 .ag-h{border:2px solid var(--azul,#00a8e2);background:#fff;color:var(--preto,#1e1e1e);border-radius:10px;padding:10px 16px;font-weight:700;font-size:1rem;cursor:pointer;min-width:84px}.ag-h:hover{background:#e6f6fc}
 .ag-h-adm{cursor:default;display:inline-flex;gap:8px;align-items:center;padding:6px 10px;font-size:.95rem}.ag-h-adm .link{font-size:1.1rem;line-height:1}
-.isvm-t td,.isvm-t th{white-space:nowrap}.isvm-t td strong{display:block}.isvm-t .isvm-on{background:#fff8d6}.isvm-tot td{border-top:2px solid var(--linha,#d8dde2);background:#f6f8fa}
+.isvm-t td,.isvm-t th{white-space:nowrap}.isvm-t td strong{display:block}.isvm-t .isvm-on,.isvm-sel td{background:#fff8d6}.isvm-tot td{border-top:2px solid var(--linha,#d8dde2);background:#f6f8fa}
 </style>
 </head>
 <body>
@@ -4339,6 +4339,14 @@ function vISLtv(L,lista){
     ${Array.isArray(lista)&&lista.length?`<details class="lote" style="margin-top:12px" ${S.isLtvAberto?"open":""}><summary><strong>Ver os clientes que ainda não recompraram (${isN(lista.length)})</strong></summary>${vISLtvLista(lista)}</details>`:""}
     ${isAjuda(`Cliente = empresa do CRM ou o mesmo contato (e-mail ou telefone): negociações com qualquer um deles em comum contam como o mesmo cliente. Base = quem teve venda ganha com faturamento na safra ${sa}, das pessoas do Inside Sales de hoje e das que atuaram na safra ${sa}. Na ${sb} entram as negociações desses clientes criadas desde junho, as com faturamento na safra e as da campanha Forecast; vale a situação mais avançada (ganha, em andamento, pausada, perdida). Compra feita por RC, revenda ou outro canal não aparece aqui, então a recompra real pode ser maior. LTV = valor médio por cliente somando as duas safras. Toneladas só de híbrido (sem Cynodon).`)}</section>`;
 }
+function vISMesTab(A,cfg,ehTime){const ms=isMeses(cfg);const base=S.isVmBase||"vend";const ch=base==="fat"?"fat_mes":"vend_mes";const O=A[ch]||{};const sel=S.isPer&&!["safra","3m"].includes(S.isPer)?S.isPer:null;
+  const T=isSoma(O,ms);const tk=x=>+x.n?isR(x.rs/x.n):"—";
+  const row=(rot,x,cls)=>`<tr${cls?` class="${cls}"`:""}><td>${rot}</td><td class="val">${+x.n?isN(x.n):"—"}</td><td class="val">${+x.kgh?isT(x.kgh):"—"}</td><td class="val">${+x.kgc?isT(x.kgc):"—"}</td><td class="val">${+x.rs?`<strong>${isR(x.rs)}</strong>`:"—"}</td><td class="val">${tk(x)}</td></tr>`;
+  return `<section class="bloco"><h2 class="sec">${ehTime?"Vendas do time, mês a mês":"Vendas mês a mês"}</h2>
+   <div style="display:flex;gap:6px;flex-wrap:wrap;margin:0 0 6px"><button class="chip" aria-pressed="${base==="vend"}" data-a="is-vmbase" data-v="vend">Pela data da venda</button><button class="chip" aria-pressed="${base==="fat"}" data-a="is-vmbase" data-v="fat">Pela data de faturamento</button></div>
+   <div class="tab"><table class="sim-t isvm-t"><thead><tr><th>Mês</th><th class="val">Vendas</th><th class="val">Híbridos</th><th class="val">Convencionais</th><th class="val">Valor</th><th class="val">Ticket médio</th></tr></thead>
+   <tbody>${ms.map(m=>row(esc(isNomeMes(m)),O[m]||{},m===sel?"isvm-sel":"")).join("")}</tbody><tfoot>${row("<strong>Safra</strong>",T,"isvm-tot")}</tfoot></table></div>
+   <p class="meta" style="margin:4px 0 0">${base==="fat"?"Pedidos pelo mês da data de faturamento.":"Vendas ganhas no CRM, pelo mês em que foram fechadas."}${ehTime?" Time inteiro: vendedoras, supervisão e carteira.":""} A separação por pessoa está em Por vendedora.</p></section>`;}
 function vISBloco(nome,row,cfg,ehTime){
   const A=row.dados||{};const meta=+cfg.meta_kg||60000;const ms=isPeriodo(cfg);const pessoa=(cfg.pessoas||[]).find(p=>p.p===nome)||{};
   const real=A.real||{},ab=A.ab||{},al=A.alerta||{},fx=A.faixa||{};
@@ -4420,7 +4428,7 @@ function vISBloco(nome,row,cfg,ehTime){
   {const semR=Object.entries(mot).filter(([k])=>/sem retorno/i.test(k)).reduce((t,[,v])=>t+(v.n||0),0),tot=Object.values(mot).reduce((t,v)=>t+(v.n||0),0);if(tot)ok(semR/tot<=.4,"Perdas por sem retorno",Math.round(100*semR/tot)+"%","até 40% das perdas","Sinal de cadência curta: 6 tentativas em 10 dias, em 2 canais ou mais");}
   const nOk=rgI.filter(x=>x.c).length;
   const regua=rgI.length?`<section class="bloco"><h2 class="sec">Régua do Playbook ${isMat(ms)}</h2><p class="sub" style="margin:0 0 8px">${nOk} de ${rgI.length} indicadores dentro da régua. Cada um vem de uma boa prática do Playbook do Inside Sales.</p><div class="metrics">${rgI.map(x=>`<div class="metric" style="box-shadow:inset 0 0 0 2px ${x.c?"#2E8B57":"#c0392b"}"><span>${x.t}</span><strong>${x.v}</strong><span class="meta">meta: ${x.meta}${x.d?" · "+x.d:""}</span></div>`).join("")}</div>${isAjuda("As tentativas de contato por lead não são registradas uma a uma no CRM; por isso a régua usa a parte das perdas por sem retorno como sinal de cadência. Registre cada tentativa como anotação na negociação.")}<div class="mk-link" style="margin-top:6px"><button type="button" class="link" data-a="pag" data-v="is-playbook">Abrir o Playbook</button></div></section>`:"";
-  return `${selo?`<p style="margin:0 0 8px">${selo}</p>`:""}${cards}${passos}${ehTime?"":regua}${ehTime?vISPlano(A,cfg):""}${conv}${ehTime?isBenchConv(mq,g,p,gm,pm):""}${ehTime?vISLtv(A.ltv,A.ltv_lista):""}${atrib}${funil}${conven}${curva}${higiene}${radar}`;
+  return `${selo?`<p style="margin:0 0 8px">${selo}</p>`:""}${cards}${vISMesTab(A,cfg,ehTime)}${passos}${ehTime?"":regua}${ehTime?vISPlano(A,cfg):""}${conv}${ehTime?isBenchConv(mq,g,p,gm,pm):""}${ehTime?vISLtv(A.ltv,A.ltv_lista):""}${atrib}${funil}${conven}${curva}${higiene}${radar}`;
 }
 const IS_AL={sem_tarefa:"sem próximo passo",parada:"parada",vencida:"data vencida",sem_data:"sem data",est_data:"estrela × data",fech:"pedido finalizado sem ganho"};
 function isListaHTML(L,mostraDono){
