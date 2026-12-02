@@ -2019,7 +2019,7 @@ function vTour(){
 }
 function paintTour(){let tl=document.getElementById("tourlayer");if(!tl){tl=document.createElement("div");tl.id="tourlayer";document.body.appendChild(tl);}tl.innerHTML=vTour();}
 
-const APP_VER="20261202142334";
+const APP_VER="20261202144228";
 async function sessaoConfere(){
   try{const {data}=await sb.auth.getSession();const id=data&&data.session&&data.session.user&&data.session.user.id;
     if(S.user&&id&&id!==S.user.id){aviso("Você entrou com outro usuário neste navegador. Esta aba vai recarregar; nada foi gravado.");setTimeout(()=>location.reload(),2500);return false;}
@@ -4029,19 +4029,24 @@ function vISRfv(){
 
 /* ---------- Inside Sales: analise gerencial (breakeven) ---------- */
 const IS_GER_PAD={teto:.15,meta_kg:60000,plano_meta_kg:45000,plano_n:5,plano_be:1133531};
+/* régua do Inside Sales: o custo de cada assessora é comparado ao que a Barenbrug pagaria a um RC de campo no mesmo tier do Conecta RC (alíquota produtor), pelo volume de híbridos dela na safra */
+const isTetoTier=(tier,G)=>{const r=RC_TIERS.find(x=>x.t===tier);const v=r?parseFloat(String(r.prod).replace(",","."))/100:NaN;return isFinite(v)?Math.min(v,G.teto||v):(G.teto||.15);};
 function isGerCalc(){
   const C=finCalc(),P=C.P,G={...IS_GER_PAD,...(P.is_ger||{})};const mesHoje=C.hoje.slice(0,7);
   const nomes=(P.is_nomes&&P.is_nomes.length?P.is_nomes:C.iss.map(x=>x.nome));
   const L=nomes.map(nome=>{const a=C.iss.find(x=>finNorm(x.nome)===finNorm(nome))||{nome,rs:0,hib:0,conv:0,com:0,kgHib:0,fatRs:0,n:0};
-    const mesesAj=FIN_MESES.filter(k=>finAjudaMes(P,k,nome)>0);const ini=mesesAj[0]||null;
-    const ajSafra=FIN_MESES.reduce((t,k)=>t+finAjudaMes(P,k,nome),0),ajAte=FIN_MESES.filter(k=>k<=mesHoje).reduce((t,k)=>t+finAjudaMes(P,k,nome),0);
+    /* pré-safra: a ajuda paga antes de julho entra no custo, porque os pedidos fechados nesses meses com faturamento na safra contam no vendido */
+    const PRE=[...new Set(finAjudas(P).filter(z=>finNorm(z.nome)===finNorm(nome)&&z.de&&z.de<FIN_INI).flatMap(z=>{const o=[];let d=new Date(z.de+"-01T00:00:00Z");const fim=(z.ate&&z.ate<FIN_INI?z.ate:"2026-06");while(d.toISOString().slice(0,7)<=fim&&o.length<12){o.push(d.toISOString().slice(0,7));d.setUTCMonth(d.getUTCMonth()+1);}return o;}))].sort();
+    const MS=[...PRE,...FIN_MESES];const ajPre=PRE.reduce((t,k)=>t+finAjudaMes(P,k,nome),0);
+    const mesesAj=MS.filter(k=>finAjudaMes(P,k,nome)>0);const ini=mesesAj[0]||null;
+    const ajSafra=MS.reduce((t,k)=>t+finAjudaMes(P,k,nome),0),ajAte=MS.filter(k=>k<=mesHoje).reduce((t,k)=>t+finAjudaMes(P,k,nome),0);
     const mesesAte=mesesAj.filter(k=>k<=mesHoje).length;
-    const taxa=a.rs>0?a.com/a.rs:(Number(P.is_hib)||.06);const marg=G.teto-taxa;
+    const taxa=a.rs>0?a.com/a.rs:(Number(P.is_hib)||.06);const tier=tierDoKg(a.kgHib||0);const tetoT=isTetoTier(tier,G);const marg=tetoT-taxa;
     const beSafra=marg>0?ajSafra/marg:Infinity,beAte=marg>0?ajAte/marg:Infinity;
     const custo=ajAte+a.com,custoPct=a.rs>0?custo/a.rs:null;
-    return {nome,ini,mesesAj:mesesAj.length,mesesAte,ajSafra,ajAte,rs:a.rs,fatRs:a.fatRs,kgHib:a.kgHib,hib:a.hib,com:a.com,n:a.n,taxa,beSafra,beAte,custo,custoPct,paga:a.rs>=beAte&&ajAte>0||(ajAte===0&&a.rs>0),pctAte:beAte>0&&isFinite(beAte)?a.rs/beAte:null,pctSafra:beSafra>0&&isFinite(beSafra)?a.rs/beSafra:null};});
+    return {nome,tier,teto:tetoT,ajPre,ini,mesesAj:mesesAj.length,mesesAte,ajSafra,ajAte,rs:a.rs,fatRs:a.fatRs,kgHib:a.kgHib,hib:a.hib,com:a.com,n:a.n,taxa,beSafra,beAte,custo,custoPct,paga:a.rs>=beAte&&ajAte>0||(ajAte===0&&a.rs>0),pctAte:beAte>0&&isFinite(beAte)?a.rs/beAte:null,pctSafra:beSafra>0&&isFinite(beSafra)?a.rs/beSafra:null};});
   const T=L.reduce((t,x)=>{["ajSafra","ajAte","rs","fatRs","kgHib","hib","com","beSafra","beAte","custo","n"].forEach(k=>t[k]+=x[k]);return t;},{ajSafra:0,ajAte:0,rs:0,fatRs:0,kgHib:0,hib:0,com:0,beSafra:0,beAte:0,custo:0,n:0});
-  T.custoPct=T.rs?T.custo/T.rs:null;T.pxH=T.kgHib?T.hib/T.kgHib:0;T.metaRs=G.meta_kg*T.pxH;
+  T.custoPct=T.rs?T.custo/T.rs:null;T.teto=T.rs?L.reduce((t,x)=>t+x.teto*x.rs,0)/T.rs:G.teto;T.pxH=T.kgHib?T.hib/T.kgHib:0;T.metaRs=G.meta_kg*T.pxH;
   return {C,P,G,L,T,mesHoje};
 }
 function vISGer(){
@@ -4055,18 +4060,19 @@ function vISGer(){
      ${isFinite(x.beAte)&&x.beAte>0?`<b title="Breakeven até hoje" style="position:absolute;top:-4px;bottom:-4px;width:2px;background:#1a1a1a;left:${Math.min(100,x.beAte/mx*100)}%"></b>`:""}
      ${isFinite(x.beSafra)?`<b title="Breakeven da safra" style="position:absolute;top:-4px;bottom:-4px;width:2px;background:#c0392b;left:${Math.min(100,x.beSafra/mx*100)}%"></b>`:""}</div>`;
   const card=x=>`<div class="raci-pc" style="cursor:default"><div style="display:flex;justify-content:space-between;gap:6px;align-items:baseline"><strong>${esc(x.nome)}</strong>${x.ajAte===0&&!x.rs?stTag("sem custo ainda","cinza"):x.paga?stTag("se pagando","verde"):stTag("abaixo do breakeven","amarelo")}</div>
-     <span class="meta">${x.ini?`desde ${finMesNome(x.ini)} · ${x.mesesAte} ${x.mesesAte===1?"mês":"meses"} na safra até agora`:"sem ajuda de custo na safra"}</span>
+     <span class="meta">${x.ini?`desde ${finMesNome(x.ini)} · ${x.mesesAte} ${x.mesesAte===1?"mês":"meses"} de ajuda de custo até agora${x.ajPre?`, com ${fmtK0(x.ajPre)} da pré-safra`:""}`:"sem ajuda de custo na safra"}</span>
      ${barra(x)}
      <span class="meta">Vendido <strong>${fmtK0(x.rs)}</strong> · breakeven até hoje ${isFinite(x.beAte)?fmtK0(x.beAte):"—"} · da safra ${isFinite(x.beSafra)?fmtK0(x.beSafra):"—"}</span>
-     <span class="meta">Custo (ajuda + comissão) = <strong style="color:${x.custoPct!=null&&x.custoPct<=G.teto?"#2E8B57":"var(--vermelho)"}">${pc(x.custoPct)}</strong> do vendido, frente ao teto de ${pc(G.teto)} do RC de campo</span></div>`;
+     <span class="meta">Tier equivalente no Conecta RC: <strong>${esc(x.tier)}</strong> (${fmtKg(Math.round(x.kgHib))} de híbridos) · teto de <strong>${pc(x.teto)}</strong></span>
+     <span class="meta">Custo (ajuda + comissão) = <strong style="color:${x.custoPct!=null&&x.custoPct<=x.teto?"#2E8B57":"var(--vermelho)"}">${pc(x.custoPct)}</strong> do vendido, frente ao teto de ${pc(x.teto)} de um RC de campo ${esc(x.tier)}</span></div>`;
   const rows=L.map(x=>`<tr><td><strong>${esc(x.nome)}</strong><br><span class="meta">${x.ini?"desde "+finMesNome(x.ini):"—"}</span></td><td class="val">${fmtK0(x.rs)}<br><span class="meta">${fmtKg(Math.round(x.kgHib))} híbr.</span></td><td class="val">${fmtK0(x.fatRs)}</td><td class="val">${pc(T.rs?x.rs/T.rs:null)}</td><td class="val">${fmtK0(x.com)}<br><span class="meta">${pc(x.taxa)} efetiva</span></td><td class="val">${fmtK0(x.ajAte)}<br><span class="meta">safra ${fmtK0(x.ajSafra)}</span></td><td class="val"><strong>${pc(x.custoPct)}</strong></td><td class="val">${isFinite(x.beAte)?fmtK0(x.beAte):"—"}<br><span class="meta">${pc(x.pctAte)} atingido</span></td><td class="val">${isFinite(x.beSafra)?fmtK0(x.beSafra):"—"}<br><span class="meta">${pc(x.pctSafra)} atingido</span></td></tr>`).join("");
   const ativas=L.filter(x=>x.ajSafra>0).length,pagando=L.filter(x=>x.paga&&x.ajAte>0).length;
   const adm=ehAdmin();
-  return `<div><h1 class="titulo">Inside Sales · análise gerencial</h1><p class="sub">Cada vendedora se paga? O custo do Inside Sales (ajuda de custo + comissão) comparado ao teto de ${pc(G.teto)} pago a um RC de campo. Breakeven é o quanto ela precisa vender para o custo dela ficar igual a esse teto: abaixo dele o canal custa mais que um RC; acima, custa menos. Vendas ganhas no CRM na safra 26/27, até ${finMesNome(mesHoje)}.</p></div>
+  return `<div><h1 class="titulo">Inside Sales · análise gerencial</h1><p class="sub">Cada vendedora se paga? O custo do Inside Sales (ajuda de custo + comissão) comparado ao que pagaríamos a um RC de campo no mesmo tier do Conecta RC (de 10% no Blue a 15% no Yellow Master). Breakeven é o quanto ela precisa vender para o custo dela ficar igual a esse teto: abaixo dele o canal custa mais que um RC; acima, custa menos. Vendas ganhas no CRM na safra 26/27, até ${finMesNome(mesHoje)}.</p></div>
   <div class="aviso-est" role="note" style="margin:10px 0 12px"><strong>Quem entra nesta análise</strong><p>Só as assessoras de vendas digitais, contratadas como PJ, que recebem ajuda de custo e comissão. Por isso o vendido aqui é menor que o total do time no painel do Inside Sales.</p><ul style="margin:6px 0 0;padding-left:18px"><li><strong>Não entram as vendas da Mayane:</strong> ela é Comercial Barenbrug, CLT, e não recebe comissão.</li><li><strong>Não entram as vendas dos RCs que a Mayane supervisiona</strong> (a linha "Carteira com RC" do painel): eles recebem a comissão deles à parte, pelo Conecta RC.</li></ul></div>
   <div class="metrics">
     <div class="metric"><span>Vendido pelo time</span><strong>${fmtK0(T.rs)}</strong><span class="meta">${fmtKg(Math.round(T.kgHib))} de híbridos · faturado ${fmtK0(T.fatRs)}</span></div>
-    <div class="metric" style="box-shadow:inset 0 0 0 2px ${T.custoPct!=null&&T.custoPct<=G.teto?"#2E8B57":"var(--vermelho)"}"><span>Custo do time sobre o vendido${inf("Ajuda de custo paga até este mês mais a comissão sobre tudo o que foi vendido, dividido pelo vendido.")}</span><strong>${pc(T.custoPct)}</strong><span class="meta">${fmtK0(T.custo)} · teto do RC de campo ${pc(G.teto)}</span></div>
+    <div class="metric" style="box-shadow:inset 0 0 0 2px ${T.custoPct!=null&&T.custoPct<=T.teto?"#2E8B57":"var(--vermelho)"}"><span>Custo do time sobre o vendido${inf("Ajuda de custo paga até este mês mais a comissão sobre tudo o que foi vendido, dividido pelo vendido.")}</span><strong>${pc(T.custoPct)}</strong><span class="meta">${fmtK0(T.custo)} · teto médio pelos tiers ${pc(T.teto)}</span></div>
     <div class="metric"><span>Breakeven do time até hoje</span><strong>${fmtK0(T.beAte)}</strong><span class="meta">${pagando} de ${ativas} vendedoras já se pagam</span></div>
     <div class="metric" style="box-shadow:inset 0 0 0 2px var(--amarelo,#ffdb00)"><span>Breakeven do time na safra</span><strong>${fmtK0(T.beSafra)}</strong><span class="meta">${pc(T.beSafra?T.rs/T.beSafra:null)} já vendido</span></div>
   </div>
@@ -4078,17 +4084,21 @@ function vISGer(){
       <tr><td>Meta de híbridos em R$ frente ao breakeven</td><td class="val">${pc(G.plano_be?G.plano_meta_kg*30.85/G.plano_be:null)}<br><span class="meta">a R$ 30,85/kg</span></td><td class="val">${pc(T.beSafra?T.metaRs/T.beSafra:null)}<br><span class="meta">a ${fmtK0(T.pxH)}/kg, preço médio vendido</span></td></tr>
     </tbody></table></div>
     ${adm?(S.isGerEd?`<form id="f-isger" class="form-card" style="margin-top:10px"><strong>Parâmetros da análise</strong><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px">
-      <div><label for="ig_teto">Teto do RC de campo (%)</label><input id="ig_teto" inputmode="decimal" value="${(G.teto*100).toLocaleString("pt-BR")}"></div>
+      <div><label for="ig_teto">Teto máximo (Yellow Master, %)</label><input id="ig_teto" inputmode="decimal" value="${(G.teto*100).toLocaleString("pt-BR")}"></div>
       <div><label for="ig_meta">Meta de híbridos hoje (kg)</label><input id="ig_meta" inputmode="numeric" value="${G.meta_kg}"></div>
       <div><label for="ig_pn">Vendedoras no plano</label><input id="ig_pn" inputmode="numeric" value="${G.plano_n}"></div>
       <div><label for="ig_pm">Meta no plano (kg)</label><input id="ig_pm" inputmode="numeric" value="${G.plano_meta_kg}"></div>
       <div><label for="ig_pb">Breakeven no plano (R$)</label><input id="ig_pb" inputmode="numeric" value="${G.plano_be}"></div></div>
       <div class="acoes" style="margin:0"><button class="btn" type="submit">Salvar</button><button class="btn sec" type="button" data-a="isger-ed">Cancelar</button></div></form>`:`<div class="acoes" style="margin-top:8px"><button class="btn sec" data-a="isger-ed">Ajustar parâmetros</button><span class="meta">A ajuda de custo de cada vendedora e as comissões vêm das premissas do Marketing + Financeiro.</span></div>`):""}</section>
-  <section class="bloco"><h2 class="sec">Por vendedora${inf("Barra: vendido na safra. Traço preto: breakeven até hoje (ajuda de custo paga até este mês). Traço vermelho: breakeven da safra inteira. Verde: já se paga; amarelo: ainda abaixo do breakeven até hoje.")}</h2>
+  <section class="bloco"><h2 class="sec">Por vendedora</h2>
+    <div class="aviso-est" role="note" style="margin:0 0 10px"><strong>A nossa régua</strong><p>Cada assessora precisa custar para a Barenbrug (ajuda de custo + comissão) no máximo o que pagaríamos a um RC de campo que vendesse o mesmo volume. Por isso o teto de cada uma é a alíquota do tier do Conecta RC em que o volume de híbridos dela se encaixa, na venda ao produtor:</p>
+      <ul style="margin:6px 0 0;padding-left:18px">${RC_TIERS.map(r=>`<li><strong>${esc(r.t)}</strong> (${esc(r.vol)}): teto de ${esc(r.prod)}</li>`).join("")}</ul>
+      <p style="margin:6px 0 0">Quando ela sobe de tier ao longo da safra, o teto sobe junto e o breakeven cai.</p></div>
+    <div class="meta" style="display:flex;flex-wrap:wrap;gap:6px 18px;margin:0 0 10px;align-items:center"><span><i style="display:inline-block;width:22px;height:10px;border-radius:5px;background:#2E8B57;vertical-align:middle"></i> Vendido na safra (verde: já se paga)</span><span><i style="display:inline-block;width:22px;height:10px;border-radius:5px;background:#E0A800;vertical-align:middle"></i> Vendido (amarelo: ainda abaixo do breakeven até hoje)</span><span><b style="display:inline-block;width:3px;height:16px;background:#1a1a1a;vertical-align:middle"></b> Breakeven até hoje: o que ela já precisaria ter vendido para pagar a ajuda de custo dos meses até agora</span><span><b style="display:inline-block;width:3px;height:16px;background:#c0392b;vertical-align:middle"></b> Breakeven da safra: o que ela precisa vender até 30/jun para pagar a ajuda de custo da safra inteira</span></div>
     <div class="raci-p" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr))">${L.map(card).join("")}</div>
     <div class="tab" style="margin-top:12px"><table class="sim-t fin-t"><thead><tr><th>Vendedora</th><th class="val">Vendido</th><th class="val">Faturado</th><th class="val">Participação no time</th><th class="val">Comissão</th><th class="val">Ajuda de custo até hoje</th><th class="val">Custo sobre o vendido</th><th class="val">Breakeven até hoje</th><th class="val">Breakeven da safra</th></tr></thead><tbody>${rows}
       <tr><td><strong>Time</strong></td><td class="val"><strong>${fmtK0(T.rs)}</strong></td><td class="val">${fmtK0(T.fatRs)}</td><td class="val">100%</td><td class="val">${fmtK0(T.com)}</td><td class="val">${fmtK0(T.ajAte)}<br><span class="meta">safra ${fmtK0(T.ajSafra)}</span></td><td class="val"><strong>${pc(T.custoPct)}</strong></td><td class="val">${fmtK0(T.beAte)}</td><td class="val">${fmtK0(T.beSafra)}</td></tr></tbody></table></div>
-    <p class="precos-nota">Breakeven = ajuda de custo ÷ (teto de ${pc(G.teto)} − taxa de comissão efetiva da vendedora). Até hoje usa a ajuda paga até ${finMesNome(mesHoje)}; da safra usa a ajuda prevista até jun/27. A ajuda da Laura inclui a supervisão do time a partir de nov/26. Vendido = pedidos ganhos no CRM com faturamento na safra; faturado = só os já faturados.</p></section>`;
+    <p class="precos-nota">Breakeven = ajuda de custo ÷ (teto do tier dela − taxa de comissão efetiva da vendedora). O tier sai dos quilos de híbridos vendidos na safra, como no Conecta RC. A ajuda de custo paga na pré-safra (junho de 2026) entra no custo de quem já vendia antes de julho, porque os pedidos fechados em junho com faturamento na safra contam no vendido. Até hoje usa a ajuda paga até ${finMesNome(mesHoje)}; da safra usa a ajuda prevista até jun/27. A ajuda da Laura inclui a supervisão do time a partir de nov/26. Vendido = pedidos ganhos no CRM com faturamento na safra; faturado = só os já faturados.</p></section>`;
 }
 /* ---------- regioes do Projeto Pioneiros (a confirmar com o consultor) ---------- */
 const REG_P=[["Sul",["SP","MS","PR","SC","RS"]],["Centro",["RO","MT","GO","DF","MG","ES","RJ"]],["Nordeste",["MA","PI","CE","RN","PB","PE","AL","SE","BA"]],["Norte",["AC","AM","RR","AP","PA","TO"]]];
