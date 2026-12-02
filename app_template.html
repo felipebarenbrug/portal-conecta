@@ -7722,6 +7722,8 @@ function jrCandidatos(){
   return jrKanban();}
 const KB_COLS=[["novo","Ligar ou mandar mensagem e registrar o primeiro contato."],["contato","Conversando com a pessoa: tirar dúvidas, confirmar o interesse e marcar a entrevista."],["agendada","Entrevista marcada. Data e horário ficam no próximo passo; use o roteiro na conversa."],["entrevista","Scorecard fechado na entrevista. Aprovado, leve para o cadastro."],["contrato","Ficha, documentos e contrato pelo Cadastro RCs."]];
 const KB_DEP=["onboarding","pronto","ativo","nao_seguiu"];
+function kbFezEntrevista(x){const h=(Array.isArray(x.hist)?x.hist:[]).filter(e=>e&&e.e==="entrevista").pop();return !!(h&&S.profile&&h.por===S.profile.id);}
+function kbPodeCadRC(x){return !!x.email&&(ehAdmin()||kbFezEntrevista(x));}
 const kbDias=x=>{const d=x.etapa_em||x.atualizado_em||x.criado_em;return d?Math.max(0,Math.floor((Date.now()-new Date(d))/864e5)):0;};
 function kbCard(x){const s=jrScoreForm(x);const d=kbDias(x);const tel=String(x.telefone||"").replace(/\D/g,"");
   const hoje=new Date().toISOString().slice(0,10);const atr=x.prox_data&&x.prox_data<hoje;
@@ -7739,7 +7741,7 @@ function kbCard(x){const s=jrScoreForm(x);const d=kbDias(x);const tel=String(x.t
       <span class="meta">${esc(JR_ORIG[x.origem]||"Origem não informada")}${ehAdmin()&&x.comercial?" · "+esc(x.comercial):""}</span>`;})()}
     ${["contato","agendada","entrevista"].includes(x.etapa)?`<span class="meta">Roteiro da entrevista: ${rotFeitos(x.roteiro)} de ${ROT_TOTAL} itens</span>`:""}
     ${x.prox_acao||x.prox_data?`<div class="kb-prox${atr?" atr":""}"><strong style="display:inline;font-size:12px">Próximo passo${x.prox_data?" · "+esc(x.prox_data.split("-").reverse().join("/")):""}:</strong> ${esc(x.prox_acao||"")}</div>`:""}
-    <div class="kb-ac">${prox?`<button class="btn" data-a="kb-av" data-v="${x.id}|${prox[0]}">${prox[1]}</button>`:`<button class="btn" data-a="pag" data-v="rc-cadastros">Abrir Cadastro RCs</button>`}
+    <div class="kb-ac">${(["entrevista","contrato"].includes(x.etapa)&&kbPodeCadRC(x))?`<button class="btn" data-a="kb-cad-rc" data-v="${x.id}">${S.kbCadConf===x.id?"Confirmar: criar o acesso de RC":"Aprovar e cadastrar como RC"}</button>${S.kbCadConf===x.id?`<button class="btn sec" data-a="kb-cad-rc" data-v="0">Cancelar</button>`:""}`:prox?`<button class="btn" data-a="kb-av" data-v="${x.id}|${prox[0]}">${prox[1]}</button>`:veRcCadastros()?`<button class="btn" data-a="pag" data-v="rc-cadastros">Abrir Cadastro RCs</button>`:""}
       ${tel.length>=10?`<a class="btn sec" href="https://wa.me/${tel.length<=11?"55":""}${tel}" target="_blank" rel="noopener">WhatsApp</a>`:""}
       ${["novo","contato","agendada"].includes(x.etapa)?`<button class="btn sec" data-a="ag-convidar" data-v="${x.id}">${x.etapa==="agendada"?"Reenviar convite de horário":"Convidar para reunião"}</button>`:""}
       <button class="btn sec" data-a="cand-ed" data-v="${x.id}">${["contato","agendada","entrevista"].includes(x.etapa)?"Scorecard e notas":"Abrir perfil"}</button>
@@ -7771,7 +7773,7 @@ function jrKanban(){
   :`<div class="vazio">Nenhum candidato ainda. Quem preenche a landing page de RCs entra aqui sozinho, em "Novo". Candidatos de indicação ou prospecção entram por "+ Novo candidato".</div>`}`;}
 function vRCCand(){
   if(!veGuiaRC())return vRCApresentacao();
-  return `<div><span class="rot">Conecta RC · uso interno</span><h1 class="titulo">Candidatos a RC</h1><p class="sub">O funil de quem quer ser representante: chega pela landing page com a pré-nota do scorecard, passa pelo contato e pela entrevista e, aprovado, segue para o Cadastro RCs. ${ehAdmin()?"Você vê os candidatos de todos.":"Você vê os candidatos que atende."}</p></div>
+  return `${(()=>{const q=S.candAcesso;if(!q)return "";return `<div class="nota-admin" style="margin:0 0 12px"><strong>Acesso de RC criado para ${esc(q.nome||"")}.</strong> ${q.senha?`O e-mail não saiu${q.erro?" ("+esc(q.erro)+")":""}. Passe estes dados à pessoa: portalconectabarenbrug.com.br · ${esc(q.email)} · senha provisória <strong style="font-family:monospace">${esc(q.senha)}</strong>.`:`O convite foi para ${esc(q.email)}. No primeiro acesso a pessoa cai no Cadastro RCs para enviar a ficha e os documentos; o Customer Service segue com o contrato.`} <button class="link" data-a="cand-acesso-ok">Fechar</button></div>`;})()}<div><span class="rot">Conecta RC · uso interno</span><h1 class="titulo">Candidatos a RC</h1><p class="sub">O funil de quem quer ser representante: chega pela landing page com a pré-nota do scorecard, passa pelo contato e pela entrevista e, aprovado, segue para o Cadastro RCs. ${ehAdmin()?"Você vê os candidatos de todos.":"Você vê os candidatos que atende."}</p></div>
   ${S.candEd===undefined?jrReguaHTML():""}
   <section class="bloco">${jrCandidatos()}</section>
   <p class="meta">Como a nota é calculada: Jornada do novo RC, aba Perfil ideal e scorecard.</p>`;}
@@ -16743,6 +16745,17 @@ if(a==="secao"){if(!secaoLiberada(v)){aviso("Conclua os cursos obrigatórios par
   if(a==="ag-liberar"){const {error}=await sb.from("agenda_horarios").update({status:"livre",cand_id:null,reservado_em:null,teams_link:null}).eq("id",+v);if(error){aviso("Não foi possível desmarcar.");return;}S.agenda=null;render();aviso("Horário liberado. Avise o candidato.");return;}
   if(a==="ag-del"){const {error}=await sb.from("agenda_horarios").update({status:"cancelado"}).eq("id",+v).eq("status","livre");if(error){aviso("Não foi possível tirar.");return;}S.agenda=(S.agenda||[]).filter(h=>h.id!==+v);render();return;}
   if(a==="is-vmbase"){S.isVmBase=v;render();return;}
+  if(a==="cand-acesso-ok"){S.candAcesso=null;render();return;}
+  if(a==="kb-cad-rc"){const id=+v;if(!id){S.kbCadConf=null;render();return;}const x=(S.cand||[]).find(q=>q.id===id);if(!x||!kbPodeCadRC(x))return;
+    if(S.kbCadConf!==id){S.kbCadConf=id;render();return;}
+    b.disabled=true;b.textContent="Criando o acesso…";
+    const {data,error}=await sb.functions.invoke("criar-usuario",{body:{candidato_id:id}});
+    let erro=null;if(error){try{const bd=await error.context.json();erro=bd.error||"Não foi possível criar o acesso.";}catch(_){erro="Não foi possível criar o acesso. Tente de novo.";}}else if(data&&data.error)erro=data.error;
+    S.kbCadConf=null;
+    if(erro){render();aviso(erro);return;}
+    if(x.etapa==="entrevista")await kbMover(id,"contrato");
+    S.candAcesso={nome:x.nome,email:data.email,senha:data.email_enviado?null:data.senha,erro:data.email_erro||null};render();window.scrollTo(0,0);
+    aviso(data.email_enviado?`Acesso de RC criado. ${x.nome} recebeu o convite por e-mail e já vai cair no Cadastro RCs para enviar a ficha.`:"Acesso de RC criado, mas o e-mail não saiu. Passe a senha provisória que aparece no topo.");return;}
   if(a==="kb-av"){const [id,et]=v.split("|");const ok=await kbMover(+id,et);if(ok&&et==="contrato")aviso("Levado para Cadastro e contrato. Próximo passo: criar o acesso do RC e pedir a ficha em Cadastro RCs.");if(ok&&et==="entrevista"){S.candEd=+id;S.candF=null;render();window.scrollTo(0,0);aviso("Preencha o comportamental do scorecard.");}if(ok&&et==="agendada"){S.candEd=+id;S.candF=null;render();window.scrollTo(0,0);setTimeout(()=>{const e=document.getElementById("cd_pd");if(e){e.scrollIntoView({block:"center"});e.focus();}},60);aviso("Coloque a data e o horário da entrevista no próximo passo.");}return;}
   if(a==="cs-pt"||a==="cs-pes"){const V=csEstado(),k=a==="cs-pt"?"pts":"pesagens";const L=V[k]=V[k]||[];if(v==="1")L.push(L.length?L[L.length-1]:"");else if(L.length>1)L.pop();csSalvar();render();return;}
   if(a==="gt-abre"){S.gtSel=v||null;render();window.scrollTo(0,0);return;}
