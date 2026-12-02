@@ -2017,7 +2017,7 @@ function vTour(){
 }
 function paintTour(){let tl=document.getElementById("tourlayer");if(!tl){tl=document.createElement("div");tl.id="tourlayer";document.body.appendChild(tl);}tl.innerHTML=vTour();}
 
-const APP_VER="20261201224657";
+const APP_VER="20261201230419";
 async function sessaoConfere(){
   try{const {data}=await sb.auth.getSession();const id=data&&data.session&&data.session.user&&data.session.user.id;
     if(S.user&&id&&id!==S.user.id){aviso("Você entrou com outro usuário neste navegador. Esta aba vai recarregar; nada foi gravado.");setTimeout(()=>location.reload(),2500);return false;}
@@ -8951,7 +8951,7 @@ function gmConecta(c){const r=(S.rvv||{})[c.id];if(!r||!r.dados||!r.dados.sc)ret
 function gmCalc(c,x){const n=k=>Number(x[k])||0;const cn=gmConecta(c);const conecta=cn?cn.total:0;const rep=(Number(x.rep_pct)||0)*n("fat");
   const custos=n("produto")+n("frete")+n("comissoes")+n("outros");const fim=n("fat")-custos-conecta-rep;return {fat:n("fat"),kg:n("kg"),custos,cn,conecta,rep,fim,antes:n("fat")-custos};}
 function vRVRentab(){
-  if(!ehMaster())return `<div class="vazio">Área restrita ao administrador master.</div>`;
+  if(!souMasterAdm())return `<div class="vazio">Área restrita ao administrador master.</div>`;
   if(!S.gm){carregarGM();return `<div class="carregando">Carregando a rentabilidade…</div>`;}
   const {L,C}=S.gm;const rs=n=>fmtK0(n),pc=x=>isFinite(x)?(x*100).toLocaleString("pt-BR",{minimumFractionDigits:1,maximumFractionDigits:1})+"%":"—",rkg=(a,b)=>b?"R$ "+(a/b).toLocaleString("pt-BR",{minimumFractionDigits:2,maximumFractionDigits:2}):"—";
   const R=C.map(c=>({c,x:L[c.id],r:gmCalc(c,L[c.id])})).sort((a,b)=>(b.r.fim/b.r.fat||0)-(a.r.fim/a.r.fat||0));
@@ -9455,7 +9455,7 @@ function subnavRV(){
   add("Comece aqui",[["rv-apresentacao","Apresentação"],["rv-curso","Curso"],["rv-faq","Perguntas frequentes"]]);
   if(veBarenbrugRV()){
     add("Acompanhar",[["rv-painel","Painel do programa"],["rv-canais","Canais"],["rv-anos","Canais ano a ano"],veMetaRV()&&["rv-meta","Metas dos canais"],["rv-cal","Calendário"]]);
-    add("Validar e pagar",[ehMaster()&&["rv-validacao","Validação"],ehMaster()&&["rv-rentab","Rentabilidade por canal"],ehAdmin()&&["rv-reembolsos","Reembolsos"]]);
+    add("Validar e pagar",[ehMaster()&&["rv-validacao","Validação"],souMasterAdm()&&["rv-rentab","Rentabilidade por canal"],ehAdmin()&&["rv-reembolsos","Reembolsos"]]);
   }else if(ehRevenda()){
     add("Seu canal",[["rv-meucanal","Meu canal"],["rv-pecas","Peças do canal"],["rv-cal","Calendário"],temPerfil("Gestor de Revenda")&&!ehAdmin()&&["rv-reembolso","Reembolso"]]);
   }
@@ -16358,7 +16358,7 @@ function renderApp(){
   }
   if(S.secao==="conecta-revendas"){
     if(ehSupply()){app.innerHTML=cabecalho()+subnavSimples("Estoque das revendas")+`<main class="largo">${vEstoqueSupply()}</main>`;return;}
-    if((S.pag==="rv-validacao"||S.pag==="rv-rentab")&&!ehMaster())S.pag="rv-painel";
+    if((S.pag==="rv-validacao"&&!ehMaster())||(S.pag==="rv-rentab"&&!souMasterAdm()))S.pag="rv-painel";
     if(S.pag==="rv-rentab"){app.innerHTML=cabecalho()+subnavRV()+`<main class="largo">${vRVRentab()}</main>`;return;}
     if(S.pag==="rv-nps"){if(!cnVeAba("conecta_rv"))S.pag="rv-apresentacao";else{app.innerHTML=cabecalho()+subnavRV()+`<main>${vCnNps("conecta_rv")}</main>`;return;}}
     if(S.pag==="rv-canais"||S.pag==="rv-canal"||S.pag==="rv-painel"||S.pag==="rv-validacao"){
@@ -16705,7 +16705,7 @@ if(a==="secao"){if(!secaoLiberada(v)){aviso("Conclua os cursos obrigatórios par
     const at=new Date().toISOString();const {error}=await sb.from("preco_modelo").update({premissas:P,atualizado_em:at,atualizado_por:S.profile.id}).eq("id","v1");
     if(error){b.disabled=false;aviso("Não foi possível salvar.");return;}S.preco.premissas=P;S.preco.atualizado_em=at;render();aviso("Premissas salvas. O modelo foi recalculado.");return;}
   if(a==="gm-sel"){S.gmSel=v||null;render();return;}
-  if(a==="gm-salvar"){if(!ehMaster())return;const num=id=>{const t=((document.getElementById(id)||{}).value||"").replace(/\s|R\$/g,"");if(t==="")return null;const n=Number(t.includes(",")?t.replace(/\./g,"").replace(",","."):/^-?\d{1,3}(\.\d{3})+$/.test(t)?t.replace(/\./g,""):t);return isNaN(n)?NaN:n;};
+  if(a==="gm-salvar"){if(!souMasterAdm())return;const num=id=>{const t=((document.getElementById(id)||{}).value||"").replace(/\s|R\$/g,"");if(t==="")return null;const n=Number(t.includes(",")?t.replace(/\./g,"").replace(",","."):/^-?\d{1,3}(\.\d{3})+$/.test(t)?t.replace(/\./g,""):t);return isNaN(n)?NaN:n;};
     const o={canal_id:v,atualizado_em:new Date().toISOString(),atualizado_por:S.profile.id,obs:((document.getElementById("gm_obs")||{}).value||"").trim()||null};GM_CAMPOS.forEach(([k])=>o[k]=num("gm_"+k));const rp=num("gm_rep");o.rep_pct=rp==null?null:rp/100;
     if(Object.values(o).some(x=>typeof x==="number"&&isNaN(x))){aviso("Confira os números: use só dígitos, vírgula e ponto.");return;}b.disabled=true;
     const {error}=await sb.from("canal_rentab").upsert(o);if(error){b.disabled=false;aviso("Não foi possível salvar.");return;}S.gm=null;render();aviso("Números do canal salvos.");return;}
