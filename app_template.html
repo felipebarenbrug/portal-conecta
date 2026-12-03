@@ -9047,7 +9047,7 @@ function excArgHTML(t){if(!t)return `<p class="meta">Sem argumento ainda.</p>`;l
   String(t).split("\n").forEach(l=>{const x=l.trim();if(!x){fecha();return;}let m;
     if(/^- /.test(x)){if(ol){h+=`<ol>${ol}</ol>`;ol=null;}ul=(ul||"")+`<li>${esc(x.slice(2))}</li>`;}
     else if((m=x.match(/^\d+\.\s+(.*)/))){if(ul){h+=`<ul>${ul}</ul>`;ul=null;}ol=(ol||"")+`<li>${esc(m[1])}</li>`;}
-    else if(x.length<70&&!/[.:]$/.test(x)&&!x.includes(" · ")){fecha();h+=`<h4>${esc(x)}</h4>`;}
+    else if(x.length<80&&!/[.:)]$/.test(x)&&(!x.includes(" · ")||/^Passo \d/.test(x))){fecha();h+=`<h4>${esc(x)}</h4>`;}
     else{fecha();h+=`<p>${esc(x)}</p>`;}});fecha();return h;}
 function vRVExcecoes(){
   if(!ehAdmin())return `<div class="vazio">Área restrita aos administradores.</div>`;
@@ -9085,6 +9085,7 @@ function vRVExcecoes(){
      <p class="meta" style="margin:4px 0 0">O volume vem dos pedidos ganhos no CRM. A liberação vale só depois que o Financeiro confirmar que as notas extras foram faturadas e pagas.</p>
      ${marg}
      <h3 class="pgd-h" style="margin:16px 0 6px">Argumento para a decisão <button class="link" data-a="exc-arg-ed">${S.excArgEd?"Fechar edição":"Editar"}</button></h3>${S.excArgEd?`<textarea id="exc_arg" rows="22">${esc(x.argumento||"")}</textarea>`:`<div class="exc-arg">${excArgHTML(x.argumento)}</div>`}
+     <h3 class="pgd-h" style="margin:16px 0 6px">Memória de cálculo <button class="link" data-a="exc-mem-ed">${S.excMemEd?"Fechar edição":"Editar"}</button></h3>${S.excMemEd?`<textarea id="exc_mem" rows="26">${esc(x.memoria||"")}</textarea>`:`<div class="exc-arg">${excArgHTML(x.memoria)}</div>`}
      <h3 class="pgd-h" style="margin:16px 0 6px">Condições e contrapartidas <span class="meta">(uma por linha)</span></h3><textarea id="exc_ctr" rows="7">${esc((x.contrapartidas||[]).join("\n"))}</textarea>
      <h3 class="pgd-h" style="margin:16px 0 6px">Números da proposta</h3>
      <div class="dupla" style="grid-template-columns:repeat(auto-fit,minmax(190px,1fr))">
@@ -16818,13 +16819,14 @@ if(a==="secao"){if(!secaoLiberada(v)){aviso("Conclua os cursos obrigatórios par
     const at=new Date().toISOString();const {error}=await sb.from("preco_modelo").update({premissas:P,atualizado_em:at,atualizado_por:S.profile.id}).eq("id","v1");
     if(error){b.disabled=false;aviso("Não foi possível salvar.");return;}S.preco.premissas=P;S.preco.atualizado_em=at;render();aviso("Premissas salvas. O modelo foi recalculado.");return;}
   if(a==="exc-sel"){S.excSel=v||null;render();return;}
+  if(a==="exc-mem-ed"){S.excMemEd=!S.excMemEd;render();return;}
   if(a==="exc-arg-ed"){S.excArgEd=!S.excArgEd;render();return;}
   if(a==="exc-nova"){S.excNova=!S.excNova;render();return;}
   if(a==="exc-reg-ed"){S.excRegEd=!S.excRegEd;render();return;}
   if(a==="exc-reg-salvar"){if(!ehAdmin())return;const L=((document.getElementById("exc_reg")||{}).value||"").split("\n").map(t=>t.trim()).filter(Boolean);b.disabled=true;const {error}=await sb.from("pgd_excecao_cfg").upsert({id:"v1",regras:L,atualizado_em:new Date().toISOString(),atualizado_por:S.profile.id});if(error){b.disabled=false;aviso("Não foi possível salvar.");return;}S.exc.regras=L;S.excRegEd=false;render();aviso("Regras salvas.");return;}
   if(a==="exc-criar"){if(!ehAdmin())return;const cid=(document.getElementById("exc_ncanal")||{}).value,t=((document.getElementById("exc_ntit")||{}).value||"").trim();if(!cid||!t){aviso("Escolha o canal e dê um título.");return;}b.disabled=true;const {data,error}=await sb.from("pgd_excecoes").insert({canal_id:cid,titulo:t,criado_por:S.profile.id,status:"Rascunho"}).select().single();if(error){b.disabled=false;aviso("Não foi possível criar.");return;}S.exc=null;S.excNova=false;S.excSel=data.id;render();return;}
   if(a==="exc-salvar"){if(!ehAdmin())return;const g=id=>((document.getElementById(id)||{}).value||"").trim();const num=id=>{const t=g(id).replace(/\s|R\$/g,"");if(t==="")return null;const n=Number(t.includes(",")?t.replace(/\./g,"").replace(",","."):/^-?\d{1,3}(\.\d{3})+$/.test(t)?t.replace(/\./g,""):t);return isNaN(n)?NaN:n;};
-    const o={titulo:g("exc_tit")||"Exceção",status:g("exc_st"),valor_pedido:num("exc_vp"),valor_proposto:num("exc_vx"),pgd_pedido:num("exc_pgd"),gerado_igdb:num("exc_gi"),gerado_bf:num("exc_gb"),kg_base:num("exc_kb"),kg_extra:num("exc_ke"),margem_kg:num("exc_mk"),prazo:g("exc_pz")||null,argumento:document.getElementById("exc_arg")?(g("exc_arg")||null):(S.exc.L.find(y=>y.id===v)||{}).argumento||null,contrapartidas:g("exc_ctr").split("\n").map(t=>t.trim()).filter(Boolean),atualizado_em:new Date().toISOString(),atualizado_por:S.profile.id};
+    const o={titulo:g("exc_tit")||"Exceção",status:g("exc_st"),valor_pedido:num("exc_vp"),valor_proposto:num("exc_vx"),pgd_pedido:num("exc_pgd"),gerado_igdb:num("exc_gi"),gerado_bf:num("exc_gb"),kg_base:num("exc_kb"),kg_extra:num("exc_ke"),margem_kg:num("exc_mk"),prazo:g("exc_pz")||null,argumento:document.getElementById("exc_arg")?(g("exc_arg")||null):(S.exc.L.find(y=>y.id===v)||{}).argumento||null,memoria:document.getElementById("exc_mem")?(g("exc_mem")||null):(S.exc.L.find(y=>y.id===v)||{}).memoria||null,contrapartidas:g("exc_ctr").split("\n").map(t=>t.trim()).filter(Boolean),atualizado_em:new Date().toISOString(),atualizado_por:S.profile.id};
     if(Object.values(o).some(x=>typeof x==="number"&&isNaN(x))){aviso("Confira os números: use só dígitos, vírgula e ponto.");return;}b.disabled=true;
     const {error}=await sb.from("pgd_excecoes").update(o).eq("id",v);if(error){b.disabled=false;aviso("Não foi possível salvar.");return;}Object.assign(S.exc.L.find(x=>x.id===v),o);render();aviso("Exceção salva.");return;}
   if(a==="gm-sel"){S.gmSel=v||null;render();return;}
