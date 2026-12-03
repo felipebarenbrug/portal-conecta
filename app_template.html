@@ -4059,7 +4059,7 @@ function isGerCalc(){
 function vISGer(){
   if(!ehFin())return `<div class="vazio">Área restrita aos administradores e ao Financeiro.</div>`;
   if(!S.fin)return `<div class="carregando">Carregando os números do Financeiro…</div>`;
-  if(S.fin.erro)return `<div class="vazio">Não foi possível carregar os números agora.</div>`;
+  if(S.fin.erro)return `<div class="vazio">Não foi possível carregar os números agora (${esc(S.fin.erro)}). <button class="link" data-a="fin-recarregar">Tentar de novo</button></div>`;
   const {G,L,T,mesHoje}=isGerCalc();const pc=x=>x==null||!isFinite(x)?"—":pctTxt(x);
   const mx=Math.max(1,...L.map(x=>Math.max(x.rs,isFinite(x.beSafra)?x.beSafra:0)));
   const barra=x=>`<div style="position:relative;height:14px;border-radius:7px;background:#eef1f3;overflow:visible;margin:6px 0 2px">
@@ -13771,12 +13771,14 @@ function subnavFin(){
     <span class="secao-nome">Marketing + Financeiro</span></div></div>`;
 }
 async function carregarFin(){
-  if(S.finBusy)return new Promise(()=>{});S.finBusy=true;
-  try{const {data,error}=await sb.rpc("financeiro_dados");
+  if(S.finBusy&&S.finP)return S.finP;S.finBusy=true;
+  S.finP=(async()=>{try{const to=new Promise((_,rej)=>setTimeout(()=>rej(new Error("tempo esgotado")),30000));
+    const {data,error}=await Promise.race([sb.rpc("financeiro_dados"),to]);
     S.fin=(!error&&data&&typeof data==="object"&&Array.isArray(data.mapa))?data:{erro:error?String(error.message||error):"sem dados"};
     if(Array.isArray(S.fin.mapa))S.fin.mapa.forEach(r=>{if(r.rep)r.rep=repCanon(r.rep);});}
-  catch(e){S.fin={erro:String(e)};}
-  S.finC=null;S.finBusy=false;
+  catch(e){S.fin={erro:String(e&&e.message||e)};}
+  S.finC=null;S.finBusy=false;S.finP=null;})();
+  return S.finP;
 }
 const finNorm=t=>String(t||"").toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g,"").replace(/\s+/g," ").trim();
 const finCat=n=>{const l=finNorm(n);
@@ -16542,7 +16544,7 @@ function renderApp(){
     if(S.pag==="is-playbook"){app.innerHTML=cabecalho()+subnavIS()+`<main class="largo">${isPropHTML(S.pag)}${vISPlaybook()}</main>`;return;}
     if(S.pag==="is-fluxo"){app.innerHTML=cabecalho()+subnavIS()+`<main class="largo">${isPropHTML(S.pag)}${vISFluxo()}</main>`;return;}
     if(S.pag==="is-reg"||S.pag==="is-imp"||S.pag==="is-hist"){app.innerHTML=cabecalho()+subnavIS()+`<main class="largo">${isPropHTML(S.pag)}${veTimeIS()?tobBar():""}${S.pag==="is-hist"?vISHist():S.pag==="is-reg"?vISReg():vISImp()}</main>`;if(S.isp==null&&!S.ispBusy){S.ispBusy=true;carregarISP().then(()=>{S.ispBusy=false;render();});}return;}
-    if(S.pag==="is-ger"){app.innerHTML=cabecalho()+subnavIS()+`<main class="largo">${isPropHTML(S.pag)}${vISGer()}</main>`;if(!S.fin&&ehFin()){carregarFin().then(render);}return;}
+    if(S.pag==="is-ger"){let corpo;try{corpo=vISGer();}catch(e){console.error("is-ger",e);corpo=`<div class="vazio">Não foi possível montar a análise agora (${esc(String(e&&e.message||e))}). <button class="link" data-a="fin-recarregar">Tentar de novo</button></div>`;}app.innerHTML=cabecalho()+subnavIS()+`<main class="largo">${isPropHTML(S.pag)}${corpo}</main>`;if(!S.fin&&ehFin()){carregarFin().then(render);}return;}
     app.innerHTML=cabecalho()+subnavIS()+`<main>${isPropHTML(S.pag)}${veTimeIS()?tobBar():""}${vInsideSales()}</main>`;
     if(S.isp==null&&!S.ispBusy){S.ispBusy=true;carregarISP().then(()=>{S.ispBusy=false;if(veTimeIS()&&S.pag==="is-painel"&&!S.isSel)S.pag="is-time";render();});}
     return;
