@@ -2026,7 +2026,7 @@ function vTour(){
 }
 function paintTour(){let tl=document.getElementById("tourlayer");if(!tl){tl=document.createElement("div");tl.id="tourlayer";document.body.appendChild(tl);}tl.innerHTML=vTour();}
 
-const APP_VER="20261203095508";
+const APP_VER="20261203095941";
 async function sessaoConfere(){
   try{const {data}=await sb.auth.getSession();const id=data&&data.session&&data.session.user&&data.session.user.id;
     if(S.user&&id&&id!==S.user.id){aviso("Você entrou com outro usuário neste navegador. Esta aba vai recarregar; nada foi gravado.");setTimeout(()=>location.reload(),2500);return false;}
@@ -8369,7 +8369,8 @@ function rentMemoriaHTML(X){
   LC.push(I.adub?`Adubação de manutenção a mais no pasto novo: ${r0(I.adub)}/ha/ano`:"Adubação a mais não informada: considera a mesma adubação nos dois pastos.");
   P.push(passo("5b. Custo do capital nos animais e adubação a mais",LC));
   const fC=X.fC,fH=X.fH;
-  P.push(passo("6. O que fica por hectare por ano",[`${b}: receita ${r0(X.recC)} − suplemento ${r0(X.supC)} − capital ${r0(X.capC)} − semente ${r0(X.semC)} = ${r0(fC)}`,`${h}: receita ${r0(X.recH)} − suplemento ${r0(X.supH)} − capital ${r0(X.capH)} − adubação a mais ${r0(X.adH)} − semente ${r0(X.semH)} = ${r0(fH)}`,`A mais por hectare: ${r0(fH)} − ${r0(fC)} = ${r0(X.extraHa)}`]));
+  if(X.trat)P.push(passo(`5c. Tratos culturais da formação diluídos em ${RENT_SAFRAS} safras`,[`Corretivo ${r0(X.inp.corr)} + fertilizante ${r0(X.inp.ferf)} + foliar ${r0(X.inp.fol)} = ${r0(X.trat)}/ha`,`${r0(X.trat)} ÷ ${RENT_SAFRAS} = ${r0(X.trA)}/ha/ano, igual nos dois pastos`]));
+  P.push(passo("6. O que fica por hectare por ano",[`${b}: receita ${r0(X.recC)} − suplemento ${r0(X.supC)} − capital ${r0(X.capC)} − semente ${r0(X.semC)}${X.trat?" − tratos "+r0(X.trA):""} = ${r0(fC)}`,`${h}: receita ${r0(X.recH)} − suplemento ${r0(X.supH)} − capital ${r0(X.capH)} − adubação a mais ${r0(X.adH)} − semente ${r0(X.semH)}${X.trat?" − tratos "+r0(X.trA):""} = ${r0(fH)}`,`A mais por hectare: ${r0(fH)} − ${r0(fC)} = ${r0(X.extraHa)}`]));
   const L7=[X.area?`Na área: ${r0(X.extraHa)} × ${nf(X.area,0)} ha = ${r0(X.extraArea)} por ano`:"Área não informada: resultado por hectare",
     `Por ${X.met==="cria"?"vaca":"cabeça"}: ${r0(X.extraHa)} ÷ ${nf(X.lotH,2)} × ${nf(X.cab,0)} ÷ 365 dias = ${r0(X.porCab)}`];
   if(X.qtd)L7.push(`No rebanho: ${r0(X.porCab)} × ${nf(X.qtd,0)} = ${r0(X.rebanho)}`);
@@ -8439,7 +8440,7 @@ const RENT_FONTES=[
   ["Casos reais","E-book Quem planta capim quer colher arroba, de Eloir Daltoé, engenheiro agrônomo (Duagro, revenda Barenbrug no RS): Fazenda Santa Tereza (RS), Fazenda Cristal e Fazenda Ventura (MS).",""],
   ["Rendimento de carcaça","50% é o padrão conservador; 52% a 54% para animal de bom acabamento. Uma arroba é 15 kg de carcaça.",""],
   ["Semente diluída em 4 safras","Premissa conservadora da Barenbrug: pastagens convencionais começam a perder capacidade de suporte entre o 3º e o 4º ano (Embrapa Gado de Corte). Com manejo correto, o pasto dura mais de 10 anos.",""]];
-function rentEstado(){if(!S.rent)S.rent={c:"cayana",v:{sis:"ciclo",raca:"nelore",sup:"mineral",area:"100",lot:"1,5",dias:"730",peso:"16,5",gmd:"500",rend:"50",desm:"66",pbz:"",pa:"320",ph:"45",pc:"15",th:"10",tc:"10",csup:"",qtd:"",va:"",jur:"",adub:"",uf:"",chuva:"",fert:"",dren:"",text:""},res:null};return S.rent;}
+function rentEstado(){if(!S.rent)S.rent={c:"cayana",v:{sis:"ciclo",raca:"nelore",sup:"mineral",area:"100",lot:"1,5",dias:"730",peso:"16,5",gmd:"500",rend:"50",desm:"66",pbz:"",pa:"320",ph:"45",pc:"15",th:"10",tc:"10",csup:"",qtd:"",va:"",jur:"",adub:"",corr:"",ferf:"",fol:"",uf:"",chuva:"",fert:"",dren:"",text:""},res:null};return S.rent;}
 function rentCepea(){if(S.rentCepea!==undefined)return S.rentCepea;S.rentCepea=null;(async()=>{try{const {data}=await sb.from("mercado_cepea").select("data,produto,valor");const num=s=>{const x=parseFloat(String(s||"").replace(/[^\d,]/g,"").replace(",","."));return isFinite(x)?x:0;};
   const L=data||[],b=L.find(x=>/boi/i.test(x.produto)),z=L.find(x=>/bezerro.*ms/i.test(x.produto))||L.find(x=>/bezerro/i.test(x.produto));
   S.rentCepea={arroba:b?num(b.valor):0,bezerro:z?num(z.valor):0,data:(b||z||{}).data||"",praca:z?z.produto:""};
@@ -8448,7 +8449,7 @@ function rentCepea(){if(S.rentCepea!==undefined)return S.rentCepea;S.rentCepea=n
 function rentConta(c,v,mOver){
   const n=k=>{const x=parseFloat(String(v[k]==null?"":v[k]).replace(/\./g,"").replace(",","."));return isFinite(x)&&x>0?x:0;};
   const C=RENT_CULT[c],sk=RENT_SIS[v.sis]?v.sis:"ciclo",sis=Object.assign({k:sk},RENT_SIS[sk]),met=sis.met,m=mOver||C.m;
-  const meta=n("meta"),area=n("area"),lot=n("lot"),dias=n("dias"),pa=n("pa"),ph=n("ph"),pc=n("pc"),th=n("th"),tc=n("tc"),csup=n("csup"),qtd=n("qtd"),va=n("va"),jur=n("jur"),adub=n("adub");
+  const meta=n("meta"),area=n("area"),lot=n("lot"),dias=n("dias"),pa=n("pa"),ph=n("ph"),pc=n("pc"),th=n("th"),tc=n("tc"),csup=n("csup"),qtd=n("qtd"),va=n("va"),jur=n("jur"),adub=n("adub"),corr=n("corr"),ferf=n("ferf"),fol=n("fol"),trat=corr+ferf+fol,trA=trat/RENT_SAFRAS;
   const lotH=lot*m;let un="@",prodC=0,prodH=0,preco=0,cab=0,dOc=365;
   if(met==="abate"){const peso=n("peso");if(!lot||!dias||!peso||!pa)return null;const anos=dias/365;prodC=lot*peso/anos;prodH=lotH*peso/anos;preco=pa;cab=dias;}
   else if(met==="gmd"){const g=n("gmd"),r=n("rend");if(!lot||!g||!r||!pa||!dias)return null;dOc=Math.min(dias,365);const k=g/1000*dOc*r/100/15;prodC=lot*k;prodH=lotH*k;preco=pa;cab=dOc;}
@@ -8458,10 +8459,10 @@ function rentConta(c,v,mOver){
   const capC=lot*va*jur/100*dOc/365,capH=lotH*va*jur/100*dOc/365;
   const adC=0,adH=adub;
   const semC=tc*pc/RENT_SAFRAS,semH=th*ph/RENT_SAFRAS;
-  const fC=recC-supC-capC-adC-semC,fH=recH-supH-capH-adH-semH,extraHa=fH-fC;
+  const fC=recC-supC-capC-adC-semC-trA,fH=recH-supH-capH-adH-semH-trA,extraHa=fH-fC;
   const invExtra=th*ph-tc*pc,ganhoRec=(recH-supH-capH-adH)-(recC-supC-capC-adC);
   const porCab=lotH?extraHa/lotH*(cab/365):0;
-  return {ck:c,vv:v,uf:v.uf||"",inp:{peso:n("peso"),dias,gmd:n("gmd"),rend:n("rend"),desm:n("desm"),pbz:n("pbz"),pa,ph,pc,th,tc,preco,va,jur,adub},m,dOc,meta,C,sis,met,un,area,lot,lotH,prodC,prodH,recC,recH,semC,semH,supC,supH,capC,capH,adC,adH,fC,fH,csup,extraHa,extraArea:extraHa*area,invExtra,ganhoRec,porCab,qtd,rebanho:qtd*porCab,cab,
+  return {ck:c,vv:v,uf:v.uf||"",inp:{peso:n("peso"),dias,gmd:n("gmd"),rend:n("rend"),desm:n("desm"),pbz:n("pbz"),pa,ph,pc,th,tc,preco,va,jur,adub,corr,ferf,fol},trat,trA,m,dOc,meta,C,sis,met,un,area,lot,lotH,prodC,prodH,recC,recH,semC,semH,supC,supH,capC,capH,adC,adH,fC,fH,csup,extraHa,extraArea:extraHa*area,invExtra,ganhoRec,porCab,qtd,rebanho:qtd*porCab,cab,
     capExtra:(lotH-lot)*va*(area||1),
     retorno:invExtra>0?ganhoRec*RENT_SAFRAS/invExtra:0,payback:invExtra>0&&ganhoRec>0?invExtra/(ganhoRec/12):0,pa};
 }
@@ -8487,7 +8488,7 @@ function calcRent(){
     ${velho?`<div class="nota-admin" style="margin-bottom:10px">Os dados mudaram depois do último cálculo. Clique em <strong>Calcular</strong> para atualizar o resultado.</div>`:""}
     <span class="calc-badge" style="background:var(--azul-escuro);color:#fff">${C.n} sobre ${C.base} · ${esc(X.sis.n)}</span>
     <div class="calc-total"><span>A mais no bolso do produtor por ano${X.area?` em ${X.area.toLocaleString("pt-BR")} ha`:" por hectare"} ${inf(RENT_TIP.r_total)}</span><strong>${f0(X.area?X.extraArea:X.extraHa)}</strong></div>
-    <p class="meta" style="margin:8px 0 0">${f0(X.extraHa)} a mais por hectare por ano, já descontados a diferença de semente${X.csup?", o suplemento dos animais a mais":""}${X.capH?", o custo do capital nos animais a mais":""}${X.adH?" e a adubação a mais":""}.</p>
+    <p class="meta" style="margin:8px 0 0">${f0(X.extraHa)} a mais por hectare por ano, já descontados a diferença de semente${X.csup?", o suplemento dos animais a mais":""}${X.capH?", o custo do capital nos animais a mais":""}${X.adH?" e a adubação a mais":""}.${X.trat?` Os tratos culturais da formação (${f0(X.trat)}/ha) entram nos dois pastos e não mudam essa diferença.`:""}</p>
     ${neg?`<p class="meta" style="margin:8px 0 0"><strong>Com esses números o híbrido não se paga.</strong> Revise preço, lotação e preço da semente antes de usar o argumento.</p>`:""}
     ${(()=>{const E=rentEquilibrio(snap.c,snap.v);if(!E)return "";return `<div class="dir-grid" style="margin-top:10px">
       <div class="dir-card" style="box-shadow:inset 0 0 0 2px var(--amarelo,#ffdb00)"><span class="meta">Ponto de equilíbrio ${inf(RENT_TIP.r_eq)}</span><strong style="display:block;font-size:20px">${E.pct<0.1?"menos de 0,1":d1(E.pct)}% a mais de lotação</strong><span class="meta">É o mínimo que o ${C.n} precisa entregar para empatar com o ${C.base}. O ensaio mostra ${d1(E.pctEnsaio)}%.</span></div>
@@ -8507,9 +8508,14 @@ function calcRent(){
       ${X.capC||X.capH?lin("Custo do capital nos animais",f0(X.capC),f0(X.capH),"r_cap"):""}
       ${X.adH?lin("Adubação de manutenção a mais",f0(0),f0(X.adH),"r_adub"):""}
       ${lin("Semente, diluída em "+RENT_SAFRAS+" safras",f0(X.semC),f0(X.semH),"r_sem")}
+      ${X.trat?lin("Tratos culturais da formação, diluídos em "+RENT_SAFRAS+" safras",f0(X.trA),f0(X.trA),"trat"):""}
       ${lin("O que fica por hectare",f0(X.fC),f0(X.fH),"r_fica")}
     </tbody></table></div>
     <h3>A formação do pasto: paga uma vez, rende por vários ciclos ${inf(RENT_TIP.r_inv)}</h3>
+    ${X.trat?`<div class="calc-lin"><span>Tratos culturais da formação (corretivo, fertilizante e foliar)</span><strong>${f0(X.trat)}/ha</strong></div>
+    <div class="calc-lin"><span>Formação completa com ${C.base} (semente + tratos)</span><strong>${f0(X.inp.tc*X.inp.pc+X.trat)}/ha</strong></div>
+    <div class="calc-lin forte"><span>Formação completa com ${C.n} (semente + tratos)</span><strong>${f0(X.inp.th*X.inp.ph+X.trat)}/ha</strong></div>
+    <p class="meta" style="margin:2px 0 6px">Os tratos são iguais nos dois pastos: a diferença de investimento continua sendo só a semente.</p>`:""}
     <div class="calc-lin"><span>Diferença de semente na formação</span><strong>${f0(X.invExtra)}/ha</strong></div>
     ${X.retorno?`<div class="calc-lin"><span>Retorno em ${RENT_SAFRAS} safras para cada R$ 1 a mais em semente</span><strong>R$ ${d1(X.retorno)}</strong></div>`:""}
     ${X.payback?`<div class="calc-lin"><span>Tempo para a receita extra pagar a diferença</span><strong>${X.payback<1?"menos de 1 mês":d1(X.payback)+" meses"}</strong></div>`:""}
@@ -8557,6 +8563,10 @@ const RENT_TIP={
   th:"Quilos de semente por hectare na formação do pasto novo.",
   pc:"Preço do quilo da semente do pasto de hoje, para comparar a formação nos dois casos.",
   tc:"Quilos de semente por hectare na formação do pasto de hoje.",
+  trat:"Opcional. Some o que o produtor gasta por hectare para formar o pasto: corretivo de solo (calcário, gesso), fertilizante de formação e aplicações foliares (inseticida, herbicida). O custo é igual para o pasto atual e para o novo, então não muda a diferença entre eles, mas mostra o investimento completo da formação e quanto o pasto deixa depois de pagá-la.",
+  corr:"Calcário, gesso ou outro corretivo aplicado na formação, em R$ por hectare (produto e aplicação).",
+  ferf:"Adubo de plantio ou de formação, em R$ por hectare (produto e aplicação).",
+  fol:"Inseticida, herbicida ou outro defensivo aplicado via foliar na formação, em R$ por hectare (produto e aplicação).",
   forma:"A semente é paga uma vez, na formação, e diluída em 4 safras de uso. Pasto bem manejado dura mais de 10 anos, então a conta é conservadora.",
   r_total:"O que sobra a mais por ano com o pasto novo, depois de pagar a diferença de semente e os custos informados. É o número principal da conversa.",
   r_eq:"O mínimo de ganho de lotação para o pasto novo empatar com o de hoje. Quanto mais longe do número do ensaio, menor o risco para o produtor.",
@@ -8615,6 +8625,8 @@ function vRent(){
       <div style="display:flex;flex-wrap:wrap;gap:8px">${Object.keys(RENT_CULT).map(k=>`<button class="chip" type="button" data-a="rent-cult" data-v="${k}" aria-pressed="${k===R.c}">${RENT_CULT[k].n}</button>`).join("")}</div></div>
     <div class="calc-grupo"><h4>A formação do pasto ${inf(RENT_TIP.forma)}</h4><span class="meta">Paga uma vez e diluída em ${RENT_SAFRAS} safras. Preço estimado ao produtor, varia por região e condição comercial</span>
       ${campo("ph","Preço do "+C.n+" (R$/kg)")}${campo("th","Taxa de semeadura do "+C.n+" (kg/ha)")}${campo("pc","Preço do "+C.base+" (R$/kg)")}${campo("tc","Taxa de semeadura do "+C.base+" (kg/ha)")}</div>
+    <div class="calc-grupo"><h4>Tratos culturais da formação <span class="meta" style="font-weight:400">(opcional)</span> ${inf(RENT_TIP.trat)}</h4><span class="meta">Custo por hectare para formar o pasto, igual nos dois pastos. Entra no investimento e é diluído em ${RENT_SAFRAS} safras</span>
+      ${campo("corr","Corretivo de solo: calcário, gesso (R$/ha)")}${campo("ferf","Fertilizante de formação (R$/ha)")}${campo("fol","Aplicação foliar: inseticida e outros defensivos (R$/ha)")}</div>
   </div>
   <div class="acoes rent-bt"><button class="btn" type="button" data-a="rent-calc">Calcular</button><button class="btn sec" type="button" data-a="rent-padrao">Voltar aos valores padrão</button></div>
   <div id="rent_out" aria-live="polite"></div>
