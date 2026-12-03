@@ -9035,7 +9035,7 @@ const EXC_ST=["Rascunho","Proposta à revenda","Aprovada","Recusada","Encerrada"
 async function carregarExc(){if(S.excBusy)return;S.excBusy=true;
   try{const [e,c,r,cn]=await Promise.all([sb.from("pgd_excecoes").select("*").order("criado_em"),sb.from("pgd_excecao_cfg").select("*").eq("id","v1").maybeSingle(),sb.from("canal_resultado").select("canal_id,kg_hib,rs_hib"),sb.from("canais").select("id,nome,tier,meta_kg")]);
     let gm={};if(souMasterAdm()){const g=await sb.from("canal_rentab").select("*");(g.data||[]).forEach(x=>gm[x.canal_id]=x);}
-    S.exc={L:e.data||[],regras:(c.data&&c.data.regras)||[],metaGm:c.data&&c.data.meta_gm!=null?Number(c.data.meta_gm):null,res:Object.fromEntries((r.data||[]).map(x=>[x.canal_id,x])),C:cn.data||[],gm};}
+    S.exc={erro:!!(e.error||c.error),L:e.data||[],regras:(c.data&&c.data.regras)||[],metaGm:c.data&&c.data.meta_gm!=null?Number(c.data.meta_gm):null,res:Object.fromEntries((r.data||[]).map(x=>[x.canal_id,x])),C:cn.data||[],gm};}
   catch(_){S.exc={L:[],regras:[],res:{},C:[],gm:{},erro:true};}S.excBusy=false;render();}
 function excCalc(x,res,gm){const n=k=>Number(x[k])||0;const gerado=n("gerado_igdb")+n("gerado_bf"),exced=Math.max(0,n("pgd_pedido")-gerado),mk=n("margem_kg")||1;
   const kgAtual=res?Number(res.kg_hib)||0:null,extra=kgAtual==null?0:Math.max(0,kgAtual-n("kg_base")),meta=n("kg_extra"),pct=meta?Math.min(1,extra/meta):0;
@@ -9052,6 +9052,7 @@ function excArgHTML(t){if(!t)return `<p class="meta">Sem argumento ainda.</p>`;l
 function vRVExcecoes(){
   if(!ehAdmin())return `<div class="vazio">Área restrita aos administradores.</div>`;
   if(!S.exc){carregarExc();return `<div class="carregando">Carregando as exceções…</div>`;}
+  if(S.exc.erro)return `<div><h1 class="titulo">Exceções do PGD</h1></div><div class="vazio">Não foi possível carregar as exceções. Atualize a página; se continuar, avise o administrador.</div>`;
   const E=S.exc,rs=fmtK0,pc=v=>isFinite(v)?(v*100).toLocaleString("pt-BR",{minimumFractionDigits:1,maximumFractionDigits:1})+"%":"—",kg=n=>fmtKg(Math.round(n||0));
   const nome=id=>(E.C.find(c=>c.id===id)||{}).nome||"—";
   const nv=v=>v==null||v===""?"":Number(v).toLocaleString("pt-BR",{maximumFractionDigits:2});
