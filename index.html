@@ -1168,6 +1168,7 @@ button.pj-bar{border:0;cursor:pointer;font:inherit;font-size:12px;font-weight:80
 .lo-crm{display:block;margin-top:4px;background:#FDECEC;color:#8A2B2B;border-radius:8px;padding:6px 10px;font-size:13px;font-weight:700}
 .vc-bar{position:sticky;top:0;z-index:70;display:flex;gap:10px 16px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:#1E1E1E;color:#fff;padding:10px max(16px,env(safe-area-inset-right,0px)) 10px max(16px,env(safe-area-inset-left,0px));font-size:14px}.vc-bar strong{color:#FFDB00}.vc-bar .btn{background:#FFDB00;color:#1E1E1E;border-color:#FFDB00}
 .vct-f{display:flex;gap:8px;flex-wrap:wrap}.vct-f input{flex:2 1 260px;min-width:0}.vct-f select{flex:1 1 200px;min-width:0}.vct-l{display:grid;gap:6px;max-height:min(75vh,820px);overflow-y:auto}.vct-i{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(180px,240px);gap:12px;align-items:center;border:1px solid var(--linha);border-radius:10px;padding:8px 12px;background:#fff}.vct-n{display:grid;min-width:0}.vct-r select{width:100%}@media (max-width:760px){.vct-i{grid-template-columns:minmax(0,1fr) auto}.vct-r{grid-column:1/-1}}
+.exc-lista{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}.exc-card{display:grid;gap:4px;text-align:left;padding:12px 14px;border:1px solid var(--linha);border-radius:10px;background:#fff;cursor:pointer;font:inherit}.exc-card.sel{box-shadow:inset 0 0 0 2px var(--azul,#00A8E2)}.exc-bar{height:6px;border-radius:3px;background:var(--linha,#e5e5e5);margin-top:6px;overflow:hidden}.exc-bar i{display:block;height:100%;background:var(--azul,#00A8E2)}
 .ev-lig{display:grid;gap:4px;max-height:280px;overflow-y:auto;border:1px solid var(--linha);border-radius:10px;padding:8px 10px;background:#fff}.ev-st-participamos{background:#DFF3E7!important;color:#1E6B3A!important}.ev-st-vamos{background:#E3F4FB!important;color:#005F86!important}.ev-st-avaliando{background:#FFF3B0!important;color:#5C4B00!important}.ev-st-nao{background:#F3E1E1!important;color:#8A2B2B!important}
 .pj-full{position:fixed;inset:0;z-index:1000;background:#F3F6F8;overflow-y:auto;overscroll-behavior:contain}
 body:has(.pj-full){overflow:hidden}
@@ -2019,7 +2020,7 @@ function vTour(){
 }
 function paintTour(){let tl=document.getElementById("tourlayer");if(!tl){tl=document.createElement("div");tl.id="tourlayer";document.body.appendChild(tl);}tl.innerHTML=vTour();}
 
-const APP_VER="20261202144441";
+const APP_VER="20261202212830";
 async function sessaoConfere(){
   try{const {data}=await sb.auth.getSession();const id=data&&data.session&&data.session.user&&data.session.user.id;
     if(S.user&&id&&id!==S.user.id){aviso("Você entrou com outro usuário neste navegador. Esta aba vai recarregar; nada foi gravado.");setTimeout(()=>location.reload(),2500);return false;}
@@ -9029,6 +9030,67 @@ function vRVRentab(){
    <div class="tab"><table class="sim-t fin-t rvv-t"><thead><tr><th>Canal</th><th class="val">Faturamento</th><th class="val">Margem antes do Conecta</th><th class="val">Conecta</th><th class="val">Representante</th><th class="val">Margem final</th><th class="val">Margem por kg</th></tr></thead>
    <tbody>${R.map(linha).join("")}</tbody>
    <tfoot><tr><th>Total</th><th class="val">${rs(T("fat"))}</th><th class="val">${pc(T("antes")/T("fat"))}</th><th class="val">−${rs(T("conecta"))}</th><th class="val">${T("rep")?"−"+rs(T("rep")):"—"}</th><th class="val">${pc(T("fim")/T("fat"))}</th><th class="val">${rkg(T("fim"),T("kg"))}</th></tr></tfoot></table></div></section>`;}
+/* ===== Conecta Revendas · Exceções do PGD (só administradores). Regras e propostas ficam no banco (pgd_excecoes, pgd_excecao_cfg), nunca no código. ===== */
+const EXC_ST=["Rascunho","Proposta à revenda","Aprovada","Recusada","Encerrada"];
+async function carregarExc(){if(S.excBusy)return;S.excBusy=true;
+  try{const [e,c,r,cn]=await Promise.all([sb.from("pgd_excecoes").select("*").order("criado_em"),sb.from("pgd_excecao_cfg").select("*").eq("id","v1").maybeSingle(),sb.from("canal_resultado").select("canal_id,kg_hib,rs_hib"),sb.from("canais").select("id,nome,tier,meta_kg")]);
+    let gm={};if(souMasterAdm()){const g=await sb.from("canal_rentab").select("*");(g.data||[]).forEach(x=>gm[x.canal_id]=x);}
+    S.exc={L:e.data||[],regras:(c.data&&c.data.regras)||[],res:Object.fromEntries((r.data||[]).map(x=>[x.canal_id,x])),C:cn.data||[],gm};}
+  catch(_){S.exc={L:[],regras:[],res:{},C:[],gm:{},erro:true};}S.excBusy=false;render();}
+function excCalc(x,res,gm){const n=k=>Number(x[k])||0;const gerado=n("gerado_igdb")+n("gerado_bf"),exced=Math.max(0,n("pgd_pedido")-gerado),mk=n("margem_kg")||1;
+  const kgAtual=res?Number(res.kg_hib)||0:null,extra=kgAtual==null?0:Math.max(0,kgAtual-n("kg_base")),meta=n("kg_extra"),pct=meta?Math.min(1,extra/meta):0;
+  const liberado=exced*pct,pagaHoje=Math.min(n("pgd_pedido"),gerado)+liberado,pedidoOrig=n("pgd_pedido")+Math.max(0,n("valor_pedido")-n("valor_proposto"));
+  const o={gerado,exced,kgNec:exced/mk,kgAcao:n("valor_proposto")/mk,kgAtual,extra,meta,pct,liberado,pagaHoje,pedidoOrig,teto:n("pgd_pedido")>RV_TETO};
+  if(gm){const f=Number(gm.fat)||0,cu=["produto","frete","comissoes","outros"].reduce((t,k)=>t+(Number(gm[k])||0),0);o.fat=f;o.antes=f-cu;o.margVol=meta*mk;o.fatVol=res&&Number(res.kg_hib)?meta*(Number(res.rs_hib)||0)/Number(res.kg_hib):0;}
+  return o;}
+function vRVExcecoes(){
+  if(!ehAdmin())return `<div class="vazio">Área restrita aos administradores.</div>`;
+  if(!S.exc){carregarExc();return `<div class="carregando">Carregando as exceções…</div>`;}
+  const E=S.exc,rs=fmtK0,pc=v=>isFinite(v)?(v*100).toLocaleString("pt-BR",{minimumFractionDigits:1,maximumFractionDigits:1})+"%":"—",kg=n=>fmtKg(Math.round(n||0));
+  const nome=id=>(E.C.find(c=>c.id===id)||{}).nome||"—";
+  const nv=v=>v==null||v===""?"":Number(v).toLocaleString("pt-BR",{maximumFractionDigits:2});
+  const sel=E.L.find(x=>x.id===S.excSel);
+  const regras=`<section class="bloco"><h2 class="sec">Regras para qualquer exceção</h2><p class="sub" style="margin:0 0 8px">É o que impede a exceção de virar costume. Vale para todos os canais; a proposta só sai se cumprir todas.</p>
+    ${S.excRegEd?`<label for="exc_reg">Uma regra por linha</label><textarea id="exc_reg" rows="12">${esc((E.regras||[]).join("\n"))}</textarea><div class="acoes" style="margin-top:8px"><button class="btn" data-a="exc-reg-salvar">Salvar regras</button><button class="btn sec" data-a="exc-reg-ed">Cancelar</button></div>`
+    :`<ol class="obj-lista">${(E.regras||[]).map(t=>`<li>${esc(t)}</li>`).join("")}</ol><button class="link" data-a="exc-reg-ed">Editar regras</button>`}</section>`;
+  const card=x=>{const k=excCalc(x,E.res[x.canal_id]);return `<button class="exc-card${x.id===S.excSel?" sel":""}" data-a="exc-sel" data-v="${x.id===S.excSel?"":x.id}"><span class="rot">${esc(nome(x.canal_id))} · ${esc(x.status||"Rascunho")}</span><strong>${esc(x.titulo)}</strong><span class="meta">proposto ${rs(x.valor_proposto)} · excedente ${rs(k.exced)} · meta extra ${kg(k.meta)} · ${pc(k.pct)} atingido</span></button>`;};
+  const det=sel?(()=>{const x=sel,k=excCalc(x,E.res[x.canal_id],E.gm[x.canal_id]);
+    const marg=k.fat?(()=>{const ln=(t,cn,m)=>{const fim=k.antes-cn;return `<tr><td>${t}${m?`<br><span class="meta">${m}</span>`:""}</td><td class="val">${rs(cn)}<br><span class="meta">${pc(cn/k.fat)} do faturamento</span></td><td class="val"><strong>${pc(fim/k.fat)}</strong><br><span class="meta">${rs(fim)}</span></td></tr>`;};
+      return `<h3 class="pgd-h" style="margin:16px 0 6px">Margem da Barenbrug neste canal${inf("Faturamento e custos da Rentabilidade por canal (BI). Visível só para o administrador master.")}</h3>
+      <div class="tab"><table class="sim-t fin-t"><thead><tr><th>Cenário</th><th class="val">Conecta pago</th><th class="val">Margem final</th></tr></thead><tbody>
+      <tr><td>Antes do Conecta</td><td class="val">—</td><td class="val"><strong>${pc(k.antes/k.fat)}</strong><br><span class="meta">${rs(k.antes)} sobre ${rs(k.fat)}</span></td></tr>
+      ${ln("Só o que o canal gerou",k.gerado,"IGDB + bônus gerados")}
+      ${ln("Com a exceção, sem o volume extra",k.gerado+k.exced,"o que aconteceria sem a condição")}
+      ${ln("Tudo o que o canal pediu",k.pedidoOrig,"PGD original, sem corte")}
+      <tr><td><strong>Com a exceção e a meta extra batida</strong><br><span class="meta">${kg(k.meta)} × ${rs(x.margem_kg)}/kg de margem entram no resultado</span></td><td class="val">${rs(k.gerado+k.exced)}</td><td class="val"><strong>${pc((k.antes-k.gerado-k.exced+k.margVol)/(k.fat+k.fatVol))}</strong><br><span class="meta">${rs(k.antes-k.gerado-k.exced+k.margVol)}</span></td></tr></tbody></table></div>
+      <p class="meta" style="margin:6px 0 0">Na última linha, o volume extra entra ao preço médio de híbrido que o canal já pratica. O piso de margem do modelo de preço é 40%.</p>`;})():"";
+    const f=(id,t,v,u)=>`<div><label for="${id}">${t}${u?` (${u})`:""}</label><input id="${id}" inputmode="decimal" value="${nv(v)}"></div>`;
+    return `<section class="bloco" style="grid-template-columns:minmax(0,1fr)"><h2 class="sec">${esc(nome(x.canal_id))} · ${esc(x.titulo)}</h2>
+     <div class="metrics" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">
+      <div class="metric"><span>Gerado pelo canal</span><strong>${rs(k.gerado)}</strong><span class="meta">IGDB ${rs(x.gerado_igdb)} + bônus ${rs(x.gerado_bf)}</span></div>
+      <div class="metric"><span>PGD com a proposta</span><strong>${rs(x.pgd_pedido)}</strong><span class="meta">${k.teto?`<span style="color:#c0392b">acima do teto de ${rs(RV_TETO)}</span>`:`teto ${rs(RV_TETO)}`} · pedido original ${rs(k.pedidoOrig)}</span></div>
+      <div class="metric" style="box-shadow:inset 0 0 0 2px var(--amarelo,#ffdb00)"><span>Excedente condicionado</span><strong>${rs(k.exced)}</strong><span class="meta">pago só com o volume extra · se paga com ${kg(k.kgNec)}</span></div>
+      <div class="metric"><span>Volume extra de híbrido</span><strong>${kg(k.extra)} de ${kg(k.meta)}</strong><span class="meta">${k.kgAtual==null?"sem dado do CRM":`hoje ${kg(k.kgAtual)} · base ${kg(x.kg_base)}`}</span><div class="exc-bar"><i style="width:${Math.round(k.pct*100)}%"></i></div></div>
+      <div class="metric"><span>Excedente liberado</span><strong>${rs(k.liberado)}</strong><span class="meta">a Barenbrug paga hoje até ${rs(k.pagaHoje)}</span></div></div>
+     <p class="meta" style="margin:4px 0 0">O volume vem dos pedidos ganhos no CRM. A liberação vale só depois que o Financeiro confirmar que as notas extras foram faturadas e pagas.</p>
+     ${marg}
+     <h3 class="pgd-h" style="margin:16px 0 6px">Argumento</h3><textarea id="exc_arg" rows="7">${esc(x.argumento||"")}</textarea>
+     <h3 class="pgd-h" style="margin:16px 0 6px">Condições e contrapartidas <span class="meta">(uma por linha)</span></h3><textarea id="exc_ctr" rows="7">${esc((x.contrapartidas||[]).join("\n"))}</textarea>
+     <h3 class="pgd-h" style="margin:16px 0 6px">Números da proposta</h3>
+     <div class="dupla" style="grid-template-columns:repeat(auto-fit,minmax(190px,1fr))">
+      <div><label for="exc_tit">Título</label><input id="exc_tit" maxlength="120" value="${esc(x.titulo||"")}"></div>
+      <div><label for="exc_st">Situação</label><select id="exc_st">${EXC_ST.map(s=>`<option${s===(x.status||"Rascunho")?" selected":""}>${s}</option>`).join("")}</select></div>
+      ${f("exc_vp","Valor pedido pela revenda",x.valor_pedido,"R$")}${f("exc_vx","Valor proposto pela Barenbrug",x.valor_proposto,"R$")}
+      ${f("exc_pgd","PGD total com a proposta",x.pgd_pedido,"R$")}${f("exc_gi","IGDB gerado",x.gerado_igdb,"R$")}${f("exc_gb","Bônus gerado",x.gerado_bf,"R$")}
+      ${f("exc_kb","Híbrido já realizado (base)",x.kg_base,"kg")}${f("exc_ke","Meta extra de híbrido",x.kg_extra,"kg")}${f("exc_mk","Margem por kg do híbrido extra",x.margem_kg,"R$")}
+      <div><label for="exc_pz">Prazo da meta extra</label><input id="exc_pz" type="date" value="${esc(x.prazo||"")}"></div></div>
+     <div class="acoes" style="margin-top:10px"><button class="btn" data-a="exc-salvar" data-v="${x.id}">Salvar</button><span class="meta">${x.atualizado_em?"Atualizado em "+fmtDataHora(x.atualizado_em)+". ":""}A ação do PGD continua sendo aprovada no canal; ajuste lá o valor dela para o valor proposto.</span></div></section>`;})():"";
+  const nova=S.excNova?`<section class="bloco"><h2 class="sec">Nova exceção</h2><div class="dupla"><div><label for="exc_ncanal">Canal</label><select id="exc_ncanal">${E.C.slice().sort((a,b)=>String(a.nome).localeCompare(b.nome)).map(c=>`<option value="${c.id}">${esc(c.nome)}</option>`).join("")}</select></div><div><label for="exc_ntit">Título</label><input id="exc_ntit" maxlength="120" placeholder="Ex.: Área demonstrativa coinvestida"></div></div><div class="acoes" style="margin-top:8px"><button class="btn" data-a="exc-criar">Criar</button><button class="btn sec" data-a="exc-nova">Cancelar</button></div></section>`:"";
+  return `<div><h1 class="titulo">Exceções do PGD</h1><p class="sub">Propostas para quando um canal pede mais do que gerou. A exceção é condicionada a volume extra de híbrido: o que passa do IGDB e do bônus gerados só é pago se o volume vier. Visível só para administradores; as revendas não veem esta aba.</p></div>
+  ${regras}
+  <section class="bloco"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><h2 class="sec" style="margin:0">Propostas (${E.L.length})</h2><button class="btn" data-a="exc-nova">+ Nova exceção</button></div>
+   ${E.L.length?`<div class="exc-lista">${E.L.map(card).join("")}</div>`:`<div class="vazio">Nenhuma exceção registrada.</div>`}</section>
+  ${nova}${det}`;}
 /* ===== Conecta Revendas · Reembolso do saldo (NF da revenda, aprovacao e pagamento pela Barenbrug) ===== */
 const RB_ST={"Enviado":["Enviado","azul"],"Em análise":["Em análise","amarelo"],"Correção":["Correção pedida","vermelho"],"Aprovado":["Aprovado","verde"],"Recusado":["Não aprovado","vermelho"],"Pago":["Pago","verde"],"Cancelado":["Cancelado","cinza"]};
 const RB_MIMES=["application/pdf","image/jpeg","image/png","image/webp","text/xml","application/xml"];
@@ -9495,7 +9557,7 @@ function subnavRV(){
   add("Comece aqui",[["rv-apresentacao","Apresentação"],["rv-curso","Curso"],["rv-faq","Perguntas frequentes"]]);
   if(veBarenbrugRV()){
     add("Acompanhar",[["rv-painel","Painel do programa"],["rv-canais","Canais"],["rv-anos","Canais ano a ano"],veMetaRV()&&["rv-meta","Metas dos canais"],["rv-cal","Calendário"]]);
-    add("Validar e pagar",[ehMaster()&&["rv-validacao","Validação"],souMasterAdm()&&["rv-rentab","Rentabilidade por canal"],ehAdmin()&&["rv-reembolsos","Reembolsos"]]);
+    add("Validar e pagar",[ehMaster()&&["rv-validacao","Validação"],souMasterAdm()&&["rv-rentab","Rentabilidade por canal"],ehAdmin()&&["rv-reembolsos","Reembolsos"],ehAdmin()&&["rv-excecoes","Exceções do PGD"]]);
   }else if(ehRevenda()){
     add("Seu canal",[["rv-meucanal","Meu canal"],["rv-pecas","Peças do canal"],["rv-cal","Calendário"],temPerfil("Gestor de Revenda")&&!ehAdmin()&&["rv-reembolso","Reembolso"]]);
   }
@@ -16398,6 +16460,7 @@ function renderApp(){
   if(S.secao==="conecta-revendas"){
     if(ehSupply()){app.innerHTML=cabecalho()+subnavSimples("Estoque das revendas")+`<main class="largo">${vEstoqueSupply()}</main>`;return;}
     if((S.pag==="rv-validacao"&&!ehMaster())||(S.pag==="rv-rentab"&&!souMasterAdm()))S.pag="rv-painel";
+    if(S.pag==="rv-excecoes"){if(!ehAdmin())S.pag="rv-painel";else{app.innerHTML=cabecalho()+subnavRV()+`<main class="largo">${vRVExcecoes()}</main>`;return;}}
     if(S.pag==="rv-rentab"){app.innerHTML=cabecalho()+subnavRV()+`<main class="largo">${vRVRentab()}</main>`;return;}
     if(S.pag==="rv-nps"){if(!cnVeAba("conecta_rv"))S.pag="rv-apresentacao";else{app.innerHTML=cabecalho()+subnavRV()+`<main>${vCnNps("conecta_rv")}</main>`;return;}}
     if(S.pag==="rv-canais"||S.pag==="rv-canal"||S.pag==="rv-painel"||S.pag==="rv-validacao"){
@@ -16744,6 +16807,15 @@ if(a==="secao"){if(!secaoLiberada(v)){aviso("Conclua os cursos obrigatórios par
     if(ruim){aviso("Confira os números: use só dígitos e vírgula, sem campos vazios.");return;}b.disabled=true;
     const at=new Date().toISOString();const {error}=await sb.from("preco_modelo").update({premissas:P,atualizado_em:at,atualizado_por:S.profile.id}).eq("id","v1");
     if(error){b.disabled=false;aviso("Não foi possível salvar.");return;}S.preco.premissas=P;S.preco.atualizado_em=at;render();aviso("Premissas salvas. O modelo foi recalculado.");return;}
+  if(a==="exc-sel"){S.excSel=v||null;render();return;}
+  if(a==="exc-nova"){S.excNova=!S.excNova;render();return;}
+  if(a==="exc-reg-ed"){S.excRegEd=!S.excRegEd;render();return;}
+  if(a==="exc-reg-salvar"){if(!ehAdmin())return;const L=((document.getElementById("exc_reg")||{}).value||"").split("\n").map(t=>t.trim()).filter(Boolean);b.disabled=true;const {error}=await sb.from("pgd_excecao_cfg").upsert({id:"v1",regras:L,atualizado_em:new Date().toISOString(),atualizado_por:S.profile.id});if(error){b.disabled=false;aviso("Não foi possível salvar.");return;}S.exc.regras=L;S.excRegEd=false;render();aviso("Regras salvas.");return;}
+  if(a==="exc-criar"){if(!ehAdmin())return;const cid=(document.getElementById("exc_ncanal")||{}).value,t=((document.getElementById("exc_ntit")||{}).value||"").trim();if(!cid||!t){aviso("Escolha o canal e dê um título.");return;}b.disabled=true;const {data,error}=await sb.from("pgd_excecoes").insert({canal_id:cid,titulo:t,criado_por:S.profile.id,status:"Rascunho"}).select().single();if(error){b.disabled=false;aviso("Não foi possível criar.");return;}S.exc=null;S.excNova=false;S.excSel=data.id;render();return;}
+  if(a==="exc-salvar"){if(!ehAdmin())return;const g=id=>((document.getElementById(id)||{}).value||"").trim();const num=id=>{const t=g(id).replace(/\s|R\$/g,"");if(t==="")return null;const n=Number(t.includes(",")?t.replace(/\./g,"").replace(",","."):/^-?\d{1,3}(\.\d{3})+$/.test(t)?t.replace(/\./g,""):t);return isNaN(n)?NaN:n;};
+    const o={titulo:g("exc_tit")||"Exceção",status:g("exc_st"),valor_pedido:num("exc_vp"),valor_proposto:num("exc_vx"),pgd_pedido:num("exc_pgd"),gerado_igdb:num("exc_gi"),gerado_bf:num("exc_gb"),kg_base:num("exc_kb"),kg_extra:num("exc_ke"),margem_kg:num("exc_mk"),prazo:g("exc_pz")||null,argumento:g("exc_arg")||null,contrapartidas:g("exc_ctr").split("\n").map(t=>t.trim()).filter(Boolean),atualizado_em:new Date().toISOString(),atualizado_por:S.profile.id};
+    if(Object.values(o).some(x=>typeof x==="number"&&isNaN(x))){aviso("Confira os números: use só dígitos, vírgula e ponto.");return;}b.disabled=true;
+    const {error}=await sb.from("pgd_excecoes").update(o).eq("id",v);if(error){b.disabled=false;aviso("Não foi possível salvar.");return;}Object.assign(S.exc.L.find(x=>x.id===v),o);render();aviso("Exceção salva.");return;}
   if(a==="gm-sel"){S.gmSel=v||null;render();return;}
   if(a==="gm-salvar"){if(!souMasterAdm())return;const num=id=>{const t=((document.getElementById(id)||{}).value||"").replace(/\s|R\$/g,"");if(t==="")return null;const n=Number(t.includes(",")?t.replace(/\./g,"").replace(",","."):/^-?\d{1,3}(\.\d{3})+$/.test(t)?t.replace(/\./g,""):t);return isNaN(n)?NaN:n;};
     const o={canal_id:v,atualizado_em:new Date().toISOString(),atualizado_por:S.profile.id,obs:((document.getElementById("gm_obs")||{}).value||"").trim()||null};GM_CAMPOS.forEach(([k])=>o[k]=num("gm_"+k));const rp=num("gm_rep");o.rep_pct=rp==null?null:rp/100;
