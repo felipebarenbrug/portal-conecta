@@ -1455,6 +1455,7 @@ label.chk{display:flex;gap:8px;align-items:flex-start;font-weight:400;margin:4px
 .ag-h{border:2px solid var(--azul,#00a8e2);background:#fff;color:var(--preto,#1e1e1e);border-radius:10px;padding:10px 16px;font-weight:700;font-size:1rem;cursor:pointer;min-width:84px}.ag-h:hover{background:#e6f6fc}
 .ag-h-adm{cursor:default;display:inline-flex;gap:8px;align-items:center;padding:6px 10px;font-size:.95rem}.ag-h-adm .link{font-size:1.1rem;line-height:1}
 .isvm-t td,.isvm-t th{white-space:nowrap}.isvm-t td strong{display:block}.isvm-t .isvm-on,.isvm-sel td{background:#fff8d6}.isvm-tot td{border-top:2px solid var(--linha,#d8dde2);background:#f6f8fa}
+.rcv-b{display:grid;gap:12px}.rcv-video{width:100%;max-width:100%;aspect-ratio:16/9;background:#1e1e1e;border-radius:8px;display:block}.rcv-check{font-weight:700}
 </style>
 </head>
 <body>
@@ -7964,6 +7965,15 @@ function rcCadDocsHTML(c,modo){const docs=c.docs||{};const ed=modo==="rc"&&(c.st
       return `<div class="linha rcc-doc"><div style="min-width:0"><strong>${esc(t)}</strong> ${tg}${d&&d.path?`<span class="meta"><button class="link" data-a="rcc-abrir" data-v="${esc(d.path)}">${esc(d.nome||"arquivo")}</button> · ${fmtDataHora(d.em)}</span>`:""}${d&&d.obs?`<span class="meta" style="color:var(--vermelho)">${esc(d.obs)}</span>`:""}
         ${conf&&d&&d.path?`<div class="rcc-marca"><label class="check"><input type="radio" name="rcm_${k}" value="ok" ${d.st==="ok"?"checked":""}> ok</label><label class="check"><input type="radio" name="rcm_${k}" value="pendente" ${d.st==="pendente"?"checked":""}> pendente</label><input id="rcmo_${k}" placeholder="O que ajustar (aparece para o RC)" value="${esc(d.st==="pendente"&&d.obs||"")}" aria-label="Observação de ${esc(t)}" maxlength="300"></div>`:""}</div>
         ${ed?`<label class="btn sec pgd-up">${d&&d.path?"Trocar arquivo":"Enviar arquivo"}<input type="file" data-rcdoc="${k}" accept=".pdf,.jpg,.jpeg,.png,.webp,.heic"></label>`:""}</div>`;}).join("")}</div></section>`;}
+/* vídeo de boas-vindas do RC novo: aparece antes do cadastro até ele marcar que assistiu */
+const rcVideoPendente=()=>rcCadPendente()&&!(S.profile&&S.profile.video_rc_em)&&!S.verComo;
+function vRcVideo(){const ok=!!S.rcVideoOk;
+  return `<div><span class="rot">Conecta RC · primeiro acesso</span><h1 class="titulo">Bem-vindo ao Portal Conecta Barenbrug</h1><p class="sub">Antes de começar, assista a este vídeo de 5 minutos. Ele mostra o caminho do representante no portal: o cadastro e os documentos, a Academia de Híbridos, as Condições Comerciais, as negociações e a proposta, o LeadsBaren e como pedir ajuda.</p></div>
+  <section class="bloco rcv-b"><video class="rcv-video" src="video/rc-primeiro-acesso.mp4" poster="video/rc-primeiro-acesso.jpg" controls playsinline preload="metadata"></video>
+    <label class="check rcv-check"><input type="checkbox" data-rcvideo="1" ${ok?"checked":""}> Assisti ao vídeo e entendi os próximos passos</label>
+    <div class="acoes" style="margin:0"><button class="btn" data-a="rcv-seguir" ${ok?"":'aria-disabled="true"'}>Continuar para o meu cadastro</button></div>
+    ${ok?"":`<p class="meta" style="margin:0">Marque que assistiu para continuar.</p>`}</section>`;}
+document.addEventListener("change",ev=>{const t=ev.target;if(t&&t.dataset&&t.dataset.rcvideo){S.rcVideoOk=t.checked;render();}});
 function vRcCadastro(){
   const c=S.rcCadMeu;if(!c)return `<div class="carregando">Carregando…</div>`;
   if(!S.rcCadForm)S.rcCadForm=rcCadFichaForm(c.ficha||{},S.rcCadBancoMeu);const o=S.rcCadForm;const ed=c.status==="Aguardando ficha"||c.status==="Pendências";
@@ -16463,6 +16473,7 @@ function renderApp(){
   if(bloqueadoCurso()&&S.secao&&S.secao!=="academia"&&S.secao!=="mensagens"){const P=cursosPend();if(!secaoLiberada(S.secao)){const c=P[0]||CURSOS_OBRIG[0];S.secao=c[3];S.pag=c[4];}else if(PAGS_CURSO[S.secao]&&!PAGS_CURSO[S.secao].includes(S.pag))S.pag=PAGS_CURSO[S.secao][0];}
   if(S.pag==="perfil"){app.innerHTML=cabecalho()+`<main>${vPerfil()}</main>`;return;}
   if(temPerfil("RC")&&!ehAdmin()&&!S.demo){if(S.rcCadMeu===undefined){carregarRcCadMeu();app.innerHTML=cabecalho()+`<main><div class="carregando">Carregando…</div></main>`;return;}
+    if(rcVideoPendente()&&S.secao!=="mensagens"){app.innerHTML=cabecalho()+`<main>${vRcVideo()}</main>`;return;}
     if(rcCadPendente()&&S.secao!=="mensagens"){app.innerHTML=cabecalho()+`<main>${vRcCadastro()}</main>`;return;}}
   if(S.pag==="nps"){app.innerHTML=cabecalho()+`<main>${vNps()}</main>`;return;}
   if(S.pag==="seguranca"){if(!ehAdmin()){S.pag="hub";}else{app.innerHTML=cabecalho()+`<main>${vSeguranca()}</main>`;return;}}
@@ -17118,6 +17129,7 @@ if(a==="pj-fsub"){pjColeta();const F=S.pjEd.dados.fases,i=+v;if(i>0)[F[i-1],F[i]
     R.res=null;render();return;}
   if(a==="rent-cepea"){const R=rentEstado(),cp=S.rentCepea||{};if(v==="pa"&&cp.arroba)R.v.pa=String(cp.arroba).replace(".",",");if(v==="pbz"&&cp.bezerro)R.v.pbz=String(Math.round(cp.bezerro));if(v==="va"&&cp.bezerro)R.v.va=String(Math.round(cp.bezerro));render();return;}
   if(a==="rent-copiar"){const t=(document.getElementById("rent_arg")||{}).innerText||"";if(navigator.clipboard&&t)navigator.clipboard.writeText(t).then(()=>aviso("Argumento copiado."),()=>aviso("Selecione o texto e copie."));return;}
+  if(a==="rcv-seguir"){if(!S.rcVideoOk){aviso("Marque que assistiu ao vídeo para continuar.");return;}b.disabled=true;const em=new Date().toISOString();const {error}=await sb.from("profiles").update({video_rc_em:em}).eq("id",S.user.id);b.disabled=false;if(error){aviso("Não foi possível registrar. Tente de novo.");return;}S.profile.video_rc_em=em;window.scrollTo(0,0);render();return;}
   if(a==="duv-nova"){S.duvNova=v==="1";render();return;}
   if(a==="duv-filtro"){S.duvFiltro=v;render();return;}
   if(a==="duv-tema"){S.duvTema=v;render();return;}
