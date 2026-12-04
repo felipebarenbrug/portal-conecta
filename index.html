@@ -1455,7 +1455,7 @@ label.chk{display:flex;gap:8px;align-items:flex-start;font-weight:400;margin:4px
 .ag-h{border:2px solid var(--azul,#00a8e2);background:#fff;color:var(--preto,#1e1e1e);border-radius:10px;padding:10px 16px;font-weight:700;font-size:1rem;cursor:pointer;min-width:84px}.ag-h:hover{background:#e6f6fc}
 .ag-h-adm{cursor:default;display:inline-flex;gap:8px;align-items:center;padding:6px 10px;font-size:.95rem}.ag-h-adm .link{font-size:1.1rem;line-height:1}
 .isvm-t td,.isvm-t th{white-space:nowrap}.isvm-t td strong{display:block}.isvm-t .isvm-on,.isvm-sel td{background:#fff8d6}.isvm-tot td{border-top:2px solid var(--linha,#d8dde2);background:#f6f8fa}
-.rcv-b{display:grid;gap:12px}.rcv-video{width:100%;max-width:100%;aspect-ratio:16/9;background:#1e1e1e;border-radius:8px;display:block}.rcv-check{font-weight:700}
+.rcv-lista{margin:0;padding-left:0;list-style:none;display:grid;gap:6px}.rcv-t{font-variant-numeric:tabular-nums;font-weight:700;margin-right:6px}.rcv-b{display:grid;gap:12px}.rcv-video{width:100%;max-width:100%;aspect-ratio:16/9;background:#1e1e1e;border-radius:8px;display:block}.rcv-check{font-weight:700}
 </style>
 </head>
 <body>
@@ -1980,7 +1980,7 @@ function cursosPend(){if(!S.profile||ehAdmin()||temPerfil("Financeiro")||ehSuppl
 function prazoCursoTxt(){const d=S.profile&&S.profile.acesso_desde?Date.parse(S.profile.acesso_desde):NaN;return isNaN(d)?"":new Date(d+PRAZO_CURSO_DIAS*86400000).toLocaleDateString("pt-BR");}
 function bloqueadoCurso(){return cursosPend().some(c=>{const d0=c[0]==="hibridos"&&HIB_ANTIGOS.every(id=>S.feitas.includes(id))?HIB_NOVOS_DESDE:CURSO_DESDE[c[0]];if(!d0)return diasDesdeAcesso()>PRAZO_CURSO_DIAS;return Math.min(diasDesdeAcesso(),Math.floor((Date.now()-Date.parse(d0))/86400000))>PRAZO_CURSO_DIAS;});}
 function secaoLiberada(v){if(!bloqueadoCurso())return true;if(v==="academia"||v==="mensagens")return true;return cursosPend().some(c=>c[3]===v);}
-const PAGS_CURSO={"conecta-rc":["rc-curso","rc-etapa"],"conecta-revendas":["rv-curso","rv-etapa"],"inside-sales":["is-playbook"]};
+const PAGS_CURSO={"conecta-rc":["rc-curso","rc-etapa","rc-tutorial"],"conecta-revendas":["rv-curso","rv-etapa"],"inside-sales":["is-playbook"]};
 function fmtDataHora(s){if(!s)return"nunca acessou";const d=new Date(s);if(isNaN(d))return"—";return d.toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"});}
 
 /* ---------- tour de onboarding ---------- */
@@ -2027,7 +2027,7 @@ function vTour(){
 }
 function paintTour(){let tl=document.getElementById("tourlayer");if(!tl){tl=document.createElement("div");tl.id="tourlayer";document.body.appendChild(tl);}tl.innerHTML=vTour();}
 
-const APP_VER="20261203230530";
+const APP_VER="20261204082958";
 async function sessaoConfere(){
   try{const {data}=await sb.auth.getSession();const id=data&&data.session&&data.session.user&&data.session.user.id;
     if(S.user&&id&&id!==S.user.id){aviso("Você entrou com outro usuário neste navegador. Esta aba vai recarregar; nada foi gravado.");setTimeout(()=>location.reload(),2500);return false;}
@@ -7967,6 +7967,11 @@ function rcCadDocsHTML(c,modo){const docs=c.docs||{};const ed=modo==="rc"&&(c.st
         ${ed?`<label class="btn sec pgd-up">${d&&d.path?"Trocar arquivo":"Enviar arquivo"}<input type="file" data-rcdoc="${k}" accept=".pdf,.jpg,.jpeg,.png,.webp,.heic"></label>`:""}</div>`;}).join("")}</div></section>`;}
 /* vídeo de boas-vindas do RC novo: aparece antes do cadastro até ele marcar que assistiu */
 const rcVideoPendente=()=>rcCadPendente()&&!(S.profile&&S.profile.video_rc_em)&&!S.verComo;
+function vRCTutorial(){
+  return `<div><span class="rot">Conecta RC · O programa</span><h1 class="titulo">Tutorial do portal</h1><p class="sub">Vídeo de 5 minutos com o caminho do representante no portal. Reveja sempre que precisar.</p></div>
+  <section class="bloco rcv-b"><video class="rcv-video" src="video/rc-primeiro-acesso.mp4" poster="video/rc-primeiro-acesso.jpg" controls playsinline preload="metadata"></video>
+  <h2 style="margin:4px 0 0">O que o vídeo mostra</h2>
+  <ol class="rcv-lista">${[["0:00","Cadastro de representante: ficha, documentos, conferência e contrato pela Clicksign"],["1:24","Tela inicial e cursos obrigatórios"],["1:38","Academia de Híbridos: módulos, provas e certificado"],["2:08","Conecta RC: apresentação e curso de integração"],["2:21","Condições Comerciais"],["2:35","Nova negociação, envio ao responsável e acompanhamento"],["3:32","Proposta em PDF para o cliente"],["3:48","LeadsBaren: Cotações e Prospecção"],["4:27","Fazer uma pergunta, Mensagens e avisos"]].map(([t,x])=>`<li><button class="link rcv-t" data-a="rcv-ir" data-v="${t}">${t}</button> ${x}</li>`).join("")}</ol></section>`;}
 function vRcVideo(){const ok=!!S.rcVideoOk;
   return `<div><span class="rot">Conecta RC · primeiro acesso</span><h1 class="titulo">Bem-vindo ao Portal Conecta Barenbrug</h1><p class="sub">Antes de começar, assista a este vídeo de 5 minutos. Ele mostra o caminho do representante no portal: o cadastro e os documentos, a Academia de Híbridos, as Condições Comerciais, as negociações e a proposta, o LeadsBaren e como pedir ajuda.</p></div>
   <section class="bloco rcv-b"><video class="rcv-video" src="video/rc-primeiro-acesso.mp4" poster="video/rc-primeiro-acesso.jpg" controls playsinline preload="metadata"></video>
@@ -8174,7 +8179,7 @@ function vRCEventos(){
   ${Object.keys(grp).length?Object.entries(grp).sort((a,b)=>b[1].length-a[1].length).map(([rc,xs])=>`<section class="bloco"><h2 class="sec">${esc(rc)} · ${xs.length}</h2><div class="lista">${xs.slice().sort((a,b)=>String(a.inicio||"9").localeCompare(String(b.inicio||"9"))).map(lin).join("")}</div></section>`).join(""):`<div class="vazio">Nenhum evento de RC${fs?" com este filtro":""}.</div>`}
   ${g?`<p class="meta" style="margin:10px 0 0">Para cadastrar um evento de RC, crie a ação em Ações de Marketing e preencha o campo RC envolvido. Ela aparece aqui automaticamente.</p>`:""}`;}
 function subnavRC(){
-  if(soCSRC())return navGrupos([["Gestão dos RCs",[["rc-cand","Candidatos a RC"],["rc-cadastros","Cadastro RCs"],["rc-perfis","Perfis dos RCs"],["rc-guia","Jornada do novo RC"],["rc-meus","RCs por comercial"],["rc-ranking","Ranking de vendas"],["rc-mapa","Mapa de vendas"],["rc-cobertura","Cobertura dos RCs"]]],["O programa",[["rc-apresentacao","Apresentação"],["rc-faq","Perguntas frequentes"]]]],"Conecta RC",k=>S.pag===k||(k==="rc-perfis"&&S.pag==="rc-perfil"));
+  if(soCSRC())return navGrupos([["Gestão dos RCs",[["rc-cand","Candidatos a RC"],["rc-cadastros","Cadastro RCs"],["rc-perfis","Perfis dos RCs"],["rc-guia","Jornada do novo RC"],["rc-meus","RCs por comercial"],["rc-ranking","Ranking de vendas"],["rc-mapa","Mapa de vendas"],["rc-cobertura","Cobertura dos RCs"]]],["O programa",[["rc-apresentacao","Apresentação"],["rc-tutorial","Tutorial do portal"],["rc-faq","Perguntas frequentes"]]]],"Conecta RC",k=>S.pag===k||(k==="rc-perfis"&&S.pag==="rc-perfil"));
   const g=[];const ger=[];
   if(veGuiaRC()){if(S.cand===undefined){S.cand=null;carregarCand();}const nv=(S.cand||[]).filter(x=>x.etapa==="novo").length;ger.push(["rc-cand","Candidatos a RC"+(nv?" · "+nv+(nv===1?" novo":" novos"):"")]);ger.push(["rc-guia","Jornada do novo RC"]);}
   if(veRcCadastros())ger.push(["rc-cadastros","Cadastro RCs"]);
@@ -8183,7 +8188,7 @@ function subnavRC(){
   if(vePainelRC()){ger.push(["rc-ranking","Ranking de vendas"]);ger.push(["rc-mapa",(ehAdmin()||temPerfil("Comercial Barenbrug"))?"Mapa de vendas":"Meu mapa"]);}
   if(ehAdmin()||temPerfil("Comercial Barenbrug")||temPerfil("Marketing"))ger.push(["rc-cobertura","Cobertura dos RCs"]);
   if(veRcEventos())ger.push(["rc-eventos","Eventos dos RCs"]);
-  const G=[["O programa",[["rc-apresentacao","Apresentação"],["rc-curso","Curso de integração"],["rc-faq","Perguntas frequentes"]]],
+  const G=[["O programa",[["rc-apresentacao","Apresentação"],["rc-tutorial","Tutorial do portal"],["rc-curso","Curso de integração"],["rc-faq","Perguntas frequentes"]]],
     ["Vender",[["rc-pedido","Negociações"],["rc-calc","Calculadora"]]],
     [veGuiaRC()?"Gestão dos RCs":"Resultados",ger],
     ["Sua opinião",cnVeAba("conecta_rc")?[["rc-nps","Avaliar o programa"]]:[]]];
@@ -16414,7 +16419,7 @@ function render(){window.__appIgual=false;renderApp();if(window.__appIgual){wind
 const COMERCIAIS_EXTRA=["Mayane Costa"];
 const ABAS_REG={"academia":[["trilha","Cursos"],["manejo","Guia de manejo"],["guias","Guias técnicos"],["yj","Yellow Jacket"],["posicionar","Onde posicionar"],["objecoes","Objeções do produtor"],["suporte","Capacidade de suporte"],["ranking","Ranking"],["faq","Perguntas e respostas"],["base","Base de conhecimento"],["apostilas","Apostilas de vendas"],["casos","Casos de sucesso"],["comunicar","Comunicação e encantamento"],["cert","Certificado"]],
   "inside-sales":IS_GRUPOS.flatMap(g=>g[1]).filter(([k])=>k!=="is-ger"),
-  "conecta-rc":[["rc-apresentacao","Apresentação"],["rc-meus","Meus RCs"],["rc-curso","Curso de integração"],["rc-pedido","Negociações"],["rc-faq","Perguntas frequentes"],["rc-calc","Calculadora"],["rc-ranking","Ranking de vendas"],["rc-cobertura","Cobertura dos RCs"],["rc-mapa","Mapa de vendas"]],
+  "conecta-rc":[["rc-apresentacao","Apresentação"],["rc-tutorial","Tutorial do portal"],["rc-meus","Meus RCs"],["rc-curso","Curso de integração"],["rc-pedido","Negociações"],["rc-faq","Perguntas frequentes"],["rc-calc","Calculadora"],["rc-ranking","Ranking de vendas"],["rc-cobertura","Cobertura dos RCs"],["rc-mapa","Mapa de vendas"]],
   "conecta-revendas":[["rv-apresentacao","Apresentação"],["rv-curso","Curso"],["rv-faq","Perguntas frequentes"],["rv-meucanal","Meu canal"],["rv-pecas","Peças do canal"],["rv-cal","Calendário"],["rv-reembolso","Reembolso"]],
   "leads":[["leads-inbound","Cotações (inbound)"],["leads-outbound","Prospecção (outbound)"]],
   "mercado":[["mercado-noticias","Notícias"],["mercado-boi","Arroba do boi"],["mercado-clima","Clima"]],
@@ -16435,7 +16440,7 @@ const inf=t=>t?`<button type="button" class="inf" data-inf="${esc(t)}" aria-labe
   window.addEventListener("scroll",fecha,true);window.addEventListener("resize",fecha);})();
 const ABA_DESC={
  trilha:"Cursos por cultivar com provas de certificação.",apostilas:"A apostila de vendas de cada híbrido em página, com o PDF para baixar.",comunicar:"Como falar do híbrido e o que enviar em cada momento, da primeira mensagem ao primeiro pastejo.",manejo:"Guia técnico de implantação e manejo dos híbridos.",ranking:"Ranking de quem concluiu os cursos e as provas.",faq:"Perguntas frequentes respondidas pelo time técnico.",base:"Materiais técnicos, estudos e vídeos por cultivar.",cert:"Certificado de conclusão do curso.",
- "rc-apresentacao":"Como funciona o programa de representação.","rc-curso":"Curso obrigatório de integração do RC.","rc-pedido":"Negociações: o RC envia, o responsável aprova e registra, crédito e proposta.","rc-credito":"O que o RC precisa saber para o pedido ser aprovado no crédito.","rc-faq":"Perguntas frequentes do RC sobre contrato, território e comissão.","rc-guia":"Passo a passo interno para cadastrar um novo RC.","rc-proposta":"Monta a proposta comercial para o produtor.","rc-calc":"Calcula a comissão do RC pelo tier.","rc-ranking":"Ranking de vendas de híbridos dos RCs.","rc-cobertura":"Mapa de sede e raio de atuação de cada RC.","rc-mapa":"Mapa das vendas do RC por cidade.",
+ "rc-apresentacao":"Como funciona o programa de representação.","rc-curso":"Curso obrigatório de integração do RC.","rc-tutorial":"Vídeo que mostra o caminho do RC no portal, do cadastro às negociações.","rc-pedido":"Negociações: o RC envia, o responsável aprova e registra, crédito e proposta.","rc-credito":"O que o RC precisa saber para o pedido ser aprovado no crédito.","rc-faq":"Perguntas frequentes do RC sobre contrato, território e comissão.","rc-guia":"Passo a passo interno para cadastrar um novo RC.","rc-proposta":"Monta a proposta comercial para o produtor.","rc-calc":"Calcula a comissão do RC pelo tier.","rc-ranking":"Ranking de vendas de híbridos dos RCs.","rc-cobertura":"Mapa de sede e raio de atuação de cada RC.","rc-mapa":"Mapa das vendas do RC por cidade.",
  "rv-meucanal":"Meta, compras, IGDB e PGD da revenda.","rv-pecas":"Artes exclusivas com o logo da revenda, para baixar.","rv-apresentacao":"Como funciona o Conecta Revendas.","rv-curso":"Curso do programa para a equipe da revenda.","rv-faq":"Dúvidas frequentes sobre regras, IGDB, bônus e reembolso.",
  "rv-solo":"Em desenvolvimento: solicitar a análise de solo dos clientes pelo portal.","rv-at":"Em desenvolvimento: gestão das ações de assistência técnica com as revendas.","rc-solo":"Em desenvolvimento: solicitar a análise de solo dos clientes pelo portal.",
  "leads-inbound":"Pedidos de cotação que chegaram pelo site e pelos anúncios.","leads-outbound":"Listas de prospecção ativa.",
@@ -16490,10 +16495,10 @@ function renderApp(){
     if((S.pag==="rc-ranking"||S.pag==="rc-mapa")&&!vePainelRC())S.pag="rc-apresentacao";
     if(S.pag==="rc-meus"&&!veMeusRC())S.pag="rc-apresentacao";
     if(S.pag==="rc-cadastros"&&!veRcCadastros())S.pag="rc-apresentacao";
-    if(soCSRC()){if(!["rc-cand","rc-cadastros","rc-perfis","rc-perfil","rc-guia","rc-meus","rc-ranking","rc-mapa","rc-cobertura","rc-apresentacao","rc-faq"].includes(S.pag)||(S.pag==="rc-apresentacao"&&!S._csRcIni))S.pag="rc-cadastros";S._csRcIni=1;}
+    if(soCSRC()){if(!["rc-cand","rc-cadastros","rc-perfis","rc-perfil","rc-guia","rc-meus","rc-ranking","rc-mapa","rc-cobertura","rc-apresentacao","rc-tutorial","rc-faq"].includes(S.pag)||(S.pag==="rc-apresentacao"&&!S._csRcIni))S.pag="rc-cadastros";S._csRcIni=1;}
     if((S.pag==="rc-perfis"||S.pag==="rc-perfil")&&!vePerfisRC())S.pag="rc-apresentacao";
     if(S.pag==="rc-eventos"&&!veRcEventos())S.pag="rc-apresentacao";
-    const corpo={"rc-eventos":vRCEventos,"rc-perfis":vRCPerfis,"rc-perfil":vRCPerfil,"rc-cadastros":vRCCadastros,"rc-apresentacao":vRCApresentacao,"rc-curso":vRCCurso,"rc-etapa":vRCEtapa,precos:vPrecos,"rc-ranking":vRCRanking,"rc-meus":vRCMeus,"rc-mapa":vRCMapa,"rc-cobertura":vRCCobertura,"rc-calc":vRCCalc,"rc-credito":vRCCredito,"rc-faq":vRCFaq,"rc-solo":()=>veEmBreve()?vEmDev("solo"):vRCApresentacao(),"rc-guia":vRCGuia,"rc-cand":vRCCand,"rc-pedido":vNegs,"rc-proposta":vNegs,"rc-nps":()=>vCnNps("conecta_rc")}[S.pag]||vRCApresentacao;
+    const corpo={"rc-eventos":vRCEventos,"rc-perfis":vRCPerfis,"rc-perfil":vRCPerfil,"rc-cadastros":vRCCadastros,"rc-apresentacao":vRCApresentacao,"rc-tutorial":vRCTutorial,"rc-curso":vRCCurso,"rc-etapa":vRCEtapa,precos:vPrecos,"rc-ranking":vRCRanking,"rc-meus":vRCMeus,"rc-mapa":vRCMapa,"rc-cobertura":vRCCobertura,"rc-calc":vRCCalc,"rc-credito":vRCCredito,"rc-faq":vRCFaq,"rc-solo":()=>veEmBreve()?vEmDev("solo"):vRCApresentacao(),"rc-guia":vRCGuia,"rc-cand":vRCCand,"rc-pedido":vNegs,"rc-proposta":vNegs,"rc-nps":()=>vCnNps("conecta_rc")}[S.pag]||vRCApresentacao;
     if(S.pag==="rc-nps"&&!cnVeAba("conecta_rc"))S.pag="rc-apresentacao";
     app.innerHTML=cabecalho()+subnavRC()+`<main${["rc-cand","rc-cadastros","rc-perfis","rc-perfil","rc-pedido","rc-proposta"].includes(S.pag)?' class="largo"':""}>${cnAviso("conecta_rc")}${corpo()}</main>`;
     if(S.pag==="rc-mapa"&&!RC_DEALS_CACHE){carregarRCMapa().then(render);}
@@ -17129,6 +17134,7 @@ if(a==="pj-fsub"){pjColeta();const F=S.pjEd.dados.fases,i=+v;if(i>0)[F[i-1],F[i]
     R.res=null;render();return;}
   if(a==="rent-cepea"){const R=rentEstado(),cp=S.rentCepea||{};if(v==="pa"&&cp.arroba)R.v.pa=String(cp.arroba).replace(".",",");if(v==="pbz"&&cp.bezerro)R.v.pbz=String(Math.round(cp.bezerro));if(v==="va"&&cp.bezerro)R.v.va=String(Math.round(cp.bezerro));render();return;}
   if(a==="rent-copiar"){const t=(document.getElementById("rent_arg")||{}).innerText||"";if(navigator.clipboard&&t)navigator.clipboard.writeText(t).then(()=>aviso("Argumento copiado."),()=>aviso("Selecione o texto e copie."));return;}
+  if(a==="rcv-ir"){const vd=document.querySelector(".rcv-video");if(vd){const [m,ss]=v.split(":").map(Number);vd.currentTime=m*60+ss;vd.play().catch(()=>{});vd.scrollIntoView({behavior:"smooth",block:"center"});}return;}
   if(a==="rcv-seguir"){if(!S.rcVideoOk){aviso("Marque que assistiu ao vídeo para continuar.");return;}b.disabled=true;const em=new Date().toISOString();const {error}=await sb.from("profiles").update({video_rc_em:em}).eq("id",S.user.id);b.disabled=false;if(error){aviso("Não foi possível registrar. Tente de novo.");return;}S.profile.video_rc_em=em;window.scrollTo(0,0);render();return;}
   if(a==="duv-nova"){S.duvNova=v==="1";render();return;}
   if(a==="duv-filtro"){S.duvFiltro=v;render();return;}
