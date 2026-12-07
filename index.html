@@ -2029,7 +2029,7 @@ function vTour(){
 }
 function paintTour(){let tl=document.getElementById("tourlayer");if(!tl){tl=document.createElement("div");tl.id="tourlayer";document.body.appendChild(tl);}tl.innerHTML=vTour();}
 
-const APP_VER="20261207173107";
+const APP_VER="20261207173911";
 async function sessaoConfere(){
   try{const {data}=await sb.auth.getSession();const id=data&&data.session&&data.session.user&&data.session.user.id;
     if(S.user&&id&&id!==S.user.id){aviso("Você entrou com outro usuário neste navegador. Esta aba vai recarregar; nada foi gravado.");setTimeout(()=>location.reload(),2500);return false;}
@@ -6725,7 +6725,7 @@ function vFichaForm(){const F=S.fv.ed;const d=F.dados||{};if(!d.rtc&&!F.id)d.rtc
      ${t==="Resultado da visita"?`<div class="fv-hist"><strong>Últimas visitas a este cliente</strong>${H.length?`<ul>${H.map(x=>`<li>${x.data_visita?fvBr(x.data_visita):"sem data"} · ${esc((x.dados||{}).res_contato||"")}${(x.dados||{}).propensao?` · propensão ${esc(x.dados.propensao)}`:""}${(x.dados||{}).res_coment?` · ${esc(String(x.dados.res_coment).slice(0,160))}`:""} <span class="meta">(${esc(x.autor_nome||"")})</span></li>`).join("")}</ul>`:`<p class="meta" style="margin:4px 0 0">Aparecem aqui sozinhas pelo CNPJ/CPF (ou pelo nome) quando houver fichas anteriores.</p>`}</div>`:""}</section>`).join("")}
    ${F.id&&F.validado_em?`<p class="meta">Validada por ${esc(F.validado_por||"")} em ${fvBr(F.validado_em)}.</p>`:""}
    <div class="acoes"><button class="btn" type="submit">${F.id?"Salvar alterações":"Salvar ficha"}</button><button class="btn sec" type="button" data-a="fv-fechar">Cancelar</button>${F.id&&ehAdmin()?`<button class="btn sec" type="button" data-a="fv-validar">${F.validado_em?"Desfazer validação":"Validar como gestor"}</button>`:""}${F.id?`<button class="link" type="button" data-a="fv-excluir" style="margin-left:auto;color:#b3261e">Excluir ficha</button>`:""}</div></form>`;}
-function vFichas(){S.fv=S.fv||{};if(S.fv.ed)return vFichaForm();
+function vFichas(){if(!souMasterAdm())return "";S.fv=S.fv||{};if(S.fv.ed)return vFichaForm();
   if(S.fv.lista===undefined){carregarFichas();return `<div class="carregando">Carregando as fichas…</div>`;}
   if(S.fv.lista===null)return `<div class="carregando">Carregando as fichas…</div>`;
   const q=(S.fv.q||"").toLowerCase(),quem=S.fv.quem||"";
@@ -6764,7 +6764,7 @@ async function fvAcao(a,v){
 function vMeuCRM(){
   if(ehSupply()){if(S.crmVista!=="fatmes")S.crmVista="fechfat";return `<div class="filtros" style="margin-bottom:4px"><button class="chip" data-a="crm-vista" data-v="fechfat" aria-pressed="${S.crmVista==="fechfat"}">Fechamento × faturamento</button><button class="chip" data-a="crm-vista" data-v="fatmes" aria-pressed="${S.crmVista==="fatmes"}">Faturado por mês</button></div>`+(S.crmVista==="fatmes"?vFatMes():vFechFat());}
   const m=S.crmVista==="mapa";
-  return `<div class="filtros" style="margin-bottom:4px"><button class="chip" data-a="crm-vista" data-v="painel" aria-pressed="${!m&&!["fechfat","recompra","visitas"].includes(S.crmVista)}">Painel</button><button class="chip" data-a="crm-vista" data-v="mapa" aria-pressed="${m}">Mapa</button><button class="chip" data-a="crm-vista" data-v="fechfat" aria-pressed="${S.crmVista==="fechfat"}">Fechamento × faturamento</button>${veRecompra()?`<button class="chip" data-a="crm-vista" data-v="recompra" aria-pressed="${S.crmVista==="recompra"}">Recompra</button>`:""}<button class="chip" data-a="crm-vista" data-v="visitas" aria-pressed="${S.crmVista==="visitas"}">Fichas de visita</button></div>`+(S.crmVista==="visitas"?vFichas():S.crmVista==="fechfat"?vFechFat():S.crmVista==="recompra"&&veRecompra()?vRecompra():m?vMapaGeo("crm"):vMeuCRMPainel());
+  return `<div class="filtros" style="margin-bottom:4px"><button class="chip" data-a="crm-vista" data-v="painel" aria-pressed="${!m&&!["fechfat","recompra","visitas"].includes(S.crmVista)}">Painel</button><button class="chip" data-a="crm-vista" data-v="mapa" aria-pressed="${m}">Mapa</button><button class="chip" data-a="crm-vista" data-v="fechfat" aria-pressed="${S.crmVista==="fechfat"}">Fechamento × faturamento</button>${veRecompra()?`<button class="chip" data-a="crm-vista" data-v="recompra" aria-pressed="${S.crmVista==="recompra"}">Recompra</button>`:""}${souMasterAdm()?`<button class="chip" data-a="crm-vista" data-v="visitas" aria-pressed="${S.crmVista==="visitas"}">Fichas de visita</button>`:""}</div>`+(S.crmVista==="visitas"&&souMasterAdm()?vFichas():S.crmVista==="fechfat"?vFechFat():S.crmVista==="recompra"&&veRecompra()?vRecompra():m?vMapaGeo("crm"):vMeuCRMPainel());
 }
 async function carregarCrmOrig(alvo){(S.crmOrig=S.crmOrig||{})[alvo]=null;let q=sb.from("crm_mapa").select("rep,st,kg_h,kg_c,rs,fat,cults").eq("st","V").gte("fat","2026-07-01").lte("fat","2027-06-30");
   if(/^IS: /.test(alvo))q=q.eq("dono","Inside Sales").eq("resp",alvo.slice(4));else q=q.eq("dono",alvo);
