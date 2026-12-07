@@ -1251,6 +1251,7 @@ body.prot-sel main input,body.prot-sel main textarea,body.prot-sel main select,b
 .rb-acoes{display:flex;gap:10px;flex-wrap:wrap;align-items:center;grid-column:1/-1}.rb-form{margin-top:8px}.rb-banco{margin-top:4px}
 .rb-hist summary{cursor:pointer;font-size:.85rem;margin-top:6px}.rb-hist ul{margin:6px 0 0;padding-left:18px;font-size:.85rem}.rb-hist li{margin-bottom:4px}
 label.chk{display:flex;gap:8px;align-items:flex-start;font-weight:400;margin:4px 0}
+.fv-form{display:grid;gap:4px;max-width:none}.fv-form .form-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))}.fv-sec{border-top:1px solid #e3e6ea;padding-top:10px;margin-top:6px}.fv-sec h3{margin:0 0 8px;font-size:1.02rem;color:var(--azul-esc,#00658F)}.fv-larga{grid-column:1/-1!important}.fv-t input{width:100%;min-width:90px;box-sizing:border-box}.fv-t th[scope=row]{text-align:left;font-weight:600}.fv-hist{background:#f5f7f9;border-radius:8px;padding:10px 12px;margin-top:10px}.fv-hist ul{margin:6px 0 0;padding-left:18px}
 .form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:10px 14px}.form-grid>div,.form-grid>fieldset{min-width:0;display:flex;flex-direction:column;gap:3px}.form-grid input:not([type=checkbox]),.form-grid select,.form-grid textarea{width:100%;box-sizing:border-box}.form-grid fieldset{border:1px solid #d7dbe0;border-radius:8px;padding:8px 12px}
 .cal-filtros{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:4px 0}.cal-sel-c{display:flex;gap:6px;align-items:center;font-size:.88rem}.cal-sel-c select{max-width:260px}
 .cal-mz th button.link{font-weight:600}.cal-mz th.cal-bf{background:rgba(0,0,0,.04)}.cal-mz td,.cal-mz th{padding:4px 6px;font-size:.82rem}.cal-mz tbody th{white-space:nowrap}
@@ -2028,7 +2029,7 @@ function vTour(){
 }
 function paintTour(){let tl=document.getElementById("tourlayer");if(!tl){tl=document.createElement("div");tl.id="tourlayer";document.body.appendChild(tl);}tl.innerHTML=vTour();}
 
-const APP_VER="20261204092617";
+const APP_VER="20261207113054";
 async function sessaoConfere(){
   try{const {data}=await sb.auth.getSession();const id=data&&data.session&&data.session.user&&data.session.user.id;
     if(S.user&&id&&id!==S.user.id){aviso("Você entrou com outro usuário neste navegador. Esta aba vai recarregar; nada foi gravado.");setTimeout(()=>location.reload(),2500);return false;}
@@ -6659,10 +6660,110 @@ function vEstoqueSupply(){
    <section class="bloco"><h2 class="sec">Total nas revendas</h2>${Object.keys(porCult).length?`<div class="metrics" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">${Object.entries(porCult).sort((a,b)=>b[1]-a[1]).map(([c,k])=>`<div class="metric"><span>${esc(c)}</span><strong>${kg(k)}</strong></div>`).join("")}</div>`:`<div class="vazio">Nenhuma revenda informou estoque ainda.</div>`}</section>
    ${L.length?`<section class="bloco"><h2 class="sec">Por revenda</h2><div class="tab"><table class="sim-t fin-t"><thead><tr><th>Revenda</th><th>Cultivar</th><th class="val">Estoque</th><th>Contagem</th></tr></thead><tbody>${L.map(c=>porCanal[c.id].sort((a,b)=>String(a.cultivar).localeCompare(String(b.cultivar))).map((e,i)=>`<tr><td>${i?"":`<strong>${esc(c.nome)}</strong>`}</td><td>${esc(e.cultivar||"")}</td><td class="val">${kg(e.quantidade_kg)}</td><td>${br(e.data)}${e.obs?` <span class="meta">· ${esc(e.obs)}</span>`:""}</td></tr>`).join("")).join("")}</tbody></table></div></section>`:""}
    ${sem.length?`<p class="meta">Sem estoque informado: ${sem.map(c=>esc(c.nome)).join(", ")}.</p>`:""}`;}
+/* Ficha de visita · geração de demanda (registro do time comercial). Campos da ficha em Excel do comercial. */
+const fvBr=x=>{if(!x)return"";const m=String(x).match(/^(\d{4})-(\d{2})-(\d{2})/);return m?`${m[3]}/${m[2]}/${m[1]}`:String(x);};
+const FV_SN=["Sim","Não"];
+const FV_SEC=[
+ ["Dados gerais",[
+  {k:"data_visita",l:"Data da visita *",t:"date"},{k:"data_cadastro",l:"Data do cadastro",t:"date"},{k:"rtc",l:"RTC"},
+  {k:"crm_atualizado",l:"CRM atualizado?",t:"sel",o:FV_SN},{k:"engajamento",l:"Engajamento",t:"sel",o:["Alto","Médio","Baixo"]},
+  {k:"relacionamento",l:"Relacionamento comercial",t:"dl",o:["Cliente ativo","Cliente inativo","Prospect","Primeira compra"]}]],
+ ["Cliente",[
+  {k:"nome",l:"Nome *",w:2},{k:"doc",l:"CNPJ/CPF"},{k:"fazenda",l:"Fazenda"},{k:"area_prop",l:"Área da propriedade (ha)",t:"num"},
+  {k:"endereco",l:"Endereço",w:2},{k:"municipio",l:"Município"},{k:"uf",l:"UF",t:"sel",o:["","AC","AL","AM","AP","BA","CE","DF","ES","GO","MA","MG","MS","MT","PA","PB","PE","PI","PR","RJ","RN","RO","RR","RS","SC","SE","SP","TO"]},
+  {k:"territorio",l:"Território"},{k:"cep",l:"CEP"},{k:"fone",l:"Fone"},
+  {k:"canal",l:"Canal de atendimento",t:"dl",o:["Direto Barenbrug","Revenda","RC de Campo","Inside Sales"]},{k:"classificacao",l:"Classificação do cliente",t:"dl",o:["A","B","C"]}]],
+ ["Contatos",[
+  {k:"c1_nome",l:"Contato 1 · nome"},{k:"c1_cargo",l:"Cargo"},{k:"c1_aniv",l:"Aniversário",ph:"dd/mm"},{k:"c1_email",l:"E-mail"},{k:"c1_cel",l:"Celular"},{k:"c1_fone",l:"Fone"},
+  {k:"c2_nome",l:"Contato 2 · nome"},{k:"c2_cargo",l:"Cargo"},{k:"c2_aniv",l:"Aniversário",ph:"dd/mm"},{k:"c2_email",l:"E-mail"},{k:"c2_cel",l:"Celular"},{k:"c2_fone",l:"Fone"},
+  {k:"msg_ok",l:"Deseja receber mensagens de eventos e promoções?",t:"sel",o:FV_SN,w:2},{k:"msg_canais",l:"Por qual canal",t:"chk",o:["E-mail","WhatsApp","Instagram"],w:2}]],
+ ["Objetivo e preparação",[
+  {k:"objetivos",l:"Objetivos da visita",t:"area",w:3},{k:"preparacao",l:"Preparação para a visita",t:"area",w:3},{k:"obs",l:"Observações",t:"area",w:3},
+  {k:"obj_alcancado",l:"Objetivo alcançado?",t:"sel",o:["Sim","Parcial","Não"]},{k:"obj_porque",l:"Por quê?",w:2}]],
+ ["Resultado da visita",[
+  {k:"acao",l:"Ação realizada",t:"dl",o:["Visita presencial","Dia de campo","Ligação","WhatsApp","Videochamada"]},{k:"res_contato",l:"Contato"},{k:"res_coment",l:"Comentários",t:"area",w:3},
+  {k:"oportunidades",l:"Oportunidades",t:"area",w:3},{k:"venda_perdida",l:"Venda perdida?",t:"sel",o:FV_SN},{k:"vp_volume",l:"Volume perdido (t)",t:"num"},
+  {k:"prox_acoes",l:"Ações para a próxima visita",t:"area",w:3},{k:"tarefas_ult",l:"Tarefas da última visita e status",t:"area",w:3}]],
+ ["Propensão de compra",[
+  {k:"hib",l:"Híbrido pretendido",t:"chk",o:["Sabiá","Cayana","Carcará","Mulato II","Mix de cobertura"],w:3},{k:"prop_volume",l:"Volume (kg)",t:"num"},{k:"prop_mes",l:"Mês previsto para a compra",t:"month"},
+  {k:"propensao",l:"Propensão",t:"sel",o:["Alta","Média","Baixa"]}]],
+ ["Client share Barenbrug",[],"cs"],
+ ["Dados de plantio",[
+  {k:"pl_atual",l:"Atualizados?",t:"sel",o:FV_SN},{k:"pl_safra",l:"Safra",t:"dl",o:["2025/2026","2026/2027","2027/2028"]},{k:"pl_area",l:"Total de área plantada (ha)",t:"num"},
+  {k:"pl_atividade",l:"Atividade rural",t:"dl",o:["Cria","Recria","Engorda","Ciclo completo","Leite","Agricultura e pecuária"]},{k:"pl_uso",l:"Planejamento de uso"},{k:"pl_hib",l:"Híbrido / mix"},
+  {k:"pl_sistema",l:"Sistema de produção",t:"dl",o:["Extensivo","Semi-intensivo","Intensivo","Integração lavoura-pecuária"]},{k:"pl_tec",l:"Tecnologia de plantio",t:"dl",o:["A lanço","Plantadeira","Aéreo","Sobressemeadura"]}]],
+ ["Pós-venda",[
+  {k:"pv_at",l:"Precisa de assistência técnica no campo?",t:"sel",o:FV_SN},{k:"pv_workshop",l:"Workshop de utilização de produtos?",t:"sel",o:FV_SN},{k:"pv_eventos",l:"Deseja participar de eventos Barenbrug?",t:"sel",o:FV_SN}]],
+ ["Dados financeiros",[
+  {k:"fin_pag",l:"Forma de pagamento mais usada",t:"dl",o:["À vista","Boleto 30/60/90","Safra","Cartão","Barter"]},{k:"fin_dif",l:"Dificuldade na aprovação de crédito",t:"sel",o:["Baixa","Média","Alta"]},{k:"fin_disp",l:"Disponibilidade de crédito",t:"sel",o:["Sim","Parcial","Não"]}]],
+ ["Vendas perdidas 2026/2027",[
+  {k:"vp_hist",l:"Cliente tem histórico de vendas perdidas?",t:"sel",o:FV_SN},{k:"vp_conc",l:"Concorrente"},
+  {k:"vp_comm",l:"Commodities (t)",t:"num"},{k:"vp_hibt",l:"Híbridos (t)",t:"num"},{k:"vp_mix",l:"Mix de cobertura (t)",t:"num"}]],
+ ["Histórico de vendas · faturamento × projeção (t)",[],"hist"]];
+const FV_CS=[["form","Formação de pastagem"],["ref","Reforma de pastagem"],["ilp","ILP / ILPF"]];
+const FV_SAF=["2025/2026","2026/2027","2027/2028"],FV_SEG=[["comm","Commodities"],["hib","Híbridos"],["mix","Mix de cobertura"]];
+function fvCampo(f,d){const v=d[f.k];const id="fv_"+f.k;const span=f.w?` style="grid-column:span ${f.w}"`:"";const val=v==null?"":esc(String(v));
+  if(f.t==="area")return `<div${span} class="fv-larga"><label for="${id}">${f.l}</label><textarea id="${id}" data-fv="${f.k}" rows="2">${val}</textarea></div>`;
+  if(f.t==="sel")return `<div${span}><label for="${id}">${f.l}</label><select id="${id}" data-fv="${f.k}">${(f.o[0]===""?f.o:["",...f.o]).map(o=>`<option value="${esc(o)}" ${String(v||"")===o?"selected":""}>${esc(o||"—")}</option>`).join("")}</select></div>`;
+  if(f.t==="chk"){const arr=Array.isArray(v)?v:[];return `<fieldset${span}><legend>${f.l}</legend><div style="display:flex;flex-wrap:wrap;gap:4px 14px">${f.o.map(o=>`<label class="check"><input type="checkbox" data-fvchk="${f.k}" value="${esc(o)}" ${arr.includes(o)?"checked":""}> ${esc(o)}</label>`).join("")}</div></fieldset>`;}
+  const tp=f.t==="date"?"date":f.t==="month"?"month":"text";const extra=f.t==="num"?' inputmode="decimal"':"";
+  const dl=f.t==="dl"?` list="dl_${f.k}"`:"";
+  return `<div${span}><label for="${id}">${f.l}</label><input id="${id}" type="${tp}" data-fv="${f.k}" value="${val}"${extra}${dl}${f.ph?` placeholder="${esc(f.ph)}"`:""}>${f.t==="dl"?`<datalist id="dl_${f.k}">${f.o.map(o=>`<option value="${esc(o)}">`).join("")}</datalist>`:""}</div>`;}
+const fvN=x=>{const n=parseFloat(String(x==null?"":x).replace(/\./g,"").replace(",","."));return isFinite(n)?n:0;};
+function fvCS(d){return `<div class="tab"><table class="sim-t fv-t"><thead><tr><th></th>${FV_CS.map(c=>`<th>${c[1]}</th>`).join("")}</tr></thead><tbody>
+  ${[["at","Área total (ha)"],["ab","Área Barenbrug (ha)"],["vo","Volume de outros (t)"]].map(([r,l])=>`<tr><th scope="row">${l}</th>${FV_CS.map(c=>`<td><input data-fv="cs_${c[0]}_${r}" inputmode="decimal" aria-label="${esc(l+" · "+c[1])}" value="${esc(String(d["cs_"+c[0]+"_"+r]||""))}"></td>`).join("")}</tr>`).join("")}
+  <tr><th scope="row">Client share Barenbrug</th>${FV_CS.map(c=>{const at=fvN(d["cs_"+c[0]+"_at"]),ab=fvN(d["cs_"+c[0]+"_ab"]);return `<td class="val" data-fvcs="${c[0]}">${at?Math.round(ab/at*100)+"%":"—"}</td>`;}).join("")}</tr></tbody></table></div><p class="meta" style="margin:4px 0 0">Client share = área Barenbrug ÷ área total, calculado sozinho.</p>`;}
+function fvHist(d){return `<div class="tab"><table class="sim-t fv-t"><thead><tr><th></th>${FV_SAF.map(s=>`<th>${s}</th>`).join("")}</tr></thead><tbody>${FV_SEG.map(([k,l])=>`<tr><th scope="row">${l}</th>${FV_SAF.map(s=>{const kk="h_"+k+"_"+s.slice(2,4)+s.slice(7,9);return `<td><input data-fv="${kk}" inputmode="decimal" aria-label="${esc(l+" · "+s)}" value="${esc(String(d[kk]||""))}"></td>`;}).join("")}</tr>`).join("")}</tbody></table></div>`;}
+async function carregarFichas(){S.fv=S.fv||{};S.fv.lista=null;try{const {data,error}=await sb.from("fichas_visita").select("id,autor,autor_nome,data_visita,cliente,doc,municipio,dados,validado_por,validado_em,criado_em,atualizado_em").order("data_visita",{ascending:false}).limit(2000);if(error)throw error;S.fv.lista=data||[];}catch(e){S.fv.lista=[];S.fv.erro="Não foi possível carregar as fichas."}render();}
+function fvHistCliente(d,id){const L=(S.fv&&S.fv.lista)||[];const doc=String(d.doc||"").replace(/\D/g,""),nm=String(d.nome||"").trim().toLowerCase();if(!doc&&!nm)return [];
+  return L.filter(x=>x.id!==id&&((doc&&String(x.doc||"").replace(/\D/g,"")===doc)||(!doc&&nm&&String(x.cliente||"").trim().toLowerCase()===nm))).slice(0,3);}
+function vFichaForm(){const F=S.fv.ed;const d=F.dados||{};if(!d.rtc&&!F.id)d.rtc=(S.profile&&S.profile.nome)||"";if(!d.data_cadastro&&!F.id)d.data_cadastro=new Date().toISOString().slice(0,10);
+  const H=fvHistCliente(d,F.id);
+  return `<form class="form-card fv-form" id="f-ficha"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center"><h2 class="sec" style="margin:0">${F.id?"Ficha de visita":"Nova ficha de visita"}</h2><span class="meta">Atendimento ao cliente · geração de demanda</span></div>
+   ${FV_SEC.map(([t,campos,esp])=>`<section class="fv-sec"><h3>${t}</h3>${esp==="cs"?fvCS(d):esp==="hist"?fvHist(d):`<div class="form-grid">${campos.map(f=>fvCampo(f,d)).join("")}</div>`}
+     ${t==="Resultado da visita"?`<div class="fv-hist"><strong>Últimas visitas a este cliente</strong>${H.length?`<ul>${H.map(x=>`<li>${x.data_visita?fvBr(x.data_visita):"sem data"} · ${esc((x.dados||{}).res_contato||"")}${(x.dados||{}).propensao?` · propensão ${esc(x.dados.propensao)}`:""}${(x.dados||{}).res_coment?` · ${esc(String(x.dados.res_coment).slice(0,160))}`:""} <span class="meta">(${esc(x.autor_nome||"")})</span></li>`).join("")}</ul>`:`<p class="meta" style="margin:4px 0 0">Aparecem aqui sozinhas pelo CNPJ/CPF (ou pelo nome) quando houver fichas anteriores.</p>`}</div>`:""}</section>`).join("")}
+   ${F.id&&F.validado_em?`<p class="meta">Validada por ${esc(F.validado_por||"")} em ${fvBr(F.validado_em)}.</p>`:""}
+   <div class="acoes"><button class="btn" type="submit">${F.id?"Salvar alterações":"Salvar ficha"}</button><button class="btn sec" type="button" data-a="fv-fechar">Cancelar</button>${F.id&&ehAdmin()?`<button class="btn sec" type="button" data-a="fv-validar">${F.validado_em?"Desfazer validação":"Validar como gestor"}</button>`:""}${F.id?`<button class="link" type="button" data-a="fv-excluir" style="margin-left:auto;color:#b3261e">Excluir ficha</button>`:""}</div></form>`;}
+function vFichas(){S.fv=S.fv||{};if(S.fv.ed)return vFichaForm();
+  if(S.fv.lista===undefined){carregarFichas();return `<div class="carregando">Carregando as fichas…</div>`;}
+  if(S.fv.lista===null)return `<div class="carregando">Carregando as fichas…</div>`;
+  const q=(S.fv.q||"").toLowerCase(),quem=S.fv.quem||"";
+  const autores=[...new Set(S.fv.lista.map(x=>x.autor_nome||""))].filter(Boolean).sort();
+  const L=S.fv.lista.filter(x=>(!quem||x.autor_nome===quem)&&(!q||[x.cliente,x.municipio,x.doc,(x.dados||{}).fazenda].join(" ").toLowerCase().includes(q)));
+  const d=x=>x.dados||{};
+  return `<section class="bloco"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><div><h2 class="sec" style="margin:0">Fichas de visita</h2><p class="meta" style="margin:2px 0 0">Registro das visitas de geração de demanda do time. ${ehAdmin()?"Você vê as fichas de todo o time.":"Você vê as suas fichas."}</p></div>
+   <div class="acoes" style="margin:0"><button class="btn" data-a="fv-nova">+ Nova ficha</button>${L.length?`<button class="btn sec" data-a="fv-excel">Baixar Excel</button>`:""}</div></div>
+   ${S.fv.erro?`<div class="is-alerta">${esc(S.fv.erro)}</div>`:""}
+   <div class="filtros" style="margin-top:10px"><input type="search" id="fv_q" placeholder="Buscar cliente, fazenda, município ou CNPJ" value="${esc(S.fv.q||"")}" style="min-width:min(100%,280px)">${ehAdmin()&&autores.length>1?`<select id="fv_quem" aria-label="Quem registrou"><option value="">Todo o time</option>${autores.map(a=>`<option ${a===quem?"selected":""}>${esc(a)}</option>`).join("")}</select>`:""}</div>
+   ${L.length?`<div class="tab"><table class="sim-t fin-t"><thead><tr><th>Data</th><th>Cliente</th><th>Município</th><th>RTC</th><th>Engajamento</th><th>Propensão</th><th>Híbrido pretendido</th><th>Objetivo</th><th></th></tr></thead><tbody>
+    ${L.map(x=>`<tr><td>${x.data_visita?fvBr(x.data_visita):"—"}</td><td><strong>${esc(x.cliente||"—")}</strong>${d(x).fazenda?`<span class="meta"> · ${esc(d(x).fazenda)}</span>`:""}</td><td>${esc(x.municipio||"")}${d(x).uf?"/"+esc(d(x).uf):""}</td><td>${esc(x.autor_nome||"")}</td><td>${esc(d(x).engajamento||"—")}</td><td>${esc(d(x).propensao||"—")}</td><td>${esc((d(x).hib||[]).join(", ")||"—")}</td><td>${esc(d(x).obj_alcancado||"—")}${x.validado_em?' <span class="meta">· validada</span>':""}</td><td><button class="link" data-a="fv-abrir" data-v="${x.id}">Abrir</button></td></tr>`).join("")}</tbody></table></div>`:`<div class="vazio">${S.fv.lista.length?"Nenhuma ficha com esse filtro.":"Nenhuma ficha registrada ainda. Clique em Nova ficha para registrar a primeira visita."}</div>`}</section>`;}
+function fvLer(f){const d={};f.querySelectorAll("[data-fv]").forEach(el=>{const v=el.value.trim();if(v!=="")d[el.dataset.fv]=v;});
+  f.querySelectorAll("[data-fvchk]").forEach(el=>{if(el.checked){(d[el.dataset.fvchk]=d[el.dataset.fvchk]||[]).push(el.value);}});return d;}
+document.addEventListener("input",ev=>{const t=ev.target;if(!t)return;
+  if(t.id==="fv_q"){S.fv.q=t.value;const p=t.selectionStart;render();const n=document.getElementById("fv_q");if(n){n.focus();try{n.setSelectionRange(p,p);}catch(e){}}return;}
+  if(t.dataset&&/^cs_(form|ref|ilp)_(at|ab)$/.test(t.dataset.fv||"")){const c=t.dataset.fv.split("_")[1];const f=t.closest("form");const at=fvN((f.querySelector(`[data-fv="cs_${c}_at"]`)||{}).value),ab=fvN((f.querySelector(`[data-fv="cs_${c}_ab"]`)||{}).value);const cel=f.querySelector(`[data-fvcs="${c}"]`);if(cel)cel.textContent=at?Math.round(ab/at*100)+"%":"—";}});
+document.addEventListener("change",ev=>{const t=ev.target;if(t&&t.id==="fv_quem"){S.fv.quem=t.value;render();}});
+document.addEventListener("submit",async ev=>{const f=ev.target;if(!f||f.id!=="f-ficha")return;ev.preventDefault();ev.stopImmediatePropagation();
+  const d=fvLer(f);if(!d.data_visita){aviso("Informe a data da visita.");return;}if(!d.nome){aviso("Informe o nome do cliente.");return;}
+  const r={dados:d,data_visita:d.data_visita,cliente:d.nome,doc:d.doc||null,municipio:d.municipio||null,atualizado_em:new Date().toISOString()};
+  const b=f.querySelector('button[type=submit]');b.disabled=true;
+  try{let res;if(S.fv.ed.id)res=await sb.from("fichas_visita").update(r).eq("id",S.fv.ed.id);else res=await sb.from("fichas_visita").insert({...r,autor:S.user.id,autor_nome:(S.profile&&S.profile.nome)||""});if(res.error)throw res.error;
+    aviso("Ficha salva.");S.fv.ed=null;await carregarFichas();window.scrollTo(0,0);}catch(e){b.disabled=false;aviso("Não foi possível salvar a ficha. Tente de novo.");}});
+async function fvAcao(a,v){
+  if(a==="fv-nova"){S.fv.ed={dados:{}};render();window.scrollTo(0,0);return true;}
+  if(a==="fv-abrir"){const x=(S.fv.lista||[]).find(z=>String(z.id)===String(v));if(x){S.fv.ed=JSON.parse(JSON.stringify(x));render();window.scrollTo(0,0);}return true;}
+  if(a==="fv-fechar"){S.fv.ed=null;render();return true;}
+  if(a==="fv-excluir"){if(!S.fv.conf){S.fv.conf=true;aviso("Clique de novo em Excluir ficha para confirmar.");setTimeout(()=>{S.fv.conf=false;},5000);return true;}S.fv.conf=false;const {error}=await sb.from("fichas_visita").delete().eq("id",S.fv.ed.id);if(error){aviso("Não foi possível excluir.");return true;}S.fv.ed=null;aviso("Ficha excluída.");await carregarFichas();return true;}
+  if(a==="fv-validar"){const des=!!S.fv.ed.validado_em;const r=des?{validado_por:null,validado_em:null}:{validado_por:(S.profile&&S.profile.nome)||"",validado_em:new Date().toISOString()};const {error}=await sb.from("fichas_visita").update(r).eq("id",S.fv.ed.id);if(error){aviso("Não foi possível validar.");return true;}Object.assign(S.fv.ed,r);aviso(des?"Validação desfeita.":"Ficha validada.");await carregarFichas();S.fv.ed=(S.fv.lista||[]).find(z=>z.id===S.fv.ed.id)||null;render();return true;}
+  if(a==="fv-excel"){await loLib();const campos=[];FV_SEC.forEach(([t,cs,esp])=>{if(esp==="cs")FV_CS.forEach(c=>[["at","área total (ha)"],["ab","área Barenbrug (ha)"],["vo","volume de outros (t)"]].forEach(([r,l])=>campos.push(["cs_"+c[0]+"_"+r,c[1]+" · "+l])));else if(esp==="hist")FV_SEG.forEach(([k,l])=>FV_SAF.forEach(s=>campos.push(["h_"+k+"_"+s.slice(2,4)+s.slice(7,9),"Histórico "+l+" "+s+" (t)"])));else cs.forEach(f=>campos.push([f.k,f.l.replace(" *","")]));});
+    const L=(S.fv.lista||[]).filter(x=>!S.fv.quem||x.autor_nome===S.fv.quem);
+    const rows=L.map(x=>{const o={"Registrada por":x.autor_nome||"","Validada por":x.validado_por||""};campos.forEach(([k,l])=>{const v=(x.dados||{})[k];o[l]=Array.isArray(v)?v.join(", "):v==null?"":v;});return o;});
+    const ws=XLSX.utils.json_to_sheet(rows);const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"Fichas de visita");XLSX.writeFile(wb,"Fichas_de_visita_"+new Date().toISOString().slice(0,10)+".xlsx");return true;}
+  return false;}
 function vMeuCRM(){
   if(ehSupply()){if(S.crmVista!=="fatmes")S.crmVista="fechfat";return `<div class="filtros" style="margin-bottom:4px"><button class="chip" data-a="crm-vista" data-v="fechfat" aria-pressed="${S.crmVista==="fechfat"}">Fechamento × faturamento</button><button class="chip" data-a="crm-vista" data-v="fatmes" aria-pressed="${S.crmVista==="fatmes"}">Faturado por mês</button></div>`+(S.crmVista==="fatmes"?vFatMes():vFechFat());}
   const m=S.crmVista==="mapa";
-  return `<div class="filtros" style="margin-bottom:4px"><button class="chip" data-a="crm-vista" data-v="painel" aria-pressed="${!m}">Painel</button><button class="chip" data-a="crm-vista" data-v="mapa" aria-pressed="${m}">Mapa</button><button class="chip" data-a="crm-vista" data-v="fechfat" aria-pressed="${S.crmVista==="fechfat"}">Fechamento × faturamento</button>${veRecompra()?`<button class="chip" data-a="crm-vista" data-v="recompra" aria-pressed="${S.crmVista==="recompra"}">Recompra</button>`:""}</div>`+(S.crmVista==="fechfat"?vFechFat():S.crmVista==="recompra"&&veRecompra()?vRecompra():m?vMapaGeo("crm"):vMeuCRMPainel());
+  return `<div class="filtros" style="margin-bottom:4px"><button class="chip" data-a="crm-vista" data-v="painel" aria-pressed="${!m&&!["fechfat","recompra","visitas"].includes(S.crmVista)}">Painel</button><button class="chip" data-a="crm-vista" data-v="mapa" aria-pressed="${m}">Mapa</button><button class="chip" data-a="crm-vista" data-v="fechfat" aria-pressed="${S.crmVista==="fechfat"}">Fechamento × faturamento</button>${veRecompra()?`<button class="chip" data-a="crm-vista" data-v="recompra" aria-pressed="${S.crmVista==="recompra"}">Recompra</button>`:""}<button class="chip" data-a="crm-vista" data-v="visitas" aria-pressed="${S.crmVista==="visitas"}">Fichas de visita</button></div>`+(S.crmVista==="visitas"?vFichas():S.crmVista==="fechfat"?vFechFat():S.crmVista==="recompra"&&veRecompra()?vRecompra():m?vMapaGeo("crm"):vMeuCRMPainel());
 }
 async function carregarCrmOrig(alvo){(S.crmOrig=S.crmOrig||{})[alvo]=null;let q=sb.from("crm_mapa").select("rep,st,kg_h,kg_c,rs,fat,cults").eq("st","V").gte("fat","2026-07-01").lte("fat","2027-06-30");
   if(/^IS: /.test(alvo))q=q.eq("dono","Inside Sales").eq("resp",alvo.slice(4));else q=q.eq("dono",alvo);
@@ -9943,7 +10044,7 @@ function avisoCRMPag(){
   if(sc==="conecta-rc")return pg==="rc-ranking"||pg==="rc-mapa"||pg==="rc-cobertura";
   if(sc==="conecta-revendas"){if((pg==="rv-canal"||pg==="rv-meucanal")&&(S.rvPub||{})[S.canalSel])return false;return /^rv-(painel|canais|canal|meucanal)$/.test(pg);}
   if(sc==="inside-sales")return !["is-func","is-csat","is-gd","is-imp","is-ger","is-hist","is-fluxo","is-playbook","is-formacao","is-perfil-time","is-desafio"].includes(pg);
-  if(sc==="meu-crm")return true;
+  if(sc==="meu-crm")return S.crmVista!=="visitas";
   if(sc==="financeiro")return pg!=="fin-premissas";
   if(sc==="inteligencia")return /^int-(vendas|rc|seg)$/.test(pg);
   return false;
@@ -16595,7 +16696,7 @@ function renderApp(){
   if(S.secao==="tabela-precos"){app.innerHTML=cabecalho()+subnavSimples("Condições Comerciais")+`<main>${vPrecos()}</main>`;return;}
   if(S.secao==="meu-crm"&&S.crmVista!=="fechfat"&&S.crmVista!=="fatmes"){regAcesso("Meu CRM · "+(S.crmVista||"painel"));}
   if(S.secao==="meu-crm"){
-    app.innerHTML=cabecalho()+subnavSimples("Meu CRM")+`<main class="largo"><div class="crm-aviso" role="note"><strong>Estes números vêm do CRM da RD Station e são estimativas.</strong> Podem ter diferenças e não substituem o ERP nem o BI dos relatórios de Pedidos, que são os dados oficiais. Antes de usar um número para decidir ou repassar, confira no ERP ou no BI.</div>${vMeuCRM()}</main>`;
+    app.innerHTML=cabecalho()+subnavSimples("Meu CRM")+`<main class="largo">${S.crmVista==="visitas"?"":`<div class="crm-aviso" role="note"><strong>Estes números vêm do CRM da RD Station e são estimativas.</strong> Podem ter diferenças e não substituem o ERP nem o BI dos relatórios de Pedidos, que são os dados oficiais. Antes de usar um número para decidir ou repassar, confira no ERP ou no BI.</div>`}${vMeuCRM()}</main>`;
     if(!S.crm&&!ehSupply()){carregarCRM().then(render);}
     if(S.crmVista==="mapa"&&!ehSupply())pedirMapa();
     return;
@@ -17115,6 +17216,7 @@ if(a==="pj-fsub"){pjColeta();const F=S.pjEd.dados.fases,i=+v;if(i>0)[F[i-1],F[i]
   if(a==="uv-modo"){S[b.dataset.k]=v;render();return;}
   if(a==="som-testar"){somSino(true);return;}
   if(a==="crm-vista"){S.crmVista=v;S.mapaPin=null;render();return;}
+  if(/^fv-/.test(a)){S.fv=S.fv||{};if(await fvAcao(a,v))return;}
   if(a==="ff"){const f=ffEstado();f[b.dataset.k]=v;S.ffMais=false;render();return;}
   if(a==="ff-mais"){S.ffMais=true;render();return;}
   
