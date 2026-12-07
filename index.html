@@ -2029,7 +2029,7 @@ function vTour(){
 }
 function paintTour(){let tl=document.getElementById("tourlayer");if(!tl){tl=document.createElement("div");tl.id="tourlayer";document.body.appendChild(tl);}tl.innerHTML=vTour();}
 
-const APP_VER="20261207132501";
+const APP_VER="20261207134126";
 async function sessaoConfere(){
   try{const {data}=await sb.auth.getSession();const id=data&&data.session&&data.session.user&&data.session.user.id;
     if(S.user&&id&&id!==S.user.id){aviso("Você entrou com outro usuário neste navegador. Esta aba vai recarregar; nada foi gravado.");setTimeout(()=>location.reload(),2500);return false;}
@@ -14402,6 +14402,7 @@ async function carregarMkCard(id){
 /* no quadro, o pedido agrupado aparece num cartão só, somando os eventos dele */
 const mkFilhasQ=a=>(S.mk||[]).filter(x=>x.mae_id===a.id&&mkConta(x));
 const mkCustoQ=a=>{const F=mkFilhasQ(a);return F.length?F.reduce((t,x)=>t+mkCusto(x),0):mkCusto(a);};
+const mkCustoVerba=a=>{const F=mkFilhasQ(a);return F.length?F.filter(mkVerbaMkt).reduce((t,x)=>t+mkCusto(x),0):(mkVerbaMkt(a)?mkCusto(a):0);};
 function mkCardHTML(a){
   const F=mkFilhasQ(a),dts=F.map(x=>x.inicio).filter(Boolean).sort();
   const n=(a.anexos||[]).length+(a.links||[]).length,capa=a.capa_path?mkUrl(a.capa_path):"";
@@ -14701,10 +14702,10 @@ document.addEventListener("click",async ev=>{const b=ev.target.closest&&ev.targe
   if(r.error||!r.data){b.disabled=false;aviso("Não foi possível lançar no PGD do canal.");return;}
   if(!a.pgd_id)await mkSalva(a.id,{pgd_id:r.data.id});S.canais=null;await carregarCanais();render();aviso(a.pgd_id?"PGD do canal atualizado.":"Lançada no PGD do canal.");},true);
 
-function mkBarraRegraHTML(L){L=L.filter(a=>mkVerbaMkt(a));const v=f=>L.filter(a=>mkConta(a)&&f(a)).reduce((t,a)=>t+mkCusto(a),0),n=f=>L.filter(a=>mkConta(a)&&f(a)).length;
+function mkBarraRegraHTML(L){const v=f=>L.filter(a=>mkConta(a)&&f(a)).reduce((t,a)=>t+mkCustoVerba(a),0),n=f=>L.filter(a=>mkConta(a)&&f(a)).length;
   const nao=a=>!MK_NA_VERBA.includes(a.status)&&mkFin(a)!=="Aprovada"&&mkFin(a)!=="Paga",sim=a=>!nao(a);
   return `<div class="mk-regra-barra" role="note"><div class="mk-rb nao"><strong>Não consome a verba</strong><span>Solicitada · Em análise · Pausada</span><span class="meta">${n(nao)} ${n(nao)===1?"ação":"ações"} · ${fmtK0(v(nao))} aguardando aprovação</span></div><div class="mk-rb sim"><strong>Consome a verba</strong><span>A fazer · Em andamento · Concluída</span><span class="meta">${n(sim)} ${n(sim)===1?"ação":"ações"} · ${fmtK0(v(sim))} aprovados</span></div></div>
-  <p class="meta" style="margin:4px 0 0">A ação passa a consumir a verba quando é aprovada e vai para A fazer. Bonificação em sementes não consome a verba: é só gerencial.</p>`;}
+  <p class="meta" style="margin:4px 0 0">A ação passa a consumir a verba quando é aprovada e vai para A fazer. Os valores aqui e nas colunas são só o que sai da verba de Marketing: realizado quando houver, senão previsto, e os encontros de um evento agrupado entram somados no cartão-mãe. Fica de fora o que é pago pela verba do canal ou por outro centro de custo e a bonificação em sementes, que é só gerencial.</p>`;}
 function vAcoesQuadro(){
   if(!S.mk)return `<div class="carregando">Carregando as ações…</div>`;
   const g=ehMkt(),busca=finNorm(S.mkBusca||""),ft=S.mkTipo||"Todos";
@@ -14733,9 +14734,9 @@ function vAcoesQuadro(){
   ${g&&frc&&frc!=="sem"?(()=>{const X=S.mk.filter(a=>!a.agrupador&&finNorm(a.rc_envolvido||"")===finNorm(frc)&&a.status!=="Recusada"&&a.status!=="Cancelada");const ped=X.reduce((t,a)=>t+(+a.verba_pedida||0),0);const an=X.filter(a=>a.status==="Em análise"||a.status==="Solicitada");const ap=X.filter(a=>!an.includes(a));const sAp=ap.reduce((t,a)=>t+mkCusto(a),0);
     return `<section class="bloco" style="margin:8px 0;box-shadow:inset 4px 0 0 var(--amarelo)"><h2 class="sec" style="margin:0 0 6px">${esc(frc)}: soma das ações com este RC envolvido</h2><div class="metrics" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))"><div class="metric"><span>Pedido pelo RC</span><strong>${fmtK0(ped)}</strong><span class="meta">${X.length} ${X.length===1?"ação":"ações"}</span></div><div class="metric"><span>Aprovado</span><strong>${fmtK0(sAp)}</strong><span class="meta">${ap.length} ${ap.length===1?"ação aprovada":"ações aprovadas"}</span></div><div class="metric"><span>Ainda em análise</span><strong>${an.length}</strong><span class="meta">${an.length?"somam "+fmtK0(an.reduce((t,a)=>t+(+a.verba_pedida||0),0))+" pedidos":"nada pendente"}</span></div></div><p class="meta" style="margin:6px 0 0">Aprovado é o valor previsto (ou realizado) de cada cartão que já saiu de Em análise. Canceladas e recusadas ficam fora da conta.</p></section>`;})():""}
   ${g?mkBarraRegraHTML(L):""}
-  <div class="mk-qw"><div class="mk-quadro">${cols.filter(st=>st!=="Concluída").map(st=>{const xs=L.filter(a=>a.status===st);const soma=xs.reduce((t,a)=>t+mkCustoQ(a),0);
+  <div class="mk-qw"><div class="mk-quadro">${cols.filter(st=>st!=="Concluída").map(st=>{const xs=L.filter(a=>a.status===st);const soma=xs.reduce((t,a)=>t+mkCustoVerba(a),0);
     return `<section class="mk-col" aria-label="${esc(st)}" data-mkdrop="${esc(st)}"><header><strong>${esc(st)}</strong><span class="meta">${xs.length}${g?" · "+fmtK0(soma):""}</span>${g&&st!=="Cancelada"?`<span class="mk-colv ${MK_NA_VERBA.includes(st)?"sim":"nao"}">${MK_NA_VERBA.includes(st)?"consome a verba":"não consome a verba"}</span>`:""}</header>${xs.map(mkCardHTML).join("")||`<div class="vazio" style="padding:12px">Nada aqui.</div>`}</section>`;}).join("")}</div>
-  ${(()=>{const xs=L.filter(a=>a.status==="Concluída").sort((a,b)=>String(b.fim||b.inicio||"").localeCompare(String(a.fim||a.inicio||"")));const soma=xs.reduce((t,a)=>t+mkCusto(a),0);
+  ${(()=>{const xs=L.filter(a=>a.status==="Concluída").sort((a,b)=>String(b.fim||b.inicio||"").localeCompare(String(a.fim||a.inicio||"")));const soma=xs.reduce((t,a)=>t+mkCustoVerba(a),0);
     return `<section class="mk-col mk-conc" aria-label="Concluída" data-mkdrop="Concluída"><header><strong>Concluída</strong><span class="meta">${xs.length}${g?" · "+fmtK0(soma):""}</span>${g?`<span class="mk-colv sim">consome a verba</span>`:""}</header>${xs.length?`<ul class="mk-cl">${xs.map(a=>`<li><button data-a="mk-abrir" data-v="${a.id}"><strong>${esc(a.titulo)}</strong><span class="meta">${esc([a.inicio?mkData(a.fim||a.inicio):"",a.responsavel_nome?String(a.responsavel_nome).split(" ")[0]:""].filter(Boolean).join(" · "))}${g?" · "+fmtK0(mkCusto(a)):""}</span></button></li>`).join("")}</ul>`:`<div class="vazio" style="padding:12px">Nada concluído ainda.</div>`}</section>`;})()}</div>`;
 }
 function mkFormHTML(a){
