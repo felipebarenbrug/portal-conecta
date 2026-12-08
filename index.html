@@ -2067,7 +2067,7 @@ function vTour(){
 }
 function paintTour(){let tl=document.getElementById("tourlayer");if(!tl){tl=document.createElement("div");tl.id="tourlayer";document.body.appendChild(tl);}tl.innerHTML=vTour();}
 
-const APP_VER="20261208083202";
+const APP_VER="20261208094134";
 async function sessaoConfere(){
   try{const {data}=await sb.auth.getSession();const id=data&&data.session&&data.session.user&&data.session.user.id;
     if(S.user&&id&&id!==S.user.id){aviso("Você entrou com outro usuário neste navegador. Esta aba vai recarregar; nada foi gravado.");setTimeout(()=>location.reload(),2500);return false;}
@@ -14892,7 +14892,7 @@ document.addEventListener("click",async ev=>{const b=ev.target.closest&&ev.targe
 document.addEventListener("submit",async ev=>{const f=ev.target;if(!f||!["f-mk-custo","f-mk-matriz","f-mk-res"].includes(f.id))return;ev.preventDefault();ev.stopImmediatePropagation();
   const a=(S.mk||[]).find(x=>x.id===S.mkSel);if(!a||!ehMkt())return;const val=id=>{const e=f.querySelector("#"+id);return e?e.value.trim():"";};const n=id=>{const t=val(id);return t===""?null:mkNum(t);};const i=id=>{const t=val(id).replace(/\D/g,"");return t===""?null:+t;};
   if(f.id==="f-mk-custo"){const prev=n("mc_prev")||0,real=n("mc_real")||0;if(!(prev>0||real>0)){aviso("Informe o valor previsto ou o realizado.");return;}
-    const L=[...mkLinhas(a),{id:Date.now().toString(36),cat:val("mc_cat"),desc:val("mc_desc"),prev,real}];const s=mkSomaL(L);await mkSalva(a.id,{custos:L,valor_prev:s.prev,valor_real:s.real},"Custo lançado.");return;}
+    const L=[...mkLinhas(a),{id:Date.now().toString(36),cat:val("mc_cat"),desc:val("mc_desc"),prev,real}];const s=mkSomaL(L);const pt={custos:L,valor_prev:s.prev,valor_real:s.real};if(a.fin==="Sem custo")pt.fin=MK_NA_VERBA.includes(a.status)?"Aprovada":"Provisionada";await mkSalva(a.id,pt,pt.fin?"Custo lançado. A ação deixou de ser sem custo e passou a contar na verba"+(pt.fin==="Aprovada"?".":" quando for aprovada."):"Custo lançado.");return;}
   if(f.id==="f-mk-matriz"){const o=mzLer(f);const aj=+val("mz_aj")||null;if(aj&&!val("mz_ajm")){aviso("Explique o motivo do ajuste da aderência.");return;}
     const m={...(a.matriz||{}),...o,penetracao:val("mz_pen"),modelo_venda:val("mz_vd"),fonte_verba:val("mz_fv"),decisao:val("mz_dec")||"Em avaliação",concorrencia:val("mz_conc"),ader_ajuste:aj,ader_motivo:aj?val("mz_ajm"):""};delete m.aderencia;if(!mkAderCalc(m)&&(a.matriz||{}).aderencia&&!aj)m.aderencia=a.matriz.aderencia;
     await mkSalva(a.id,{matriz:m},"Nota salva.");return;}
@@ -15182,7 +15182,7 @@ function vAcoesCard(){
       <span class="mk-doc"><select id="mk_dtipo" aria-label="Tipo de documento">${MK_DOC_TIPOS.map(o=>`<option>${o}</option>`).join("")}</select><label class="btn sec pgd-up">Anexar documento<input type="file" multiple data-mkup="${a.id}" data-mkdoc="1" accept="${MK_MIMES.join(",")},.heic,.heif,.pdf"></label></span></div>
       <form id="f-mk-link" class="mk-link"><input id="mk_lurl" type="url" placeholder="https://…" aria-label="Link" required><input id="mk_lnome" placeholder="Nome do link (opcional)" aria-label="Nome do link" maxlength="160"><button class="btn sec" type="submit">Adicionar link</button></form></div>
     <p class="meta">Fotos do evento (inclusive do iPhone) e documentos: contrato, comprovante de pagamento, nota fiscal, orçamento, apresentação. PDF, Word, Excel, PowerPoint ou imagem, até 15 MB por arquivo.</p></section>
-  ${a.agrupador?"":ehTarefa(a)?(mkTemCusto(a)?vMkCustos(a)+vMkFonte(a):""):vMkCustos(a)+vMkSementes(a)+vMkVitrines(a)+vMkFonte(a)}${mkChecklistHTML(a)}
+  ${a.agrupador?"":ehTarefa(a)?vMkCustos(a)+(mkTemCusto(a)?vMkFonte(a):""):vMkCustos(a)+vMkSementes(a)+vMkVitrines(a)+vMkFonte(a)}${mkChecklistHTML(a)}
   <section class="bloco"><h2 class="sec">Comentários</h2>
     ${S.mkCom==null?`<div class="carregando">Carregando…</div>`:S.mkCom.length?`<div class="mk-coms">${S.mkCom.map(c=>`<div class="mk-com"><div class="autor">${avatar(c.autor,c.autor_nome,32)}<div><strong>${esc(c.autor_nome||"")}</strong><span class="meta">${fmtDataHora(c.criado_em)}</span></div>${c.autor===S.user.id||g?`<span style="margin-left:auto;white-space:nowrap"><button class="link" data-a="mk-com-ed" data-v="${c.id}">editar</button> · <button class="link perigo" data-a="mk-com-del" data-v="${c.id}">apagar</button></span>`:""}</div>${S.mkComEd===c.id?`<form id="f-mk-com-ed" data-id="${c.id}" style="display:grid;gap:6px;margin-top:6px"><textarea id="mk_com_ed" rows="4" maxlength="4000">${esc(c.texto)}</textarea><div class="acoes" style="margin:0"><button class="btn" type="submit">Salvar</button><button class="btn sec" type="button" data-a="mk-com-ed" data-v="">Descartar</button></div></form>`:`<p style="white-space:pre-wrap">${esc(c.texto)}</p>${c.editado_em?`<span class="meta">editado em ${fmtDataHora(c.editado_em)}</span>`:""}`}</div>`).join("")}</div>`:`<div class="vazio">Sem comentários.</div>`}
     <form id="f-mk-com" class="form-card" style="margin-top:8px"><label for="mk_com">Novo comentário</label><textarea id="mk_com" rows="3" maxlength="4000" required></textarea><div class="acoes"><button class="btn" type="submit">Comentar</button></div></form></section>
