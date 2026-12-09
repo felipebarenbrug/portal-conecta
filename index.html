@@ -2068,7 +2068,7 @@ function vTour(){
 }
 function paintTour(){let tl=document.getElementById("tourlayer");if(!tl){tl=document.createElement("div");tl.id="tourlayer";document.body.appendChild(tl);}tl.innerHTML=vTour();}
 
-const APP_VER="20261209074721";
+const APP_VER="20261209080916";
 async function sessaoConfere(){
   try{const {data}=await sb.auth.getSession();const id=data&&data.session&&data.session.user&&data.session.user.id;
     if(S.user&&id&&id!==S.user.id){aviso("Você entrou com outro usuário neste navegador. Esta aba vai recarregar; nada foi gravado.");setTimeout(()=>location.reload(),2500);return false;}
@@ -8196,7 +8196,7 @@ function kbFezEntrevista(x){const h=(Array.isArray(x.hist)?x.hist:[]).filter(e=>
 function kbPodeCadRC(x){return !!x.email&&(ehAdmin()||kbFezEntrevista(x));}
 const kbDias=x=>{const d=x.etapa_em||x.atualizado_em||x.criado_em;return d?Math.max(0,Math.floor((Date.now()-new Date(d))/864e5)):0;};
 function kbCard(x){const s=jrScoreForm(x);const d=kbDias(x);const tel=String(x.telefone||"").replace(/\D/g,"");
-  const hoje=new Date().toISOString().slice(0,10);const cc=(S.candCad||{})[x.id]||null;const proxVelho=x.etapa==="contrato"&&x.prox_data&&x.etapa_em&&x.prox_data<String(x.etapa_em).slice(0,10);const atr=!proxVelho&&x.prox_data&&x.prox_data<hoje;
+  const hoje=new Date().toISOString().slice(0,10);const cc=(S.candCad||{})[x.id]||null;const proxVelho=x.etapa==="contrato"&&x.prox_data&&x.etapa_em&&x.prox_data<=String(x.etapa_em).slice(0,10);const atr=!proxVelho&&x.prox_data&&x.prox_data<hoje;
   const prox={novo:["contato","Registrei o contato"],contato:["agendada","Entrevista agendada"],agendada:["entrevista","Entrevista feita"],entrevista:["contrato","Levar para o cadastro"],contrato:cc&&cc.st==="Assinado"?["onboarding","Contrato assinado: levar para o onboarding"]:null}[x.etapa];
   return `<div class="kb-card${x.etapa==="novo"?" kb-novo":""}"><button class="link kb-nome" data-a="cand-ed" data-v="${x.id}" title="Abrir o perfil completo"><strong>${esc(x.nome)}</strong></button>
     <span class="meta">${esc([[x.cidade,x.uf].filter(Boolean).join("/"),x.empresa].filter(Boolean).join(" · "))}</span>
