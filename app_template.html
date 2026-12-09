@@ -8211,13 +8211,16 @@ function kbPerdaForm(x){return `<form class="form-card kb-perda" data-id="${x.id
 function kbFezEntrevista(x){const h=(Array.isArray(x.hist)?x.hist:[]).filter(e=>e&&e.e==="entrevista").pop();return !!(h&&S.profile&&h.por===S.profile.id);}
 function kbPodeCadRC(x){return !!x.email&&(ehAdmin()||kbFezEntrevista(x));}
 const kbDias=x=>{const d=x.etapa_em||x.atualizado_em||x.criado_em;return d?Math.max(0,Math.floor((Date.now()-new Date(d))/864e5)):0;};
+/* candidato que estava em "Não seguiram" e preencheu de novo a landing page (rc-lead grava em lp_extra.reentradas) */
+function kbVolta(x){const R=((x.lp_extra||{}).reentradas)||[];const r=R[R.length-1];if(!r)return "";const d=String(r.em||"").slice(0,10).split("-").reverse().join("/");
+  return `<div class="kb-volta" style="margin:4px 0;padding:6px 8px;border-radius:6px;background:rgba(0,168,226,.12);border-left:3px solid #00A8E2"><strong style="font-size:.85em">Voltou: reenviou a candidatura${d?" em "+esc(d):""}</strong>${r.motivo_anterior?`<span class="meta" style="display:block">Tinha saído por: ${esc(String(r.motivo_anterior).split(" · ")[0])}</span>`:""}${R.length>1?`<span class="meta" style="display:block">${R.length} reenvios</span>`:""}</div>`;}
 function kbCard(x){const s=jrScoreForm(x);const d=kbDias(x);const tel=String(x.telefone||"").replace(/\D/g,"");
   const hoje=new Date().toISOString().slice(0,10);const cc=(S.candCad||{})[x.id]||null;const proxVelho=x.etapa==="contrato"&&x.prox_data&&x.etapa_em&&x.prox_data<=String(x.etapa_em).slice(0,10);const atr=!proxVelho&&x.prox_data&&x.prox_data<hoje;
   const prox={novo:["contato","Registrei o contato"],contato:["agendada","Entrevista agendada"],agendada:["entrevista","Entrevista feita"],entrevista:["contrato","Levar para o cadastro"],contrato:cc&&cc.st==="Assinado"?["onboarding","Contrato assinado: levar para o onboarding"]:null}[x.etapa];
   return `<div class="kb-card${x.etapa==="novo"?" kb-novo":""}"><button class="link kb-nome" data-a="cand-ed" data-v="${x.id}" title="Abrir o perfil completo"><strong>${esc(x.nome)}</strong></button>
     <span class="meta">${esc([[x.cidade,x.uf].filter(Boolean).join("/"),x.empresa].filter(Boolean).join(" · "))}</span>
     ${x.telefone?`<span class="meta">${esc(x.telefone)}</span>`:""}${x.email?`<span class="meta">${esc(x.email)}</span>`:(!x.telefone&&x.contato?`<span class="meta">${esc(x.contato)}</span>`:"")}
-    ${jrSelo(x,s)}
+    ${kbVolta(x)}${jrSelo(x,s)}
     <div class="kb-nota">${jrFaixa(s)}${s.comp?"":`<span class="meta"> · ${["novo","contato","agendada"].includes(x.etapa)?"pré-nota":"falta o comportamental"}</span>`}</div>
     ${s.alertas.length?`<div class="kb-al">${esc(s.alertas.slice(0,2).join("; "))}${s.alertas.length>2?" e mais "+(s.alertas.length-2):""}</div>`:""}
     ${(()=>{const dt=v=>{const t=new Date(v);return t.toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit",year:"2-digit"})+" às "+t.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});};const ha=v=>Math.max(0,Math.floor((Date.now()-new Date(v))/864e5));const hz=n=>n===0?"hoje":n===1?"há 1 dia":"há "+n+" dias";
