@@ -2031,7 +2031,7 @@ function vTour(){
 }
 function paintTour(){let tl=document.getElementById("tourlayer");if(!tl){tl=document.createElement("div");tl.id="tourlayer";document.body.appendChild(tl);}tl.innerHTML=vTour();}
 
-const APP_VER="20261209132247";
+const APP_VER="20261209133339";
 async function sessaoConfere(){
   try{const {data}=await sb.auth.getSession();const id=data&&data.session&&data.session.user&&data.session.user.id;
     if(S.user&&id&&id!==S.user.id){aviso("Você entrou com outro usuário neste navegador. Esta aba vai recarregar; nada foi gravado.");setTimeout(()=>location.reload(),2500);return false;}
@@ -3426,7 +3426,22 @@ async function loLista(mais){
   const {data,error}=await sb.rpc("lead_out_lista",{p_uf:F.uf||null,p_perfil:F.perfil||null,p_sit:null,p_st:F.st==="Todos"?null:F.st,p_q:(F.q||"").trim()||null,p_lim:100,p_off:off,p_meus:F.meus==="1",p_desde:D[0],p_ate:D[1],p_crm:F.crm||null,p_tipo:F.tipo||null});
   if(error){S.loErro="Não foi possível carregar a prospecção.";return;}
   S.loRows=(mais?(S.loRows||[]):[]).concat(data||[]);S.loTotal=data&&data.length?+data[0].total:(mais?S.loTotal:0);
+  const ids=(data||[]).filter(x=>x.status==="Virou negociação").map(x=>x.id);if(ids.length){try{const r=await sb.rpc("lead_out_deals",{p_ids:ids});(r.data||[]).forEach(d=>{const x=S.loRows.find(y=>y.id===d.id);if(x)Object.assign(x,{crm_deal_id:d.crm_deal_id,crm_deal_em:d.crm_deal_em,crm_deal_por:d.crm_deal_por});});}catch(e){}}
 }
+/* quem abre negociação no CRM direto da Prospecção: perfil interno com responsável no CRM (RC e revenda seguem o fluxo próprio) */
+const LO_DONOS=["Laura","Maria Giulia","Thaís","Maria Eduarda","Mário Perassoli","Hygor Fátima","Brunno Vasconcelos","Emerson Netto","Gustavo Aguiar","Julielson Tuppan","Joaquim de Paula","Mayane Costa","Mayane","Felipe Piccoli","Felipe"];
+const loDono=()=>{const p=S.profile||{};const k=String(p.crm_dono||"").replace(/^IS:\s*/,"").trim();return !S.demo&&!temPerfil("RC")&&LO_DONOS.includes(k)?k:null;};
+function loNegHTML(l){const N=S.loNeg;if(!N||N.id!==l.id)return "";
+  if(N.fase==="checando")return `<div class="form-card lo-neg"><div class="carregando">Conferindo se este contato já tem negociação no CRM…</div></div>`;
+  const ex=(N.ex||[]).filter(x=>x.sit==="aberta");const ou=(N.ex||[]).filter(x=>x.sit!=="aberta");
+  return `<form class="form-card lo-neg" id="f-lo-neg" data-id="${l.id}" style="margin-top:8px"><strong>Abrir negociação no CRM</strong>
+    <p class="meta" style="margin:0">Funil de Vendas Barenbrug · etapa <strong>Prospecção</strong> · em nome de <strong>${esc(N.dono)}</strong>. O contato (nome, telefone e e-mail) entra na negociação, e os dados do lead ficam numa anotação.</p>
+    ${ex.length?`<div class="aviso-bloq" style="margin:4px 0"><strong>Este contato já tem negociação aberta no CRM.</strong>${ex.map(x=>`<span style="display:block">${esc(x.nome||"")}${x.responsavel?" · com "+esc(x.responsavel):""}${x.etapa?" · "+esc(x.etapa):""}${x.funil?" · "+esc(x.funil):""}</span>`).join("")}Combine com o responsável antes. Só crie outra se for uma negociação diferente.</div>`:`<span class="meta">Nenhuma negociação aberta encontrada para este contato.</span>`}
+    ${ou.length?`<span class="meta">Histórico no CRM: ${ou.map(x=>esc((x.nome||"")+" ("+x.sit+(x.responsavel?", "+x.responsavel:"")+")")).join("; ")}</span>`:""}
+    <div><label for="lon_nome">Nome da negociação</label><input id="lon_nome" maxlength="180" value="${esc([l.nome,[l.cidade,l.uf].filter(Boolean).join("/")].filter(Boolean).join(" · "))}"></div>
+    <div><label for="lon_obs">O que conversou</label><textarea id="lon_obs" rows="3" maxlength="900" placeholder="Interesse, área, cultivar, próximo passo…"></textarea></div>
+    ${ex.length?`<label class="check"><input type="checkbox" id="lon_forcar"> Já combinei: criar mesmo assim</label>`:""}
+    <div class="acoes"><button class="btn" type="submit" ${N.fase==="criando"?"disabled":""}>${N.fase==="criando"?"Criando…":"Criar no CRM, etapa Prospecção"}</button><button class="btn sec" type="button" data-a="lo-neg-so" data-v="${l.id}">Só marcar, sem criar no CRM</button><button class="btn sec" type="button" data-a="lo-neg-x">Cancelar</button></div></form>`;}
 async function carregarLeadOut(){
   if(S.loBusy)return;S.loBusy=true;S.loErro=null;
   try{const {data}=await sb.rpc("lead_out_resumo");S.loRes=data||{total:0,ufs:[],perfis:[]};}catch(e){S.loRes={total:0,ufs:[],perfis:[]};}
@@ -3512,10 +3527,12 @@ function vLeadsOut(){
       ${loInteresse(l)}
       ${l.crm_cruzado_em&&!l.crm_aberta&&!l.crm_venda?`<span class="meta"><strong>No CRM:</strong> sem negociação aberta e sem venda${l.motivo?" · última perda: "+esc(l.motivo):""}</span>`:l.motivo?`<span class="meta"><strong>Última perda no CRM:</strong> ${esc(l.motivo)}</span>`:""}
       ${l.atendido_por?`<span class="meta" style="color:var(--azul-escuro)"><strong>${esc(st)}</strong> por ${l.meu?"você":esc(l.atendido_por)} em ${dia(l.atendido_em)}</span>`:""}
+      ${l.crm_deal_id&&l.crm_deal_id!=="criando"?`<span class="meta" style="color:var(--azul-escuro)"><strong>Negociação no CRM:</strong> criada na etapa Prospecção${l.crm_deal_por?" por "+esc(l.crm_deal_por):""}${l.crm_deal_em?" em "+dia(l.crm_deal_em):""} · <a class="link" href="https://crm.rdstation.com/app/deals/${esc(l.crm_deal_id)}" target="_blank" rel="noopener">abrir no CRM</a></span>`:""}
       ${l.obs&&!v?`<span class="meta"><strong>Última anotação:</strong> ${esc(l.obs)}</span>`:""}
       ${v?`<span class="meta"><strong>Telefone / WhatsApp:</strong> ${v.telefone===undefined?"carregando…":tel(v.telefone)} · <strong>E-mail:</strong> ${v.email?esc(v.email):v.telefone===undefined?"":"não informado"}</span>
         <div style="display:grid;gap:6px;margin-top:6px"><span class="meta"><strong>Etiqueta:</strong> toque para trocar</span>
-        <div class="filtros">${LO_ST.filter(x=>x!=="Novo").map(x=>`<button class="chip" data-a="lo-status" data-v="${l.id}" data-st="${esc(x)}" aria-pressed="${st===x}">${esc(x)}</button>`).join("")}${st!=="Novo"?`<button class="chip" data-a="lo-status" data-v="${l.id}" data-st="Novo">Devolver para a fila</button>`:""}</div>
+        <div class="filtros">${LO_ST.filter(x=>x!=="Novo").map(x=>`<button class="chip" data-a="${x==="Virou negociação"&&loDono()&&!l.crm_deal_id?"lo-neg":"lo-status"}" data-v="${l.id}" data-st="${esc(x)}" aria-pressed="${st===x}">${esc(x)}</button>`).join("")}${st!=="Novo"?`<button class="chip" data-a="lo-status" data-v="${l.id}" data-st="Novo">Devolver para a fila</button>`:""}</div>
+        ${loNegHTML(l)}
         <textarea id="lo_obs_${l.id}" rows="2" maxlength="1000" placeholder="Anotação: o que conversou, quando retornar, interesse…"></textarea>
         <div><button class="btn sec" data-a="lo-status" data-v="${l.id}" data-st="${esc(st==="Novo"?"Prospectando":st)}" style="padding:8px 14px">Salvar anotação</button></div>
         ${N===undefined?"":N.length?`<div class="lo-notas">${N.map(n=>`<div><span class="meta">${new Date(n.em).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",year:"2-digit",hour:"2-digit",minute:"2-digit"})} · ${esc(n.nome||"")}${n.status?" · "+loTag(n.status):""}</span>${n.texto?`<div>${esc(n.texto)}</div>`:""}</div>`).join("")}</div>`:""}</div>`
@@ -17244,6 +17261,9 @@ if(a==="pj-fsub"){pjColeta();const F=S.pjEd.dados.fases,i=+v;if(i>0)[F[i-1],F[i]
   if(a==="lo-importar"){if(!ehMaster())return;const inp=document.getElementById("lo_arq"),pg=document.getElementById("lo_prog");const arq=inp&&inp.files&&inp.files[0];if(!arq){aviso("Escolha a planilha.");return;}b.disabled=true;try{const n=await loImportar(arq,pg);try{await sb.rpc("lo_aplicar_crm");}catch(e){}S.loOk=false;S.loCfgAberto=true;aviso(n.toLocaleString("pt-BR")+" leads importados ou atualizados.");}catch(e){aviso(String(e.message||e));}b.disabled=false;render();return;}
   if(a==="lo-mais"){b.disabled=true;await loLista(true);render();return;}
   if(a==="lo-ver"){S.loVistos=S.loVistos||{};S.loVistos[v]={};render();try{const {data,error}=await sb.rpc("lead_out_contato",{p_id:+v});if(error)throw error;S.loVistos[v]=data||{telefone:null,email:null};const r=(S.loRows||[]).find(x=>String(x.id)===String(v));if(r&&(!r.status||r.status==="Novo")){r.status="Prospectando";r.atendido_por=S.profile.nome||"";r.meu=true;r.atendido_em=new Date().toISOString();}}catch(e){delete S.loVistos[v];aviso("Não foi possível abrir o contato.");}render();loCarregaNotas(v);return;}
+  if(a==="lo-neg"){S.loNeg={id:+v,fase:"checando"};render();try{const {data,error}=await sb.functions.invoke("lo-negocio",{body:{acao:"checar",id:+v}});if(error)throw error;if(data&&data.ja){const r=(S.loRows||[]).find(x=>x.id===+v);if(r)r.crm_deal_id=data.ja;S.loNeg=null;aviso("Este lead já virou negociação no CRM.");render();return;}S.loNeg={id:+v,fase:"pronto",dono:(data&&data.dono)||loDono(),ex:(data&&data.existentes)||[]};}catch(err){S.loNeg={id:+v,fase:"pronto",dono:loDono(),ex:[]};aviso("Não deu para conferir o CRM agora. Confira antes de criar.");}render();return;}
+  if(a==="lo-neg-x"){S.loNeg=null;render();return;}
+  if(a==="lo-neg-so"){S.loNeg=null;const o=document.getElementById("lon_obs");const {error}=await sb.rpc("lead_out_marcar",{p_id:+v,p_status:"Virou negociação",p_obs:o?o.value:null});if(error){aviso("Não foi possível gravar.");return;}const r=(S.loRows||[]).find(x=>x.id===+v);if(r){r.status="Virou negociação";r.atendido_por=S.profile.nome||"";r.atendido_em=new Date().toISOString();r.meu=true;}render();loCarregaNotas(v);aviso("Gravado: Virou negociação (sem criar no CRM).");return;}
   if(a==="lo-status"){const st=b.dataset.st;const o=document.getElementById("lo_obs_"+v);const {error}=await sb.rpc("lead_out_marcar",{p_id:+v,p_status:st,p_obs:o?o.value:null});if(error){aviso("Não foi possível gravar.");return;}const r=(S.loRows||[]).find(x=>String(x.id)===String(v));if(r){r.status=st;r.atendido_por=st==="Novo"?null:(S.profile.nome||"");r.atendido_em=st==="Novo"?null:new Date().toISOString();if(o&&o.value.trim())r.obs=o.value.trim();else if(st==="Novo")r.obs=null;r.meu=st!=="Novo";}render();loCarregaNotas(v);aviso(st==="Novo"?"Lead devolvido para a fila.":"Gravado: "+st+".");return;}
   if(a==="verusuario"){if(S.pag&&S.pag.startsWith("gestao-"))S.gtVolta=S.pag;abrirUsuario(v);}
   if(a==="msgexc-rm"){if(!ehAdmin())return;const {error}=await sb.from("msg_excecoes").delete().eq("id",v);if(error){aviso("Não foi possível remover.");return;}S.msgExc=(S.msgExc||[]).filter(x=>String(x.id)!==String(v));S.msgCont=undefined;S.msgVerRes=null;render();return;}
@@ -17412,6 +17432,13 @@ document.addEventListener("input",ev=>{
 });
 document.addEventListener("submit",async ev=>{
   const f=ev.target;ev.preventDefault();
+  if(f.id==="f-lo-neg"){const id=+f.dataset.id;const N=S.loNeg;if(!N||N.id!==id)return;const fc=f.querySelector("#lon_forcar");const ex=(N.ex||[]).some(x=>x.sit==="aberta");if(ex&&!(fc&&fc.checked)){aviso("Este contato já tem negociação aberta. Combine com o responsável e marque \"Já combinei\" para criar mesmo assim.");return;}
+    const nome=f.querySelector("#lon_nome").value.trim(),obs=f.querySelector("#lon_obs").value.trim();N.fase="criando";render();
+    try{const {data,error}=await sb.functions.invoke("lo-negocio",{body:{acao:"criar",id,nome,obs,forcar:!!(fc&&fc.checked)}});
+      if(error){let m="Não foi possível criar a negociação no CRM.";try{const bd=await error.context.json();if(bd&&bd.duplicado){S.loNeg={...N,fase:"pronto",ex:bd.duplicado};aviso("Apareceu uma negociação aberta para este contato. Confira antes de criar.");render();return;}if(bd&&bd.error)m=bd.error;}catch(_){}N.fase="pronto";aviso(m);render();return;}
+      const r=(S.loRows||[]).find(x=>x.id===id);if(r){Object.assign(r,{status:"Virou negociação",atendido_por:S.profile.nome||"",atendido_em:new Date().toISOString(),meu:true,crm_deal_id:data.deal_id,crm_deal_em:new Date().toISOString(),crm_deal_por:S.profile.nome||""});}
+      S.loNeg=null;render();loCarregaNotas(id);aviso("Negociação criada no CRM, etapa Prospecção, em nome de "+(data.dono||"você")+".");}
+    catch(e){N.fase="pronto";aviso("Não foi possível criar a negociação no CRM.");render();}return;}
   if(f.id==="f-fila-ss"){const at=S.fila&&S.fila.atual;if(!at)return;const mot=f.querySelector("#fs_mot").value,obs=f.querySelector("#fs_obs").value.trim();
     if(!mot||obs.length<5){aviso("Informe o motivo e o que aconteceu.");return;}
     const btn=f.querySelector("button[type=submit]");btn.disabled=true;
