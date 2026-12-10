@@ -2033,7 +2033,7 @@ function vTour(){
 }
 function paintTour(){let tl=document.getElementById("tourlayer");if(!tl){tl=document.createElement("div");tl.id="tourlayer";document.body.appendChild(tl);}tl.innerHTML=vTour();}
 
-const APP_VER="20261210100843";
+const APP_VER="20261210101229";
 async function sessaoConfere(){
   try{const {data}=await sb.auth.getSession();const id=data&&data.session&&data.session.user&&data.session.user.id;
     if(S.user&&id&&id!==S.user.id){aviso("Você entrou com outro usuário neste navegador. Esta aba vai recarregar; nada foi gravado.");setTimeout(()=>location.reload(),2500);return false;}
@@ -10238,12 +10238,19 @@ async function carregarRVComerciais(){if(S.rvComBusy)return;S.rvComBusy=true;
     S.rvComerciais=(data||[]).filter(p=>p.perfil==="Comercial Barenbrug"||(Array.isArray(p.perfis)&&p.perfis.includes("Comercial Barenbrug"))).map(p=>({id:p.id,nome:(p.nome||"").trim()||p.email}));}catch(e){S.rvComerciais=[];}
   S.rvComBusy=false;render();}
 const rvComNome=c=>{const p=(S.rvComerciais||[]).find(x=>x.id===c.comercial_id);return p?p.nome:(c.responsavel||"");};
+/* RC responsável do canal: campo do canal (nome do CRM) com o nome da pessoa do portal; sugestão pelo CRM para a Barenbrug */
+function rcSugCarregar(){S.rcSug=null;(async()=>{try{const {data}=await sb.rpc("canal_rc_sugestao");S.rcSug={};(data||[]).forEach(x=>{S.rcSug[x.canal_id]=x;});}catch(e){S.rcSug={};}render();})();}
+function rcCanalTxt(c){const k=c.rc_resp;if(!k){if(!veBarenbrugRV())return "";if(S.rcSug===undefined)rcSugCarregar();const sg=(S.rcSug||{})[c.id];return sg?` · RC responsável: <span title="Sugestão pelo CRM: confirme em Editar dados do canal">${esc(sg.rep)} (pelo CRM)</span>`:" · RC responsável: —";}
+  const N=S.rcNomes||(S.rcNomes={});if(N[k]===undefined){N[k]=null;(async()=>{try{const {data}=await sb.rpc("rc_nomes_crm",{p_crm:[k]});N[k]=(data&&data[0]&&data[0].nome)||"";}catch(e){N[k]="";}render();})();}
+  return ` · RC responsável: <strong>${N[k]?esc(N[k])+" · ":""}${esc(k)}</strong>`;}
 function vCanalEditor(c){
   return `<form class="form-card" id="f-canal"><h3 class="sec">Editar dados do canal</h3>
     <div class="dupla"><div><label>Tier</label><select id="c_tier">${["Blue","Yellow","Yellow Pro","Yellow Master"].map(t=>`<option ${c.tier===t?"selected":""}>${t}</option>`).join("")}</select></div>
       <div><label for="c_com">Comercial Barenbrug responsável</label>${S.rvComerciais==null?(carregarRVComerciais(),`<select id="c_com" disabled><option>Carregando…</option></select>`):`<select id="c_com"><option value="">— sem comercial vinculado —</option>${S.rvComerciais.map(p=>`<option value="${esc(p.id)}" ${c.comercial_id===p.id?"selected":""}>${esc(p.nome)}</option>`).join("")}</select>`}<span class="meta">Quem for escolhido vê esta revenda em Conecta Revendas. Uma revenda tem um comercial por vez.</span></div></div>
     <div><label for="c_resp">Nome do responsável exibido</label><input id="c_resp" value="${esc(c.responsavel||"")}" placeholder="Preenchido com o comercial escolhido"></div>
     <div><label>Responsável legal (contrato)</label><input id="c_legal" value="${esc(c.responsavel_legal||"")}"></div>
+    ${(()=>{if(S.rcSug===undefined)rcSugCarregar();const sg=(S.rcSug||{})[c.id];const ops=repsOpcoes(c.rc_resp||"");
+      return `<div><label for="c_rc">RC responsável pelo canal</label><select id="c_rc"><option value="">— sem RC —</option>${ops.map(o=>`<option value="${esc(o)}" ${c.rc_resp===o?"selected":""}>${esc(o)}</option>`).join("")}</select><span class="meta">Nome do representante como está no CRM.${sg?` Pelo CRM, as negociações deste canal estão com <strong>${esc(sg.rep)}</strong> (${sg.n}).`:""}</span></div>`;})()}
     <div class="dupla"><div><label>Meta de híbridos (kg)</label><input id="c_meta" type="number" value="${Number(c.meta_kg)||0}"></div>
       <div><label>Valor médio do kg (R$)</label><input id="c_valor" type="number" step="0.01" value="${Number(c.valor_kg)||0}"></div></div>
     <div><label class="chk"><input type="checkbox" id="c_mul" ${c.mulato_hibrido?"checked":""}> Ressalva: Mulato II conta como híbrido nesta revenda</label></div>
@@ -10545,7 +10552,7 @@ function vRVCanal(){
   <div class="cn-head">${(()=>{const ed=ehAdmin()||ehMkt();const ini=String(c.nome||"").split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join("").toUpperCase();return `<div class="ym-logo cn-logo" aria-hidden="true">${c.logo?`<img src="${esc(c.logo)}" alt="">`:`<span>${esc(ini)}</span>`}</div>`;})()}<div style="min-width:0"><span class="rot">Conecta Revendas · ${esc(c.tier||"")}</span><h1 class="titulo">${esc(c.nome)}</h1>
     <p class="sub" style="margin:0 0 4px">${c.instagram?`Instagram: <a class="ym-ig" href="https://www.instagram.com/${encodeURIComponent(c.instagram)}/" target="_blank" rel="noopener">@${esc(c.instagram)} ↗</a>`:"Instagram: não informado"}${ehAdmin()||ehMkt()?` · <button class="link" data-a="ym-editar" data-v="${c.id}">${S.ymEd===c.id?"Fechar":"Editar logo e Instagram"}</button>`:""}</p>
     ${(ehAdmin()||ehMkt())&&S.ymEd===c.id?`<div class="ym-ed" style="max-width:420px;margin:6px 0"><label class="btn sec" style="cursor:pointer;justify-self:start">Enviar logo<input type="file" accept="image/*" data-ymlogo="${c.id}" hidden></label><label for="ym_ig_${c.id}">Instagram</label><input id="ym_ig_${c.id}" placeholder="@perfil ou link" value="${esc(c.instagram?"@"+c.instagram:"")}"><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn" data-a="ym-salvar" data-v="${c.id}">Salvar</button>${c.logo?`<button class="btn sec" data-a="ym-tirar" data-v="${c.id}">Tirar logo</button>`:""}<button class="btn sec" data-a="ym-fechar">Fechar</button></div></div>`:""}
-    <p class="sub">Responsável legal: <strong>${esc(c.responsavel_legal||"— (do contrato)")}</strong> · Responsável Barenbrug: ${esc(c.responsavel||"—")}${m.r.atualizado_em?` · vendas atualizadas em ${fmtDataHora(m.r.atualizado_em)}`:""}</p></div></div>
+    <p class="sub">Responsável legal: <strong>${esc(c.responsavel_legal||"— (do contrato)")}</strong> · Responsável Barenbrug: ${esc(c.responsavel||"—")}${rcCanalTxt(c)}${m.r.atualizado_em?` · vendas atualizadas em ${fmtDataHora(m.r.atualizado_em)}`:""}</p></div></div>
   ${m.pub?"":avisoValoresRV()}
   ${c.mulato_hibrido&&(c.mulato_validado||veBarenbrugRV())?rvMulatoHTML(c,m):""}
   ${m.pub?vCanalValidado(c,m):vCanalCRM(c,m)}
@@ -17542,7 +17549,7 @@ document.addEventListener("submit",async ev=>{
     const elCom=f.querySelector("#c_com");const comId=elCom&&!elCom.disabled?(elCom.value||null):undefined;const comNome=comId?((S.rvComerciais||[]).find(x=>x.id===comId)||{}).nome:null;
     let respTxt=f.querySelector("#c_resp").value.trim();const cAnt=(S.canais||[]).find(x=>x.id===S.canalSel)||{};
     if(comId!==undefined&&comId!==cAnt.comercial_id&&comNome&&(!respTxt||respTxt===cAnt.responsavel))respTxt=comNome;
-    const dados={tier:f.querySelector("#c_tier").value,responsavel:respTxt,...(comId!==undefined?{comercial_id:comId}:{}),responsavel_legal:f.querySelector("#c_legal").value.trim(),meta_kg:+f.querySelector("#c_meta").value||0,valor_kg:+f.querySelector("#c_valor").value||0,mulato_hibrido:!!(f.querySelector("#c_mul")||{}).checked,mulato_validado:!!(f.querySelector("#c_mulv")||{}).checked,ressalva:((f.querySelector("#c_ress")||{}).value||"").trim()||null};
+    const dados={tier:f.querySelector("#c_tier").value,responsavel:respTxt,...(comId!==undefined?{comercial_id:comId}:{}),responsavel_legal:f.querySelector("#c_legal").value.trim(),...(f.querySelector("#c_rc")?{rc_resp:f.querySelector("#c_rc").value||null}:{}),meta_kg:+f.querySelector("#c_meta").value||0,valor_kg:+f.querySelector("#c_valor").value||0,mulato_hibrido:!!(f.querySelector("#c_mul")||{}).checked,mulato_validado:!!(f.querySelector("#c_mulv")||{}).checked,ressalva:((f.querySelector("#c_ress")||{}).value||"").trim()||null};
     const niTxt=((f.querySelector("#c_ni")||{}).value||"").trim(),niAnt=(((S.cni||{})[S.canalSel])||{}).nota||"";
     if(niTxt!==niAnt){const q=niTxt?sb.from("canal_nota_interna").upsert({canal_id:S.canalSel,nota:niTxt,atualizado_em:new Date().toISOString()},{onConflict:"canal_id"}):sb.from("canal_nota_interna").delete().eq("canal_id",S.canalSel);const {error:e2}=await q;if(e2){aviso("A nota interna não foi gravada.");}else{S.cni=S.cni||{};if(niTxt)S.cni[S.canalSel]={canal_id:S.canalSel,nota:niTxt};else delete S.cni[S.canalSel];}}
     const btn=f.querySelector("button[type=submit]");btn.disabled=true;btn.textContent="Salvando…";
