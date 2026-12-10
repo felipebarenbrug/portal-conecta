@@ -2033,7 +2033,7 @@ function vTour(){
 }
 function paintTour(){let tl=document.getElementById("tourlayer");if(!tl){tl=document.createElement("div");tl.id="tourlayer";document.body.appendChild(tl);}tl.innerHTML=vTour();}
 
-const APP_VER="20261210125018";
+const APP_VER="20261210131036";
 async function sessaoConfere(){
   try{const {data}=await sb.auth.getSession();const id=data&&data.session&&data.session.user&&data.session.user.id;
     if(S.user&&id&&id!==S.user.id){aviso("Você entrou com outro usuário neste navegador. Esta aba vai recarregar; nada foi gravado.");setTimeout(()=>location.reload(),2500);return false;}
@@ -2541,7 +2541,7 @@ const mpTxt=()=>(S.meusPts?Number(S.meusPts.pontos)||0:0).toLocaleString("pt-BR"
 function mpPerfilHTML(){mpCarregar();const P=S.meusPts;if(!P)return "";const R=S.rank&&S.rank.geral;const eu=R&&R.eu;
   return `<section class="cx" id="meus-pontos"><h2 class="sec">Meus pontos na Academia de Híbridos</h2><div class="metrics"><div class="metric"><span>Pontos</span><strong>${(+P.pontos||0).toLocaleString("pt-BR")}</strong><span class="meta">${P.provas} ${P.provas===1?"prova aprovada":"provas aprovadas"}</span></div><div class="metric"><span>Ranking</span><strong>${eu&&eu.pos?eu.pos+"º":"Fora do ranking"}</strong><span class="meta">${eu&&eu.pos?"de "+R.total:"quem é do Marketing não disputa o ranking"}</span></div></div>${cursoFeito()?`<p class="meta" style="margin:8px 0 0"><button class="link" data-a="mp-cert">Ver meu certificado</button></p>`:""}</section>`;}
 function vPerfil(){
-  return `<button class="voltar" data-a="inicio">‹ Início</button><div><h1 class="titulo">Meu perfil</h1><p class="sub">Mantenha seus dados atualizados. Os campos com <strong>*</strong> são obrigatórios. Seu perfil de acesso é <strong>${esc(S.perfil)}</strong>.</p><p class="so-mob" style="margin:8px 0 0"><button type="button" class="btn sec" data-a="sair">Sair do portal</button></p></div>
+  return `<button class="voltar" data-a="inicio">‹ Início</button><div><h1 class="titulo">Meu perfil</h1><p class="sub"><button class="link" data-a="privacidade">Privacidade: o que o portal registra sobre você</button></p><p class="sub">Mantenha seus dados atualizados. Os campos com <strong>*</strong> são obrigatórios. Seu perfil de acesso é <strong>${esc(S.perfil)}</strong>.</p><p class="so-mob" style="margin:8px 0 0"><button type="button" class="btn sec" data-a="sair">Sair do portal</button></p></div>
   ${S.demo||S.verComo?"":rcDocsPosRC(true)}
   ${S.demo?"":vProgPerfil()}
   ${S.demo?"":pushPerfilHTML()}
@@ -16740,10 +16740,47 @@ function barraApp(){let n=document.getElementById("barra-app");const app=documen
   const ag=()=>{if(!raf)raf=requestAnimationFrame(ajusta);};
   vv.addEventListener("resize",ag);vv.addEventListener("scroll",ag);window.addEventListener("scroll",ag,{passive:true});
   document.addEventListener("focusin",ag);document.addEventListener("focusout",()=>setTimeout(ag,250));window.addEventListener("orientationchange",()=>setTimeout(ag,400));})();
+/* ===== Privacidade: o que o Portal Conecta registra sobre a pessoa, e quem enxerga ===== */
+function privCarregar(){S.priv=null;(async()=>{try{const {data,error}=await sb.rpc("minha_privacidade");if(error)throw error;S.priv=data||{};}catch(e){S.priv={erro:true};}render();})();}
+function vPrivacidade(){if(S.priv===undefined&&!S.demo)privCarregar();const P=S.priv||{};const n=v=>(Number(v)||0).toLocaleString("pt-BR");
+  const sec=(t,h)=>`<section class="bloco"><h2 class="sec">${t}</h2>${h}</section>`;const li=L=>`<ul class="cond" style="display:grid;gap:8px">${L.map(x=>`<li>${x}</li>`).join("")}</ul>`;
+  const L=Array.isArray(P.leituras)?P.leituras:[];
+  return `<button class="voltar" data-a="inicio">‹ Início</button><div><h1 class="titulo">Privacidade</h1><p class="sub">O que o Portal Conecta grava sobre você, quem enxerga e o que não é gravado. Esta página descreve o que o portal faz hoje, não o que ele poderia fazer.</p></div>
+  ${sec("O que é registrado",li([
+   "<strong>Seu cadastro:</strong> nome, e-mail, telefone, perfil, cidade e o que você preenche em Meu perfil. Para RC e revenda, também a ficha, os documentos enviados e o contrato.",
+   "<strong>Quando você usa o portal:</strong> a data do último acesso e quantos minutos você passa em cada seção, por dia. Serve para o Marketing acompanhar se o portal está sendo usado e onde.",
+   "<strong>Algumas telas com dados de negócio:</strong> quando você abre a página de um canal, o painel do Inside Sales, o Meu CRM ou telas financeiras, fica gravado qual tela e quando.",
+   "<strong>Contato de lead:</strong> quando você clica para ver o telefone ou o e-mail de um lead, fica gravado quem viu e quando. É o que permite saber quem já falou com cada produtor.",
+   "<strong>O que você escreve e faz:</strong> mensagens, negociações, anotações, comentários, ações e PGD, respostas de pesquisa, provas e notas. Cada um com seu nome e a data. Alterações em PGD, ações e negociações ficam num histórico (quem mudou o quê, antes e depois), que ninguém apaga.",
+   "<strong>Avisos:</strong> se você abriu e se clicou em cada aviso do portal, e o envio dos e-mails.",
+   "<strong>Proteção de conteúdo:</strong> nas áreas protegidas, uma tentativa de print ou de copiar texto fica gravada com o tipo e a página.",
+   "<strong>Notificações no aparelho:</strong> para entregar as notificações, o portal guarda o endereço técnico do aparelho e a identificação do navegador, e se o portal foi instalado no celular ou no computador.",
+   "<strong>Entrada e segurança:</strong> o serviço de login registra data, hora e o endereço de internet (IP) de cada entrada, para segurança da conta e da verificação em duas etapas."]))}
+  ${sec("O que não é registrado",li([
+   "Onde você clica, o que você digita e não envia, ou por onde o mouse passa.",
+   "A localização do seu aparelho. O portal não pede nem usa o GPS.",
+   "Nenhum rastreador de publicidade ou de análise de terceiros. Para funcionar, o navegador busca algumas bibliotecas, a lista de cidades do IBGE e a verificação anti-robô do login em serviços externos; eles veem o acesso como em qualquer site, mas não recebem nada do seu cadastro."]))}
+  ${sec("Quem enxerga o quê",li([
+   "<strong>Você</strong> vê o seu cadastro, o que escreveu e os números da última seção desta página.",
+   "<strong>O Marketing Barenbrug (administradores do portal)</strong> vê, com nome: tempo de uso e telas abertas, avisos lidos, contatos de leads vistos, tentativas de print e cópia, notas das provas e respostas de pesquisa. É o que permite acompanhar a adoção do portal e dar suporte.",
+   "<strong>Seu responsável comercial</strong> (para RC) vê seu avanço nos cursos obrigatórios, suas negociações e é avisado quando você entra e conclui o onboarding.",
+   "<strong>Quem está online:</strong> o time Barenbrug vê quem está no portal naquele momento e em qual seção. Revendas e RCs veem só pessoas do próprio grupo, sem a seção.",
+   "<strong>Ver como:</strong> para dar suporte, um administrador pode ver o portal como você o vê. Nesse modo ele não altera nada, e o contato dos leads não é aberto nem registrado."]))}
+  ${sec("Suas conversas",`<p style="margin:0">As mensagens diretas aparecem só para as duas pessoas da conversa. A exceção é o <strong>administrador master</strong> do portal: ele pode ler uma conversa, por exemplo para apurar um problema. Ele só lê, não escreve nem apaga em nome de ninguém, e <strong>cada leitura fica gravada</strong>, com nome e data, e aparece logo abaixo para você.</p>
+   <h3 class="pgd-h" style="margin:10px 0 4px">Leituras das suas conversas</h3>${S.priv==null?`<div class="carregando">Carregando…</div>`:L.length?`<div class="lista">${L.map(x=>`<div class="linha"><div><strong>${esc(x.quem)}</strong> leu a sua conversa com ${esc(x.com)}<span class="meta">${fmtDataHora(x.em)}</span></div></div>`).join("")}</div>`:`<p class="meta" style="margin:0">Ninguém da administração abriu nenhuma conversa sua no último ano.</p>`}`)}
+  ${sec("Seus registros",P.erro?`<p class="meta">Não foi possível carregar agora.</p>`:S.priv==null?`<div class="carregando">Carregando…</div>`:`<div class="metrics" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
+   <div class="metric"><span>Uso nos últimos 30 dias</span><strong>${n(P.min30)} min</strong><span class="meta">em ${n(P.dias30)} ${+P.dias30===1?"dia":"dias"}</span></div>
+   <div class="metric"><span>Telas de negócio abertas</span><strong>${n(P.telas30)}</strong><span class="meta">últimos 30 dias</span></div>
+   <div class="metric"><span>Avisos abertos</span><strong>${n(P.avisos_lidos)}</strong></div>
+   <div class="metric"><span>Contatos de leads vistos</span><strong>${n(P.leads_vistos)}</strong></div>
+   <div class="metric"><span>Prints e cópias registrados</span><strong>${n(P.seg)}</strong></div>
+   <div class="metric"><span>Aparelhos com notificação</span><strong>${n(P.aparelhos)}</strong></div></div>
+   <p class="meta" style="margin:6px 0 0">Estes números vêm só das suas linhas no banco do portal.</p>`)}
+  ${sec("Seus dados e a LGPD",`<p style="margin:0">Os dados são usados para o funcionamento do portal e dos programas Conecta da Barenbrug. Para corrigir o seu cadastro, use Meu perfil. Para pedir uma cópia, a correção ou a exclusão dos seus dados, fale com o Marketing Barenbrug: ${mktContatosHTML()}.</p>`)}`;}
 function rodapeMkt(){
   const app=document.getElementById("app");if(!app||!S.user||!S.profile||app.querySelector(".acesso"))return;
   const f=document.createElement("footer");f.className="rodape-mkt";
-  f.innerHTML=`<div class="rodape-in permite-copia"><p><strong>Portal Conecta Barenbrug</strong> · ${PORTAL_TOM}. Uma iniciativa do Marketing Barenbrug.</p><p>Fale com o Marketing: ${mktContatosHTML()}</p><p>Perguntas técnicas: <strong>${esc(EMBAIXADOR.nome)}</strong>, embaixador técnico · <a class="link" href="mailto:${esc(EMBAIXADOR.email)}?subject=${encodeURIComponent("Pergunta técnica · Portal Conecta")}">${esc(EMBAIXADOR.email)}</a></p><p><button type="button" class="link" data-a="nps-abrir">Avaliar o portal</button> · <button type="button" class="link" data-a="priv-abrir">Aviso de privacidade</button></p>${ehAdmin()&&!S.demo?`<p>Administradores: <button type="button" class="link" data-a="seg-abrir">Segurança e proteção de dados</button></p>`:""}</div>`;
+  f.innerHTML=`<div class="rodape-in permite-copia"><p><strong>Portal Conecta Barenbrug</strong> · ${PORTAL_TOM}. Uma iniciativa do Marketing Barenbrug.</p><p>Fale com o Marketing: ${mktContatosHTML()} · <button class="link" data-a="privacidade">Privacidade: o que o portal registra sobre você</button></p><p>Perguntas técnicas: <strong>${esc(EMBAIXADOR.nome)}</strong>, embaixador técnico · <a class="link" href="mailto:${esc(EMBAIXADOR.email)}?subject=${encodeURIComponent("Pergunta técnica · Portal Conecta")}">${esc(EMBAIXADOR.email)}</a></p><p><button type="button" class="link" data-a="nps-abrir">Avaliar o portal</button> · <button type="button" class="link" data-a="priv-abrir">Aviso de privacidade</button></p>${ehAdmin()&&!S.demo?`<p>Administradores: <button type="button" class="link" data-a="seg-abrir">Segurança e proteção de dados</button></p>`:""}</div>`;
   app.append(f);
 }
 /* vídeo não reinicia: quando a tela tem um vídeo e o novo HTML é idêntico ao anterior, o DOM fica como está */
@@ -16816,6 +16853,7 @@ function renderApp(){
   if(pirDevo()&&!S.verComo){if(S.pirMeu===undefined){carregarPirMeu();app.innerHTML=`<div class="carregando">Carregando…</div>`;return;}if(S.pirMeu===false){app.innerHTML=vPirForm();return;}}
   if(bloqueadoCurso()&&S.secao&&S.secao!=="academia"&&S.secao!=="mensagens"){const P=cursosPend();if(!secaoLiberada(S.secao)){const c=P[0]||CURSOS_OBRIG[0];S.secao=c[3];S.pag=c[4];}else if(PAGS_CURSO[S.secao]&&!PAGS_CURSO[S.secao].includes(S.pag))S.pag=PAGS_CURSO[S.secao][0];}
   if(S.pag==="perfil"){app.innerHTML=cabecalho()+`<main>${vPerfil()}</main>`;return;}
+  if(S.pag==="privacidade"){app.innerHTML=cabecalho()+`<main>${vPrivacidade()}</main>`;return;}
   if(temPerfil("RC")&&!ehAdmin()&&!S.demo){if(S.rcCadMeu===undefined){carregarRcCadMeu();app.innerHTML=cabecalho()+`<main><div class="carregando">Carregando…</div></main>`;return;}
     if(rcVideoPendente()&&S.secao!=="mensagens"){app.innerHTML=cabecalho()+`<main>${vRcVideo()}</main>`;return;}
     if(rcCadPendente()&&S.secao!=="mensagens"){app.innerHTML=cabecalho()+`<main>${vRcCadastro()}</main>`;return;}}
@@ -17116,6 +17154,7 @@ if(a==="secao"){if(!secaoLiberada(v)){aviso("Conclua os cursos obrigatórios par
   if(a==="raci-f"){const F=S.raciF||(S.raciF={area:"",p:""});const i=v.indexOf(":");const k=v.slice(0,i),val=v.slice(i+1);F[k]=F[k]===val&&k==="area"?"":val;render();return;}
   if(a==="prog-ir"){if(v==="perfil-campo"){const el=document.getElementById("prog-dados");if(el)el.scrollIntoView({behavior:"smooth",block:"start"});return;}
     const [sc,pg]=v.split("|");if(sc==="academia"){S.secao="academia";S.pag="trilha";}else{S.secao=sc;S.pag=pg;}S.res=null;render();window.scrollTo(0,0);return;}
+  if(a==="privacidade"){S.secao=null;S.pag="privacidade";S.priv=undefined;render();window.scrollTo(0,0);return;}
   if(a==="perfil"){S.pag="perfil";S._erro=null;S.formAlvo="form";S.form={...S.profile};preloadCidades(S.perfil);render();window.scrollTo(0,0);}
   if(a==="curso-ir"){const c=CURSOS_OBRIG.find(x=>x[0]===v);if(c){S.secao=c[3];S.pag=c[4];render();window.scrollTo(0,0);}return;}
   if(a==="ise-ed"){if(!ehAdmin())return;S.insEd=v||null;S.insDel=null;S.pag="int-insumos-ed";render();window.scrollTo(0,0);return;}
