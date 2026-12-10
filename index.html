@@ -2033,7 +2033,7 @@ function vTour(){
 }
 function paintTour(){let tl=document.getElementById("tourlayer");if(!tl){tl=document.createElement("div");tl.id="tourlayer";document.body.appendChild(tl);}tl.innerHTML=vTour();}
 
-const APP_VER="20261210111843";
+const APP_VER="20261210112011";
 async function sessaoConfere(){
   try{const {data}=await sb.auth.getSession();const id=data&&data.session&&data.session.user&&data.session.user.id;
     if(S.user&&id&&id!==S.user.id){aviso("Você entrou com outro usuário neste navegador. Esta aba vai recarregar; nada foi gravado.");setTimeout(()=>location.reload(),2500);return false;}
@@ -3161,7 +3161,7 @@ function vCapSup(){const V=csEstado();const inp=(k,l,u,ex)=>`<div><label for="cs
     ${V.prem==="categoria"?`<label style="margin-top:6px">Aproveitamento da forragem acima do resíduo</label><div class="filtros" role="group" aria-label="Aproveitamento">${["50","60","70"].map(x=>`<button class="chip" data-a="cs-efic" data-v="${x}" aria-pressed="${String(V.efic)===x}">${x}%</button>`).join("")}</div><span class="meta">Parte da forragem medida que o animal efetivamente come; o resto é pisoteado, sujo ou rejeitado.</span>`:`<span class="meta">Oferta fixa de 6,6 kg de MS por 100 kg de peso vivo por dia, igual para todas as categorias.</span>`}
     <p class="meta cs-valid">Premissas de consumo e oferta em validação pelo time técnico da Barenbrug.</p></section></div>
   <div class="cs-res-w"><section class="bloco cs-res"><h2 class="sec">Resultado</h2><div id="cs-res">${csResHTML()}</div></section></div></div>
-  <section class="bloco"><details class="ps-met" open><summary><strong>Memória de cálculo e premissas</strong></summary><ul class="cond">
+  <section class="bloco"><details class="ps-met"><summary><strong>Memória de cálculo e premissas</strong></summary><ul class="cond">
    <li><strong>Massa verde (kg/ha)</strong> = média dos pontos (kg) ÷ área do quadro (m²) × 10.000. Com corte rente ao solo, multiplica por 0,5 (aproximação da planilha original; tende a superestimar a forragem disponível).</li>
    <li><strong>Matéria seca (%)</strong> = (peso final − tara) ÷ (peso fresco − tara) × 100.</li>
    <li><strong>Massa seca (kg de MS/ha)</strong> = massa verde × % MS. Com o corte na altura de saída, é a forragem disponível para o pastejo: o resíduo fica para a rebrota.</li>
@@ -3232,7 +3232,7 @@ function vRevisao(){if(!souRevisor())return vTrilha();if(S.rev===undefined||S.re
   const R=(S.rev||[]).filter(r=>r.parecer!=="certo").filter(r=>fv==="Todas"||r.versao===fv).filter(r=>fs==="todos"?true:fs==="pendentes"?r.status!=="conferido":r.status===fs);
   const chips=(a,sel,act)=>a.map(([k,n])=>`<button class="chip" data-a="${act}" data-v="${k}" aria-pressed="${sel===k}">${n}</button>`).join("");
   return `<div><span class="rot">Academia de Híbridos</span><h1 class="titulo">Painel da revisão técnica</h1><p class="sub">Tudo o que a equipe técnica apontou, por versão, e em que pé está cada correção.</p></div>
-  <details class="bloco rv-como" ${S.revComo===false?"":"open"}><summary><strong>Como revisar, passo a passo</strong></summary><ol class="pj-ol">
+  <details class="bloco rv-como"><summary><strong>Como revisar, passo a passo</strong></summary><ol class="pj-ol">
    <li>Abra o conteúdo na Academia: um curso, uma aula, um guia técnico ou uma página. No topo aparece a faixa <b>Modo revisor</b>.</li>
    <li>Confira em <b>O que você está revisando</b> se o item certo está escolhido. Num curso, você escolhe entre a aula aberta, o curso inteiro ou a prova.</li>
    <li>Marque <b>Certo</b>, <b>Corrigir</b> ou <b>Tirar</b>. Em Corrigir e Tirar, copie o trecho (ou diga o minuto do vídeo) e escreva como deve ficar. Um print ajuda.</li>
@@ -3491,7 +3491,7 @@ function loAdmin(){
     ${linhas.length>4?`<div class="lo-busca"><label class="sr" for="lo_q">Buscar entre quem já vê</label><input id="lo_q" type="search" autocomplete="off" placeholder="Buscar entre as ${linhas.length} pessoas liberadas (nome, perfil ou UF)" value="${esc(S.loQ||"")}"></div>`:""}
     <div class="lo-lista">${vis.map(linha).join("")||(linhas.length?`<div class="vazio">Ninguém com esse nome entre as pessoas liberadas.</div>`:`<div class="vazio">Ninguém liberado ainda.</div>`)}</div></div></div></details>`;
 }
-function loComo(){const ab=S.loComoAb!==false;
+function loComo(){const ab=S.loComoAb===true;
   return `<details class="nota-admin lo-como" ${ab?"open":""} data-locomo><summary><strong>De onde vem esta base e como prospectar</strong></summary>
   <div style="display:grid;gap:10px;margin-top:8px">
   <p style="margin:0">Esta é a base de contatos que procuraram a Barenbrug pela nossa estratégia digital desde 2021. Em algum momento, cada pessoa quis saber mais sobre os nossos híbridos: pediu um material, se cadastrou para receber conteúdo ou pediu atendimento comercial no site ou nas redes sociais. Para isso, ela deixou os dados num formulário, como o de atendimento comercial: <span class="permite-copia">materiais.barenbrug.com.br/atendimentocomercial</span>. No cadastro, ela autorizou receber contato e ligação comercial da Barenbrug.</p>
@@ -3668,7 +3668,7 @@ function vLeads(){
   ${ehAdmin()?vLeadRCsCfg():""}
   ${interno?vFilaPainel():""}
   ${!interno&&!minhas.length?`<section class="bloco"><div class="vazio">${daRevenda?"Sua revenda ainda não está habilitada para receber leads, ou não tem estados de atendimento definidos. Fale com a Barenbrug.":"Os leads do LeadsBaren são distribuídos às revendas do programa Conecta, por estado. Este perfil não recebe leads."}</div></section>`:`
-  <details class="lote" ${(F.uf!=="Todos"||F.st!=="Em aberto"||F.tp!=="Todos")?"open":""}><summary>Filtros · ${F.tp!=="Todos"?esc(F.tp)+" · ":""}${esc(F.st)}${F.uf!=="Todos"?" · "+esc(F.uf):""}</summary>
+  <details class="lote"><summary>Filtros · ${F.tp!=="Todos"?esc(F.tp)+" · ":""}${esc(F.st)}${F.uf!=="Todos"?" · "+esc(F.uf):""}</summary>
     <p class="meta" style="margin:10px 0 4px">Tipo de lead</p><div class="filtros">${chips("tp",["Todos","Pediu atendimento","Sem contato concluído"],F.tp)}</div>
     <p class="meta" style="margin:10px 0 4px">Situação</p><div class="filtros">${chips("st",["Em aberto","Novo","Em atendimento","Virou negociação","Sem sucesso","Todos"],F.st)}</div>
     ${ufs.length>1?`<p class="meta" style="margin:10px 0 4px">Estado</p><div class="filtros">${chips("uf",["Todos",...ufs],F.uf)}</div>`:""}</details>
@@ -4079,7 +4079,7 @@ function vISRfv(){
     <p>Bonificações, itens de preço zero e o canal CROP Agrícola ficam fora.</p></div></details>
   <section class="bloco"><h2 class="sec">Segmentos</h2><div class="rfv-segs">${RFV_ORD.filter(s=>ag[s]).map(s=>`<button class="rfv-seg${F.seg===s?" on":""}" data-a="rfv-f" data-v="${esc("seg|"+(F.seg===s?"Todos":s))}"><span>${stTag(s,RFV_SEG[s].cor)}</span><strong>${ag[s].n} ${ag[s].n===1?"cliente":"clientes"}</strong><span class="meta">${isR(ag[s].rs)}</span><span class="meta">${esc(RFV_SEG[s].acao)}</span></button>`).join("")}</div></section>
   <details class="lote"><summary>Mapa recência × frequência</summary><div class="tab" style="margin-top:8px;max-width:420px"><table class="sim-t fin-t"><thead><tr><th></th>${[1,2,3,4,5].map(f=>`<th class="val">F${f}</th>`).join("")}</tr></thead><tbody>${grid}</tbody></table></div><p class="meta">Canto de cima à direita: compram muito e recentemente. Canto de baixo à direita: compravam muito e pararam.</p></details>
-  <details class="lote" ${F.quem!=="Todas"||F.uf!=="Todos"?"open":""}><summary>Filtros</summary>
+  <details class="lote"><summary>Filtros</summary>
     <p class="meta" style="margin:10px 0 4px">Vendedora</p><div class="filtros">${chips("quem",["Todas",...quems],F.quem)}</div>
     ${ufs.length>1?`<p class="meta" style="margin:10px 0 4px">Estado</p><div class="filtros">${chips("uf",["Todos",...ufs],F.uf)}</div>`:""}</details>
   <section class="bloco"><p class="sub" style="margin:0 0 6px">${rows.length} de ${B.length} clientes${F.seg!=="Todos"?" · "+esc(F.seg):""}.</p>
@@ -6489,7 +6489,7 @@ function vMapaGeo(ctx){
   const titulo=ctx==="b2b"?"Vendas B2B da Barenbrug":ctx==="b2c"?"Vendas B2C da Barenbrug":ctx==="rc"?(interno?"Mapa de vendas · Conecta RC":"Meu mapa de vendas"):"Mapa das negociações";
   const sub=ctx==="b2c"?"Todas as negociações de venda direta ao produtor na safra 26/27, do Inside Sales, dos representantes e do time comercial: um ponto por cidade, do tamanho do volume em quilos. Vendidas contam pela data de faturamento na safra.":ctx==="b2b"?"Todas as negociações com canal (distribuidores, revendas, cooperativas e contas-chave) na safra 26/27, com ou sem representante: um ponto por cidade, do tamanho do volume em quilos. Vendidas contam pela data de faturamento na safra.":ctx==="rc"?(interno?"Só as negociações com representante comercial (RC) no campo Representante. Vendas diretas e as conduzidas pelo próprio comercial da Barenbrug ficam fora daqui e aparecem no mapa do Meu CRM.":"Onde estão as suas negociações na safra 26/27: um ponto por cidade, do tamanho do volume em quilos."):"Safra 26/27 no funil de vendas do CRM: um ponto por cidade, do tamanho do volume em quilos.";
   return `<div><h1 class="titulo">${titulo}</h1><p class="sub">${sub}</p></div>
-  <details class="lote" ${ativos.length?"open":""}><summary>Filtros${ativos.length?" · "+ativos.map(esc).join(" · "):""}</summary>
+  <details class="lote"><summary>Filtros${ativos.length?" · "+ativos.map(esc).join(" · "):""}</summary>
     <p class="meta" style="margin:10px 0 4px">Situação</p><div class="filtros">${chips("st",["Todas","Vendidas","Em aberto"],F.st)}</div>
     <p class="meta" style="margin:10px 0 4px">Grupo</p><div class="filtros">${chips("grp",["Todos","Híbridos","Convencionais"],F.grp)}</div>
     ${adm&&donos.length>1?`<p class="meta" style="margin:10px 0 4px">Responsável comercial</p><div class="filtros">${chips("dono",["Todos",...donos],F.dono)}</div>`:""}
@@ -7116,7 +7116,7 @@ const PR_REG=[
  ["11. Desclassificação","Documento falso ou alterado; semente sem origem comprovada; cultivar fora da lista; dado que não se confirma na auditoria; falta do termo do produtor; ou conduta contrária ao contrato do canal ou do RC."],
  ["12. Disposições gerais","As decisões da banca são finais. A Barenbrug pode ajustar este regulamento com aviso prévio no portal. Casos omissos são decididos pela comissão do prêmio. Este regulamento só vale depois de validado pelo jurídico e pelo fiscal da Barenbrug."]];
 function prRegul(){return `<section class="bloco"><h2 class="sec">Regulamento · proposta</h2><p class="meta" style="margin:0 0 8px">Texto de trabalho, para revisar com o Comercial, o jurídico e o fiscal antes da divulgação.</p>
-  ${PR_REG.map(([t,p])=>`<details class="faq-item" open><summary>${esc(t)}</summary><p>${esc(p)}</p></details>`).join("")}</section>`;}
+  ${PR_REG.map(([t,p])=>`<details class="faq-item"><summary>${esc(t)}</summary><p>${esc(p)}</p></details>`).join("")}</section>`;}
 function prCrit(){return `<section class="bloco"><h2 class="sec">Critérios de avaliação</h2><p class="sub" style="margin:0 0 8px">Cada avaliador da banca dá uma nota de 1 a 5 em cada critério. Pontos do critério = peso × nota ÷ 5. A nota do caso é a média dos avaliadores, de 0 a 100.</p>
   <div class="tab"><table class="sim-t"><thead><tr><th>Critério</th><th class="val">Peso</th><th>O que vale nota 5, 3 e 1</th></tr></thead><tbody>${PR_CRIT.map(c=>`<tr><td style="white-space:normal;min-width:180px"><strong>${esc(c.t)}</strong><br><span class="meta">${esc(c.d)}</span></td><td class="val"><strong>${c.p}</strong></td><td style="white-space:normal;min-width:220px"><ul class="cond" style="margin:0"><li><strong>5:</strong> ${esc(c.n5)}</li><li><strong>3:</strong> ${esc(c.n3)}</li><li><strong>1:</strong> ${esc(c.n1)}</li></ul></td></tr>`).join("")}<tr><td><strong>Total</strong></td><td class="val"><strong>100</strong></td><td></td></tr></tbody></table></div></section>`;}
 function prDados(){return `<section class="bloco"><h2 class="sec">Dados e documentos do caso</h2><p class="sub" style="margin:0 0 8px">O que a revenda ou o RC preenche na ficha. Os itens com * são obrigatórios. Os números de antes e depois servem para calcular o ganho.</p>
@@ -7976,7 +7976,7 @@ function jrSelo(x,s){const COR={verde:"#1e6b3e",azul:"#00548a",amarelo:"#8a6d00"
   if(["novo","contato","agendada"].includes(x.etapa)){const p=jrPrio(s);return `<div class="kb-selo" style="border-color:${p[4]};color:${p[4]}"><strong>${p[2]}</strong> · ${p[3]}</div>`;}
   if(["entrevista","contrato"].includes(x.etapa)){if(!s.comp)return `<div class="kb-selo" style="border-color:#8a8f98;color:#5b6470"><strong>Decisão pendente</strong> · avalie o comportamental</div>`;const d=jrDecide(s);return d?`<div class="kb-selo" style="border-color:${COR[d[2]]};color:${COR[d[2]]}"><strong>${d[1]}</strong> · nota final ${s.pct}</div>`:"";}
   return "";}
-function jrReguaHTML(){return `<details class="bloco rcp" id="jr-regua" ${S.jrReguaFechada?"":"open"}><summary><h2 class="sec" style="display:inline">Régua de contratação</h2></summary>
+function jrReguaHTML(){return `<details class="bloco rcp" id="jr-regua" ${S.jrReguaFechada===false?"open":""}><summary><h2 class="sec" style="display:inline">Régua de contratação</h2></summary>
   <div class="uv-g" style="margin-top:8px">
    <div class="uv-card"><div class="uv-h"><strong>1. Quem contatar primeiro</strong><span class="meta">Pela pré-nota da landing page, sem o comportamental. Os cards já vêm nesta ordem.</span></div>
     ${JR_PRIO.map(p=>`<div class="kb-selo" style="border-color:${p[4]};color:${p[4]}"><strong>${p[2]}</strong> · ${p[0]?"pré-nota "+p[0]+(p[1]===1?" ou mais":" a "+(JR_PRIO[p[1]-2][0]-1)):"pré-nota abaixo de 60"} · ${p[3]}</div>`).join("")}</div>
@@ -8295,7 +8295,7 @@ function rcPassosHTML(){
   const ir=gerePessoas()?`<button class="btn" data-a="guia-ir" data-v="gestao" data-p="gestao-cad">Ir para Cadastrar pessoa</button>`:`<p class="meta" style="margin:6px 0 0">Você não cadastra pessoas no portal. Peça ao Marketing para criar o acesso com estes dados.</p>`;
   const st=(n,t,body)=>`<li class="rcp-p"><span class="rcp-n">${n}</span><div class="rcp-c"><strong>${t}</strong>${body}</div></li>`;
   const ul=L=>`<ul class="rcp-l">${L.map(x=>`<li>${x}</li>`).join("")}</ul>`;
-  return `<details class="bloco rcc-b rcp" ${S.rcpFechado?"":"open"} id="rcp-det"><summary><h2 class="sec" style="display:inline">Primeiros passos para cadastrar um RC novo</h2></summary>
+  return `<details class="bloco rcc-b rcp" ${S.rcpFechado===false?"open":""} id="rcp-det"><summary><h2 class="sec" style="display:inline">Primeiros passos para cadastrar um RC novo</h2></summary>
   <p class="meta" style="margin:6px 0 10px">Use quando o candidato foi aprovado na entrevista e está em Cadastro e contrato no funil de Candidatos a RC. O RC precisa ter a empresa aberta (ME ou EPP) e o registro no CORE.</p>
   <ol class="rcp-o">
    ${st(1,"Cadastre o RC no Portal Conecta",ul(["Em Painel de gerenciamento › Cadastro › Cadastrar pessoa, preencha nome completo e o e-mail da empresa do RC.","Perfil: <strong>RC</strong>.","Seções de acesso: as que ele vai usar depois do contrato, como Academia de Híbridos, Conecta RC, Meu CRM e Condições Comerciais.","Responsável comercial: quem vai acompanhar o RC. Vínculo no ranking: o nome dele no CRM, se já existir.","Cursos obrigatórios: Academia de Híbridos e Conecta RC.","Clique em Criar acesso. O RC recebe o e-mail com login e senha provisória; mande também a mensagem pronta pelo WhatsApp, porque o e-mail às vezes cai no spam."])+ir)}
@@ -8973,7 +8973,7 @@ function vRCMapaLista(){
   const rows=linhas.map(l=>`<tr>${admin?`<td>${esc(l.r)}</td>`:""}<td>${esc(l.cli)}</td><td>${l.its.map(x=>`${esc(x[0])} · <strong>${fmtKgN(x[1])} kg</strong>`).join("<br>")}</td><td>${esc(l.fma)}</td><td>${esc(l.dt||"—")}</td></tr>`).join("");
   return `<div><h2 class="sec">${admin?"Pedidos de híbridas por representante":"Meus pedidos de híbridas"}</h2>
     <p class="sub">${soMeus?"Os pedidos de híbridas na safra dos RCs que têm você como responsável comercial no contrato.":admin?"Todos os pedidos de híbridas na safra, por representante.":"Para quem você vendeu, o quê e quanto."}</p></div>
-  <details class="lote" ${(fCult!=="Todos"||(admin&&fRep!=="Todos"))?"open":""}><summary>Filtros da lista${fCult!=="Todos"?" · "+esc(fCult):""}${admin&&fRep!=="Todos"?" · "+esc(fRep):""}</summary>
+  <details class="lote"><summary>Filtros da lista${fCult!=="Todos"?" · "+esc(fCult):""}${admin&&fRep!=="Todos"?" · "+esc(fRep):""}</summary>
   <p class="meta" style="margin:10px 0 4px">Cultivar</p><div class="filtros">${chips(CULTS,fCult,"mapacult")}</div>
   ${admin?`<p class="meta" style="margin:10px 0 4px">Representante</p><div class="filtros">${chips(["Todos",...repsTodos],fRep,"maparep")}</div>`:""}</details>
   <section class="bloco"><p class="sub" style="margin:0 0 8px">${linhas.length} pedido(s) · <strong>${fmtKgN(totalKg)} kg</strong>${fCult!=="Todos"?" de "+fCult:" de híbridas (Sabiá, Cayana, Carcará, Cynodon e Mulato II)"}.${fCult==="Todos"?` <span class="meta">O ranking de vendas conta Sabiá, Cayana, Carcará e Cynodon, sem o Mulato II.</span>`:""}</p>
@@ -9183,7 +9183,7 @@ function vRVValidacao(){
   const C=(S.canaisAll||S.canais||[]);const R=S.rvv||{};const lista=C.map(c=>({c,r:R[c.id]})).filter(x=>x.r).map(x=>x.c.mulato_hibrido&&x.r.dados&&x.r.dados.v?{...x,r:{...x.r,dados:rvvComMul(x.r.dados,x.c),dados0:x.r.dados}}:x);
   const kg=n=>fmtKg(Math.round(Number(n)||0)),rs=n=>fmtK0(Number(n)||0);const pc=n=>n==null?"—":pctTxt(n);
   const sel=S.rvvSel&&R[S.rvvSel]?S.rvvSel:null;
-  const up=`<details class="lote" ${lista.length?"":"open"}><summary>Atualizar com novos relatórios</summary><div class="form-card" style="margin-top:8px">
+  const up=`<details class="lote"><summary>Atualizar com novos relatórios</summary><div class="form-card" style="margin-top:8px">
     <p class="meta" style="margin:0">Suba o relatório de pedidos do BI (data.xlsx, com Status Invoiced/Order e Número Nota) e o Financeiro Analítico (aba de posição com Número Doc. e Saldo em Aberto). O cálculo roda no seu navegador e grava só o resultado por canal.</p>
     <div class="dupla"><div><label for="rvv_ped">Relatório de pedidos (BI)</label><input type="file" id="rvv_ped" accept=".xlsx,.xls"></div><div><label for="rvv_fin">Financeiro Analítico</label><input type="file" id="rvv_fin" accept=".xlsx,.xls"></div></div>
     <div class="acoes"><button class="btn" data-a="rvv-calc">Calcular e gravar</button><span class="meta" id="rvv_prog"></span></div></div></details>`;
@@ -12784,7 +12784,7 @@ function pjForm(p){const d=p.dados||{};carregarPJPessoas();const v=x=>esc(x==nul
     <nav class="pj-edn" aria-label="Partes do projeto"><button type="button" data-a="pj-salto" data-v="pje_proj">Projeto</button><button type="button" data-a="pj-salto" data-v="pje_fases">Fases (${nF})</button><button type="button" data-a="pj-salto" data-v="pje_marcos">Marcos (${d._m.length})</button><button type="button" data-a="pj-salto" data-v="pje_quadros">Quadros (${(d.blocos||[]).length})</button></nav>
     <div class="pj-eda"><span class="meta" id="pj_sujo">${S.pjSujo?"Alterações não salvas":""}</span><button type="button" class="btn sec" data-a="pj-cancel">${S.pjSujo?"Sair sem salvar":"Fechar"}</button><button class="btn" type="submit">Salvar projeto</button></div></header>
    <div class="pj-edc"><datalist id="pj_faixas">${faixas.map(x=>`<option value="${esc(x)}">`).join("")}</datalist>
-    <details class="pj-prev bloco" ${S.pjPrevF?"":"open"} id="pj_prevd"><summary><strong>Prévia da linha do tempo</strong> <span class="meta">muda na hora, enquanto você edita</span></summary><div id="pj_prev">${pjPrev(p)}</div></details>
+    <details class="pj-prev bloco" ${S.pjPrevF===false?"open":""} id="pj_prevd"><summary><strong>Prévia da linha do tempo</strong> <span class="meta">muda na hora, enquanto você edita</span></summary><div id="pj_prev">${pjPrev(p)}</div></details>
     <section class="bloco" id="pje_proj"><h2 class="sec">1. Projeto</h2>${dica("Aparece no topo da página do projeto e no cartão da lista.")}
     <div class="pj-fg"><div class="pj-l2"><label for="pj_titulo">Nome do projeto *</label><input id="pj_titulo" required value="${v(p.titulo)}"></div><div><label for="pj_status">Situação</label><select id="pj_status">${PJ_ST.map(x=>`<option ${x===(p.status||"Planejamento")?"selected":""}>${x}</option>`).join("")}</select></div>
     <div class="pj-l3"><label for="pj_resumo">Resumo em uma ou duas frases</label><textarea id="pj_resumo" rows="2">${v(d.resumo)}</textarea></div>
@@ -14623,7 +14623,7 @@ function vMkMatriz(a){
     ${sc?`<div class="metrics"><div class="metric"><span>Score final</span><strong>${sc.sc} <small style="font-size:13px">de 11</small></strong><span class="meta">voz ativa ${sc.voz} × 2 + aderência ${sc.ad||"—"}</span></div><div class="metric"><span>Recomendação</span><strong style="font-size:16px">${stTag(sc.rec,MK_REC_COR[sc.rec])}</strong><span class="meta">${esc(m.decisao||"Em avaliação")}</span></div><div class="metric"><span>Aderência</span><strong>${sc.ad||"—"} <small style="font-size:13px">de 5</small></strong><span class="meta">${sc.aj?"ajustada pelo Marketing"+(ac?" (perguntas: "+ac.n+")":""):ac?"pelas perguntas · "+String(ac.pts).replace(".",",")+" pontos":"nota manual antiga"}</span></div><div class="metric"><span>Presença</span><strong style="font-size:15px">${esc(sc.vozT)}</strong></div>${pe?`<div class="metric"><span>Custo por pessoa</span><strong>${fmtK0(ct/pe)}</strong><span class="meta">${isNum(pe)} pessoas estimadas · alcance, não qualificação</span></div>`:""}</div>
     ${sc.ad?`<p class="meta" style="margin:6px 0 0">${esc((MK_ADER.find(x=>x[0]===sc.ad)||[0,""])[1])}${m.ader_motivo?" Ajuste: "+esc(m.ader_motivo):""}</p>`:""}`:""}
     ${m.origem==="solicitante"?`<p class="meta">Respostas preenchidas por ${esc(a.solicitante_nome||"quem pediu")} na solicitação. Você pode corrigir abaixo.</p>`:""}
-    <details class="lote" ${a.matriz?"":"open"}><summary>${a.matriz?"Ver e editar as respostas":"Responder a matriz desta ação"}</summary>
+    <details class="lote"><summary>${a.matriz?"Ver e editar as respostas":"Responder a matriz desta ação"}</summary>
     <form id="f-mk-matriz" class="form-card mz-form" style="margin-top:8px">
       ${mzCampos(m,false)}
       <h3 class="pgd-h" style="margin-top:6px">Só para o Marketing</h3>
@@ -14650,7 +14650,7 @@ function vMkResultado(a){
     <div class="metrics">${met.join("")}</div>
     ${sec.length?`<div class="tab" style="margin-top:10px"><table class="sim-t fin-t"><thead><tr><th></th><th class="val">Quantidade</th><th class="val">Custo</th></tr></thead><tbody>${sec.map(([t,q,cu,u])=>`<tr><td>${t}</td><td class="val">${isNum(q)}</td><td class="val">${cu?fmtK0(cu)+" "+u:"—"}</td></tr>`).join("")}</tbody></table></div>`:""}
     ${r.obs?`<p style="white-space:pre-wrap;margin:8px 0 0">${esc(r.obs)}</p>`:""}
-    ${g?`<details class="lote" style="margin-top:8px" ${tem?"":"open"}><summary>${tem?"Editar o resultado":"Registrar o resultado"}</summary>${vMkResForm(a)}</details>`:""}</section>`;
+    ${g?`<details class="lote" style="margin-top:8px"><summary>${tem?"Editar o resultado":"Registrar o resultado"}</summary>${vMkResForm(a)}</details>`:""}</section>`;
 }
 function vMkResForm(a){const r=a.resultado||{};const v=k=>r[k]!=null?esc(String(r[k])):"";
   return `<form id="f-mk-res" class="form-card" style="margin-top:8px">
@@ -15554,7 +15554,7 @@ function vVitLista(){
 }
 function vitGuiaHTML(){
   const st=(n,t,b)=>`<li class="rcp-p"><span class="rcp-n">${n}</span><div class="rcp-c"><strong>${t}</strong><p>${b}</p></div></li>`;
-  return `<details class="bloco rcc-b rcp" id="vit-guia" ${S.vitGuiaFechado?"":"open"}><summary><h2 class="sec" style="display:inline">Ajude a mapear as áreas demonstrativas</h2></summary>
+  return `<details class="bloco rcc-b rcp" id="vit-guia" ${S.vitGuiaFechado===false?"open":""}><summary><h2 class="sec" style="display:inline">Ajude a mapear as áreas demonstrativas</h2></summary>
   <p style="margin:8px 0 6px">O Marketing quer mapear as <strong>áreas onde a Barenbrug doou sementes</strong> para revendas, RCs ou produtores e que podem receber visita: um dia de campo, ou levar um produtor para ver o híbrido no chão numa região.</p>
   <p style="margin:0 0 6px"><strong>Por que pedimos a ajuda do comercial.</strong> Vocês estão no dia a dia com as revendas e sabem onde já foram feitas áreas demonstrativas. Com tudo cadastrado aqui, o time inteiro passa a ter uma visão ampla: quando precisar levar um cliente para ver uma área, o mapa mostra a mais perto. E o Marketing usa o mapa para planejar ações de dia de campo em cada região.</p>
   <p style="margin:0 0 10px">Cadastre as áreas que você conhece, mesmo que falte alguma informação. O que faltar pode ser completado depois.</p>
@@ -16680,7 +16680,10 @@ function rodapeMkt(){
 (function(){const el=document.getElementById("app");const D=Object.getOwnPropertyDescriptor(Element.prototype,"innerHTML");if(!el||!D)return;let ult=null;
   Object.defineProperty(el,"innerHTML",{configurable:true,get(){return D.get.call(this);},set(v){if(v===ult&&this.querySelector("iframe")){window.__appIgual=true;return;}ult=v;D.set.call(this,v);}});})();
 const videoNaTela=()=>!!document.querySelector('#app iframe[src*="youtube.com/embed"]');
-function render(){window.__appIgual=false;renderApp();if(window.__appIgual){window.__appIgual=false;pushAbrirPendente();setTimeout(appModal,0);return;}if(LANG()==="es")traduzES(document.getElementById("app"));else document.documentElement.lang="pt-BR";tsMontar();pushAbrirPendente();setTimeout(appModal,0);protMarca();document.body.classList.toggle("prot-sel",protAtiva());document.querySelectorAll("#f-criar,#f-lote").forEach(cadAbasSync);injetarAvisoCRM();rodapeMkt();mobTabelas();barraApp();document.body.classList.toggle("em-secao",!!S.secao||S.pag==="perfil");document.body.classList.toggle("ov-aberto",!!document.querySelector(".pgd-ov"));paintTour();const n=document.querySelector(".nav"),c=n&&n.querySelector("[aria-current=page]");if(c)n.scrollLeft=Math.max(0,c.offsetLeft-n.offsetLeft-(n.clientWidth-c.offsetWidth)/2);}
+const detChave=d=>{const sm=d.querySelector(":scope > summary");return (S.secao||"")+"|"+(S.pag||"")+"|"+(sm?sm.textContent.replace(/\s+/g," ").trim().slice(0,90):"");};
+document.addEventListener("toggle",ev=>{const d=ev.target;if(!d||d.tagName!=="DETAILS"||d._detRest)return;(S._detAb||(S._detAb={}))[detChave(d)]=d.open;},true);
+function detRestaurar(){const M=S._detAb;if(!M)return;document.querySelectorAll("#app details").forEach(d=>{const k=detChave(d);if(k in M&&d.open!==M[k]){d._detRest=true;d.open=M[k];setTimeout(()=>{d._detRest=false;},0);}});}
+function render(){window.__appIgual=false;renderApp();detRestaurar();if(window.__appIgual){window.__appIgual=false;pushAbrirPendente();setTimeout(appModal,0);return;}if(LANG()==="es")traduzES(document.getElementById("app"));else document.documentElement.lang="pt-BR";tsMontar();pushAbrirPendente();setTimeout(appModal,0);protMarca();document.body.classList.toggle("prot-sel",protAtiva());document.querySelectorAll("#f-criar,#f-lote").forEach(cadAbasSync);injetarAvisoCRM();rodapeMkt();mobTabelas();barraApp();document.body.classList.toggle("em-secao",!!S.secao||S.pag==="perfil");document.body.classList.toggle("ov-aberto",!!document.querySelector(".pgd-ov"));paintTour();const n=document.querySelector(".nav"),c=n&&n.querySelector("[aria-current=page]");if(c)n.scrollLeft=Math.max(0,c.offsetLeft-n.offsetLeft-(n.clientWidth-c.offsetWidth)/2);}
 const COMERCIAIS_EXTRA=["Mayane Costa"];
 const ABAS_REG={"academia":[["trilha","Cursos"],["manejo","Guia de manejo"],["guias","Guias técnicos"],["yj","Yellow Jacket"],["posicionar","Onde posicionar"],["objecoes","Objeções do produtor"],["suporte","Capacidade de suporte"],["ranking","Ranking"],["faq","Perguntas e respostas"],["base","Base de conhecimento"],["apostilas","Apostilas de vendas"],["casos","Casos de sucesso"],["comunicar","Comunicação e encantamento"],["cert","Certificado"]],
   "inside-sales":IS_GRUPOS.flatMap(g=>g[1]).filter(([k])=>k!=="is-ger"),
