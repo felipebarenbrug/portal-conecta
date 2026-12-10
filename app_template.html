@@ -6456,7 +6456,7 @@ function linhasMapa(dono,deals,repPadrao){
 }
 const semPrep=t=>t.split(" ").filter(w=>!["de","do","da","dos","das","d","e"].includes(w)).join("").replace(/^d(?=oeste|agua|arco)/,"").replace(/doeste$/,"oeste");
 async function carregarGeo(){
-  if(GEO)return GEO;const r=await fetch("geo.json?v="+APP_VER);const j=await r.json();
+  if(GEO)return GEO;const r=await fetch("geo.json",{cache:"no-cache"});const j=await r.json();
   const LON0=-74.2,LON1=-34.5,LAT0=5.6,LAT1=-34,KY=Math.cos(15*Math.PI/180);const px=lon=>lon-LON0,py=lat=>(LAT0-lat)*KY;
   const st=j.states.map(e=>{let n=0,sx=0,sy=0;for(const ring of e.c){if(ring.length<8)continue;for(const [x,y] of ring){sx+=px(x);sy+=py(y);n++;}}return {uf:e.uf,d:e.c.map(ring=>"M"+ring.map(([x,y])=>px(x).toFixed(2)+" "+py(y).toFixed(2)).join("L")+"Z").join(""),cx:n?sx/n:0,cy:n?sy/n:0};});
   const mun2={};for(const k in j.mun){const i=k.indexOf("|");mun2[k.slice(0,i+1)+semPrep(k.slice(i+1))]=j.mun[k];}
@@ -6465,7 +6465,7 @@ async function carregarGeo(){
 async function carregarMapa(){
   try{await carregarGeo();}catch(e){GEO=null;}
   try{let todos=[],de=0;for(;;){const {data,error}=await sb.from("crm_mapa").select("dono,rep,nome,uf,cidade,st,seg,kg_h,kg_c,rs,fat,cults,org").order("id").range(de,de+999);if(error||!data)break;todos=todos.concat(data);if(data.length<1000)break;de+=1000;}todos.forEach(r=>{if(r.rep)r.rep=repCanon(r.rep);});S.mapa=todos;}catch(e){S.mapa=[];}
-  try{if(GEO&&!GEO.wp&&(S.mapa||[]).some(r=>r.uf==="EX")){const j=await (await fetch("mundo.json?v="+APP_VER)).json();const wx=lon=>lon+130,wy=lat=>62-lat;
+  try{if(GEO&&!GEO.wp&&(S.mapa||[]).some(r=>r.uf==="EX")){const j=await (await fetch("mundo.json",{cache:"no-cache"})).json();const wx=lon=>lon+130,wy=lat=>62-lat;
     GEO.wx=wx;GEO.wy=wy;GEO.exp=j.exp;GEO.wp=j.world.map(c=>({n:c.n,d:c.c.map(ring=>"M"+ring.map(([x,y])=>wx(x).toFixed(1)+" "+wy(y).toFixed(1)).join("L")+"Z").join("")}));}}catch(e){}
 }
 function pedirMapa(){if(S.mapa===undefined&&!S.mapaBusy){S.mapaBusy=true;carregarMapa().then(()=>{S.mapaBusy=false;if(S.mapa===undefined)S.mapa=[];render();});}}
@@ -10761,7 +10761,7 @@ document.addEventListener("click",ev=>{const b=ev.target.closest&&ev.target.clos
 
 /* ===== Apostilas de vendas: o PDF virou página ===== */
 const APOSTILAS=[{id:"sabia",c:"Sabiá",ok:true,img:"materiais/apostilas/sabia/capa.webp"},{id:"cayana",c:"Cayana",ok:false},{id:"carcara",c:"Carcará",ok:false}];
-async function carregarApostila(id){S.apBusy=true;try{const r=await fetch(`materiais/apostilas/${id}.json?v=${APP_VER}`);if(!r.ok)throw 0;S.apDoc=Object.assign(S.apDoc||{},{[id]:await r.json()});}catch(e){S.apDoc=Object.assign(S.apDoc||{},{[id]:null});}S.apBusy=false;if(S.pag==="apostilas")render();}
+async function carregarApostila(id){S.apBusy=true;try{const r=await fetch(`materiais/apostilas/${id}.json`,{cache:"no-cache"});if(!r.ok)throw 0;S.apDoc=Object.assign(S.apDoc||{},{[id]:await r.json()});}catch(e){S.apDoc=Object.assign(S.apDoc||{},{[id]:null});}S.apBusy=false;if(S.pag==="apostilas")render();}
 const apNum=(n,d)=>(Number(n)||0).toLocaleString("pt-BR",{minimumFractionDigits:d||0,maximumFractionDigits:d||0});
 function apBloco(b){
   const P=a=>(a||[]).map(x=>`<p>${x}</p>`).join("");
@@ -16917,7 +16917,7 @@ function renderApp(){
   }
   if(S.secao==="academia"){
     const corpo={trilha:vTrilha,etapa:vEtapa,base:vBase,manejo:vManejo,calc:()=>veCalcRent()?vRent():vTrilha(),faq:vFaq,cert:vCert,precos:vPrecos,ranking:vRanking,casos:vCasos,apostilas:vApostilas,comunicar:vComunicar,posicionar:vPosicionar,objecoes:vObjecoes,suporte:vCapSup,guias:vGuias,yj:vYJ,revisao:vRevisao}[S.pag]||vTrilha;
-    if(S.pag==="faq"&&S.faq===undefined&&!S.faqBusy){S.faqBusy=true;fetch("faq.json?v="+APP_VER).then(r=>r.json()).then(j=>{S.faq=j;}).catch(()=>{S.faq=null;}).then(()=>{S.faqBusy=false;render();});}
+    if(S.pag==="faq"&&S.faq===undefined&&!S.faqBusy){S.faqBusy=true;fetch("faq.json",{cache:"no-cache"}).then(r=>r.json()).then(j=>{S.faq=j;}).catch(()=>{S.faq=null;}).then(()=>{S.faqBusy=false;render();});}
     app.innerHTML=cabecalho()+subnavAcademia()+`<main${S.pag==="casos"||S.pag==="apostilas"||S.pag==="comunicar"||S.pag==="posicionar"||S.pag==="objecoes"||S.pag==="suporte"||S.pag==="guias"||S.pag==="yj"?' class="largo"':""}><div class="aviso-est ac-rev" role="note"><strong>Em revisão técnica</strong><p>Os conteúdos da Academia de Híbridos estão em fase final de revisão técnica pelo time técnico da Barenbrug.</p></div>${revBarra()}${corpo()}</main>`;return;
   }
   if(S.secao==="enxoval"){app.innerHTML=cabecalho()+subnavEnxoval()+`<main>${S.pag==="enx-diretriz"?vDiretriz():vEnxoval()}</main>`;if(!S.mkt){carregarEnxoval().then(render);}return;}
