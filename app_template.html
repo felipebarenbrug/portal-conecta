@@ -1941,6 +1941,13 @@ function preloadCidades(perfil){
 }
 
 /* ---------- boot ---------- */
+/* ---------- de onde a pessoa entra: cidade aproximada pelo IP, uma vez por dia por aparelho (o IP não é gravado) ---------- */
+function acessoPlat(){const ua=navigator.userAgent||"";const app=(window.matchMedia&&matchMedia("(display-mode: standalone)").matches)||navigator.standalone===true;
+  if(/iPad|Tablet/i.test(ua)||(/Android/i.test(ua)&&!/Mobile/i.test(ua)))return "Tablet";const cel=/Mobi|Android|iPhone/i.test(ua);return (cel?"Celular":"Computador")+" · "+(app?"app":"navegador");}
+function acessoLocal(){try{if(!S.user||!S.profile||S.demo||S.verComo||S.profile.precisa_trocar_senha)return;const hoje=new Date().toLocaleDateString("sv-SE",{timeZone:"America/Sao_Paulo"});const k="pc_loc_"+S.user.id;if(localStorage.getItem(k)===hoje)return;
+  sb.functions.invoke("acesso-local",{body:{plataforma:acessoPlat()}}).then(r=>{if(r&&r.data&&r.data.ok){try{localStorage.setItem(k,hoje);}catch(_){}}}).catch(()=>{});}catch(_){}}
+const diaBR=d=>d?String(d).slice(0,10).split("-").reverse().join("/"):"—";
+function locTxt(x){return x.cidade?(x.cidade+(x.uf?"/"+x.uf:"")+(x.pais&&x.pais!=="BR"?" · "+x.pais:"")):(x.uf?x.uf:"Local não identificado");}
 /* ---------- sessão: expiração por inatividade / tempo ---------- */
 const SESSAO_MAX_H=12;
 /* inatividade: administradores (e quem tem "sessão longa" no cadastro) saem depois de 4 horas paradas; os demais perfis, depois de 30 minutos */
@@ -2198,6 +2205,7 @@ async function carregarUsuario(u){
   if(!prof){S.user=null;S.profile=null;S.perfil=null;try{await sbReal.auth.signOut();}catch(e){}S._erro="Não conseguimos carregar o seu perfil agora. Entre de novo; se continuar, fale com o Marketing Barenbrug.";render();return;}
   if(prof&&prof.ativo===false){try{await sbReal.auth.signOut();}catch(e){}S.user=null;S.profile=null;S._erro=prof.bloqueio_motivo==="inatividade_60d"?"Seu acesso foi bloqueado porque ficou mais de 60 dias sem entrar no portal. É uma regra de segurança. Peça ao seu contato na Barenbrug para liberar de novo.":"Seu acesso está desativado. Fale com o administrador do portal.";render();return;}
   S.profile=prof;S.perfil=prof.perfil||"RC";aplicaPerfis(prof);S.form=null;S.formAlvo="form";
+  setTimeout(acessoLocal,4000);
   if(S.profile.demo){
     try{
       if(!window.demoIniciar)await new Promise((ok,er)=>{const sc=document.createElement("script");sc.src="demo.js?v="+APP_VER;sc.onload=ok;sc.onerror=er;document.head.appendChild(sc);});
@@ -6240,6 +6248,7 @@ function csInput(ev){const t=ev.target;if(!t||!t.closest)return;const V=S.cs;if(
   if(t.dataset.cs){V[t.dataset.cs]=t.value;ok=true;}else if(t.dataset.csPt!=null){V.pts[+t.dataset.csPt]=t.value;ok=true;}else if(t.dataset.csPes!=null){V.pesagens[+t.dataset.csPes]=t.value;ok=true;}
   if(!ok)return;csSalvar();const r=document.getElementById("cs-res");if(r)r.innerHTML=csResHTML();}
 document.addEventListener("input",csInput);document.addEventListener("change",csInput);
+document.addEventListener("change",ev=>{const t=ev.target;if(!t)return;if(t.id==="al_per"){S.alPer=+t.value;render();}else if(t.id==="al_pf"){S.alPf=t.value;render();}});
 let _admT=null;document.addEventListener("input",ev=>{const t=ev.target;if(!t||t.id!=="msgadm_q")return;S.admQ=t.value;clearTimeout(_admT);_admT=setTimeout(()=>{const pos=t.selectionStart;render();const n=document.getElementById("msgadm_q");if(n){n.focus();try{n.setSelectionRange(pos,pos);}catch(e){}}},250);});
 let _tmT=null;document.addEventListener("input",ev=>{const t=ev.target;if(!t||t.id!=="tm_q")return;S.pbQ=t.value;clearTimeout(_tmT);_tmT=setTimeout(()=>{const pos=t.selectionStart;render();const n=document.getElementById("tm_q");if(n){n.focus();try{n.setSelectionRange(pos,pos);}catch(e){}}},300);});
 let _vitT=null;document.addEventListener("input",ev=>{const t=ev.target;if(!t||t.id!=="vit_q")return;(S.vitF||(S.vitF={})).q=t.value;clearTimeout(_vitT);_vitT=setTimeout(()=>{const pos=t.selectionStart;render();const n=document.getElementById("vit_q");if(n){n.focus();try{n.setSelectionRange(pos,pos);}catch(e){}}},300);});
@@ -11241,6 +11250,28 @@ document.addEventListener("click",async ev=>{const b=ev.target.closest&&ev.targe
     b.disabled=true;const {data,error}=await sb.from("rc_perfil").update({avaliacao:av,respostas:rs}).eq("user_id",v).select().maybeSingle();b.disabled=false;
     if(error||!data){aviso("Não foi possível salvar a avaliação.");return;}const i=(S.pirL||[]).findIndex(r=>r.user_id===v);if(i>=0)S.pirL[i]=data;if(S.prcPir)S.prcPir[v]=data;render();aviso("Avaliação salva.");}});
 
+function gtLocais(){
+  if(S.acLoc===undefined){S.acLoc=null;(async()=>{try{const ini=new Date(Date.now()-90*864e5).toISOString().slice(0,10);const {data}=await sb.from("acesso_local").select("user_id,dia,cidade,uf,pais,plataforma,vezes,ultimo_em").gte("dia",ini).order("dia",{ascending:false}).limit(5000);S.acLoc=data||[];}catch(_){S.acLoc=[];}if(S.pag==="gestao-acessos")render();})();}
+  const per=+(S.alPer||30),corte=new Date(Date.now()-per*864e5).toISOString().slice(0,10);
+  const E=new Map((S.equipe||[]).map(x=>[x.id,x]));const nm=id=>(E.get(id)||{}).nome||"—";const pf=id=>(E.get(id)||{}).perfil||"";
+  const fp=S.alPf||"";const L=(S.acLoc||[]).filter(x=>x.dia>=corte&&(!fp||pf(x.user_id)===fp));
+  const perfis=[...new Set((S.acLoc||[]).map(x=>pf(x.user_id)).filter(Boolean))].sort();
+  const grp=(key)=>{const m=new Map();L.forEach(x=>{const k=key(x);const o=m.get(k)||{k,ps:new Set(),dias:0};o.ps.add(x.user_id);o.dias++;m.set(k,o);});return [...m.values()].sort((a,b)=>b.ps.size-a.ps.size||b.dias-a.dias);};
+  const ufs=grp(x=>x.pais&&x.pais!=="BR"?"Exterior ("+x.pais+")":(x.uf||"Não identificado"));
+  const cids=grp(x=>locTxt(x));
+  const pes=new Map();L.forEach(x=>{const o=pes.get(x.user_id)||{id:x.user_id,ult:x,cids:new Set(),dias:new Set()};if(String(x.ultimo_em)>String(o.ult.ultimo_em))o.ult=x;o.cids.add(locTxt(x));o.dias.add(x.dia);pes.set(x.user_id,o);});
+  const P=[...pes.values()].sort((a,b)=>nm(a.id).localeCompare(nm(b.id)));
+  const sel=(id,v,ops)=>`<select id="${id}">${ops.map(([k,t])=>`<option value="${esc(k)}" ${String(v)===String(k)?"selected":""}>${esc(t)}</option>`).join("")}</select>`;
+  return `<section class="bloco"><h2 class="sec">De onde estão acessando</h2>
+   <p class="meta" style="margin:0 0 8px">Cidade aproximada, estimada pelo endereço de internet de cada entrada (uma vez por dia por aparelho). No celular com 4G, a cidade costuma ser a da operadora, não onde a pessoa está: use como indicação de região, não como prova de local. O IP não fica gravado. Registro desde 10/12/2026.</p>
+   <div class="filtros" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px"><label class="meta">Período ${sel("al_per",per,[[7,"7 dias"],[30,"30 dias"],[90,"90 dias"]])}</label><label class="meta">Perfil ${sel("al_pf",fp,[["","Todos"],...perfis.map(x=>[x,x])])}</label></div>
+   ${S.acLoc==null?`<div class="carregando">Carregando…</div>`:!L.length?`<p class="meta" style="margin:0">Ainda sem registros neste período. Cada pessoa aparece a partir da próxima vez que entrar no portal.</p>`:`
+   <div class="metrics" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr))"><div class="metric"><span>Pessoas</span><strong>${pes.size}</strong></div><div class="metric"><span>Estados</span><strong>${ufs.length}</strong></div><div class="metric"><span>Cidades</span><strong>${cids.length}</strong></div></div>
+   <h3 class="pgd-h" style="margin:12px 0 4px">Por estado</h3><div class="tw" style="overflow-x:auto"><table class="sim-t"><thead><tr><th>Estado</th><th style="text-align:right">Pessoas</th><th style="text-align:right">Dias com acesso</th></tr></thead><tbody>${ufs.map(o=>`<tr><td>${esc(o.k)}</td><td style="text-align:right">${o.ps.size}</td><td style="text-align:right">${o.dias}</td></tr>`).join("")}</tbody></table></div>
+   <h3 class="pgd-h" style="margin:12px 0 4px">Por cidade</h3><div class="tw" style="overflow-x:auto"><table class="sim-t"><thead><tr><th>Cidade</th><th>Quem</th><th style="text-align:right">Pessoas</th></tr></thead><tbody>${cids.slice(0,40).map(o=>{const ns=[...o.ps].map(nm);return `<tr><td>${esc(o.k)}</td><td>${esc(ns.slice(0,4).join(", "))}${ns.length>4?` e mais ${ns.length-4}`:""}</td><td style="text-align:right">${o.ps.size}</td></tr>`;}).join("")}</tbody></table></div>
+   <h3 class="pgd-h" style="margin:12px 0 4px">Por pessoa</h3><div class="lista">${P.map(o=>`<div class="linha"><div><strong>${esc(nm(o.id))}</strong><span class="meta">${esc(pf(o.id))} · último: ${esc(locTxt(o.ult))}, ${diaBR(o.ult.dia)}${o.ult.plataforma?" ("+esc(o.ult.plataforma)+")":""}${o.cids.size>1?` · ${o.cids.size} cidades no período: ${esc([...o.cids].slice(0,5).join("; "))}`:""} · ${o.dias.size} ${o.dias.size===1?"dia":"dias"}</span></div></div>`).join("")}</div>`}
+  </section>`;
+}
 function gtAcessos(){if(!ehAdmin())return `<div class="vazio">Só administradores veem esta área.</div>`;
   if(S.acLog===undefined){S.acLog=null;(async()=>{try{const {data}=await sb.from("acesso_log").select("*").order("em",{ascending:false}).limit(1000);S.acLog=data||[];}catch(_){S.acLog=[];}if(S.pag==="gestao-acessos")render();})();}
   const E=S.equipe||[];const dias=d=>d?Math.floor((Date.now()-new Date(d).getTime())/864e5):null;
@@ -11252,13 +11283,14 @@ function gtAcessos(){if(!ehAdmin())return `<div class="vazio">Só administradore
   const F=L.filter(x=>(!ft||x.tela===ft)&&(!fq||x.quem===fq));const pessoas=[...new Map(L.map(x=>[x.quem,x.quem_nome||"—"])).entries()].sort((a,b)=>String(a[1]).localeCompare(String(b[1])));
   return `<section class="bloco"><h2 class="sec">Regras de segurança em vigor</h2><ul style="margin:0;padding-left:18px;display:grid;gap:4px">
     <li>Verificação em duas etapas obrigatória e conexão sempre criptografada (HTTPS).</li>
-    <li>Sessão fecha sozinha depois de <strong>30 minutos</strong> sem mexer no portal (administradores: <strong>4 horas</strong>) e, para todos, depois de 12 horas conectado.</li>
+    <li>Sessão fecha sozinha depois de <strong>30 minutos</strong> sem mexer no portal (administradores e quem tem "Sessão longa" marcada no cadastro: <strong>4 horas</strong>) e, para todos, depois de 12 horas conectado.</li>
     <li>Quem fica <strong>mais de 60 dias sem entrar</strong> é bloqueado automaticamente toda manhã. Administradores não entram nessa regra. Para liberar, reative a pessoa em Pessoas; ela ganha mais 60 dias.</li>
     <li>Não há exportação de dados para planilha. Cada perfil só recebe do banco o que pode ver.</li>
     <li>As telas sensíveis registram quem abriu, com dia e hora (abaixo). O registro fica 2 anos e ninguém consegue apagar pela tela.</li></ul></section>
    <section class="bloco"><h2 class="sec">Bloqueio por inatividade</h2>
     ${bloq.length?`<p class="meta" style="margin:0">Bloqueados por ficar mais de 60 dias sem entrar (${bloq.length}):</p><div class="lista">${bloq.map(x=>`<div class="linha"><div><strong>${esc(x.nome||x.email||"—")}</strong><span class="meta">${esc(x.perfil||"")} · bloqueado em ${x.bloqueado_em?fmtDataHora(x.bloqueado_em):"—"} · último acesso ${x.ultimo_acesso?fmtDataHora(x.ultimo_acesso):"nunca entrou"}</span></div></div>`).join("")}</div>`:`<p class="meta" style="margin:0">Ninguém bloqueado por inatividade.</p>`}
     ${perto.length?`<p class="meta" style="margin:8px 0 0">Vão ser bloqueados em breve se não entrarem (45 dias ou mais parados):</p><div class="lista">${perto.map(o=>`<div class="linha"><div><strong>${esc(o.x.nome||o.x.email||"—")}</strong><span class="meta">${esc(o.x.perfil||"")} · ${o.d} dias sem entrar · bloqueio em ${Math.max(0,60-o.d)} ${60-o.d===1?"dia":"dias"}</span></div></div>`).join("")}</div>`:`<p class="meta" style="margin:8px 0 0">Ninguém perto do bloqueio.</p>`}</section>
+   ${gtLocais()}
    <section class="bloco"><h2 class="sec">Quem abriu as telas sensíveis</h2><p class="meta" style="margin:0">Fechamento × faturamento, Faturado por mês, Meu CRM, página de cada canal, estoque das revendas, Inside Sales, Gestão das ações e verba e Marketing + Financeiro. Cada pessoa aparece no máximo uma vez a cada 10 minutos por tela. Últimos 1.000 registros.</p>
     <div class="filtros"><select data-acf="tela" aria-label="Tela"><option value="">Todas as telas</option>${telas.map(t=>`<option ${t===ft?"selected":""}>${esc(t)}</option>`).join("")}</select><select data-acf="quem" aria-label="Pessoa"><option value="">Todas as pessoas</option>${pessoas.map(([id,n])=>`<option value="${esc(id)}" ${id===fq?"selected":""}>${esc(n)}</option>`).join("")}</select><button class="btn sec" data-a="ac-recarrega">Atualizar</button></div>
     ${S.acLog===null?`<div class="carregando">Carregando…</div>`:F.length?`<div class="tab"><table class="sim-t fin-t"><thead><tr><th>Quando</th><th>Quem</th><th>Perfil</th><th>Tela</th><th>Detalhe</th></tr></thead><tbody>${F.slice(0,400).map(x=>`<tr><td>${fmtDataHora(x.em)}</td><td>${esc(x.quem_nome||"—")}</td><td>${esc(x.quem_perfil||"")}</td><td>${esc(x.tela)}</td><td>${esc(x.alvo_nome||x.alvo||"")}</td></tr>`).join("")}</tbody></table></div>`:`<div class="vazio">Nenhum acesso registrado ainda. O registro começou em 30/11/2026.</div>`}</section>`;}
@@ -16742,7 +16774,7 @@ function barraApp(){let n=document.getElementById("barra-app");const app=documen
   vv.addEventListener("resize",ag);vv.addEventListener("scroll",ag);window.addEventListener("scroll",ag,{passive:true});
   document.addEventListener("focusin",ag);document.addEventListener("focusout",()=>setTimeout(ag,250));window.addEventListener("orientationchange",()=>setTimeout(ag,400));})();
 /* ===== Privacidade: o que o Portal Conecta registra sobre a pessoa, e quem enxerga ===== */
-function privCarregar(){S.priv=null;(async()=>{try{const {data,error}=await sb.rpc("minha_privacidade");if(error)throw error;S.priv=data||{};}catch(e){S.priv={erro:true};}render();})();}
+function privCarregar(){S.priv=null;(async()=>{try{const {data,error}=await sb.rpc("minha_privacidade");if(error)throw error;S.priv=data||{};try{const {data:lc}=await sb.from("acesso_local").select("dia,cidade,uf,pais,plataforma,vezes").eq("user_id",S.user.id).order("dia",{ascending:false}).limit(30);S.priv.locais=lc||[];}catch(_){}}catch(e){S.priv={erro:true};}render();})();}
 function vPrivacidade(){if(S.priv===undefined&&!S.demo)privCarregar();const P=S.priv||{};const n=v=>(Number(v)||0).toLocaleString("pt-BR");
   const sec=(t,h)=>`<section class="bloco"><h2 class="sec">${t}</h2>${h}</section>`;const li=L=>`<ul class="cond" style="display:grid;gap:8px">${L.map(x=>`<li>${x}</li>`).join("")}</ul>`;
   const L=Array.isArray(P.leituras)?P.leituras:[];
@@ -16756,14 +16788,15 @@ function vPrivacidade(){if(S.priv===undefined&&!S.demo)privCarregar();const P=S.
    "<strong>Avisos:</strong> se você abriu e se clicou em cada aviso do portal, e o envio dos e-mails.",
    "<strong>Proteção de conteúdo:</strong> nas áreas protegidas, uma tentativa de print ou de copiar texto fica gravada com o tipo e a página.",
    "<strong>Notificações no aparelho:</strong> para entregar as notificações, o portal guarda o endereço técnico do aparelho e a identificação do navegador, e se o portal foi instalado no celular ou no computador.",
+   "<strong>De onde você entra:</strong> uma vez por dia em cada aparelho, a <strong>cidade aproximada</strong> de onde você acessou e o tipo de aparelho (celular ou computador, app ou navegador). A cidade é estimada pelo endereço de internet (IP) da conexão; o IP é consultado num serviço de localização e não fica gravado no portal. No celular com 4G a cidade costuma ser a da operadora, não onde você está. Fica guardado por 2 anos.",
    "<strong>Entrada e segurança:</strong> o serviço de login registra data, hora e o endereço de internet (IP) de cada entrada, para segurança da conta e da verificação em duas etapas."]))}
   ${sec("O que não é registrado",li([
    "Onde você clica, o que você digita e não envia, ou por onde o mouse passa.",
-   "A localização do seu aparelho. O portal não pede nem usa o GPS.",
+   "A localização exata do seu aparelho. O portal não pede nem usa o GPS.",
    "Nenhum rastreador de publicidade ou de análise de terceiros. Para funcionar, o navegador busca algumas bibliotecas, a lista de cidades do IBGE e a verificação anti-robô do login em serviços externos; eles veem o acesso como em qualquer site, mas não recebem nada do seu cadastro."]))}
   ${sec("Quem enxerga o quê",li([
    "<strong>Você</strong> vê o seu cadastro, o que escreveu e os números da última seção desta página.",
-   "<strong>O Marketing Barenbrug (administradores do portal)</strong> vê, com nome: tempo de uso e telas abertas, avisos lidos, contatos de leads vistos, tentativas de print e cópia, notas das provas e respostas de pesquisa. É o que permite acompanhar a adoção do portal e dar suporte.",
+   "<strong>O Marketing Barenbrug (administradores do portal)</strong> vê, com nome: tempo de uso e telas abertas, cidade aproximada de onde cada pessoa entra, avisos lidos, contatos de leads vistos, tentativas de print e cópia, notas das provas e respostas de pesquisa. É o que permite acompanhar a adoção do portal e dar suporte.",
    "<strong>Seu responsável comercial</strong> (para RC) vê seu avanço nos cursos obrigatórios, suas negociações e é avisado quando você entra e conclui o onboarding.",
    "<strong>Quem está online:</strong> o time Barenbrug vê quem está no portal naquele momento e em qual seção. Revendas e RCs veem só pessoas do próprio grupo, sem a seção.",
    "<strong>Ver como:</strong> para dar suporte, um administrador pode ver o portal como você o vê. Nesse modo ele não altera nada, e o contato dos leads não é aberto nem registrado."]))}
@@ -16776,7 +16809,8 @@ function vPrivacidade(){if(S.priv===undefined&&!S.demo)privCarregar();const P=S.
    <div class="metric"><span>Contatos de leads vistos</span><strong>${n(P.leads_vistos)}</strong></div>
    <div class="metric"><span>Prints e cópias registrados</span><strong>${n(P.seg)}</strong></div>
    <div class="metric"><span>Aparelhos com notificação</span><strong>${n(P.aparelhos)}</strong></div></div>
-   <p class="meta" style="margin:6px 0 0">Estes números vêm só das suas linhas no banco do portal.</p>`)}
+   <p class="meta" style="margin:6px 0 0">Estes números vêm só das suas linhas no banco do portal.</p>
+   <h3 class="pgd-h" style="margin:14px 0 4px">De onde você entrou</h3>${(P.locais||[]).length?`<div class="lista">${P.locais.slice(0,10).map(x=>`<div class="linha"><div><strong>${esc(locTxt(x))}</strong><span class="meta">${diaBR(x.dia)}${x.plataforma?" · "+esc(x.plataforma):""}</span></div></div>`).join("")}</div>`:`<p class="meta" style="margin:0">Nenhum registro ainda.</p>`}`)}
   ${sec("Seus dados e a LGPD",`<p style="margin:0">Os dados são usados para o funcionamento do portal e dos programas Conecta da Barenbrug. Para corrigir o seu cadastro, use Meu perfil. Para pedir uma cópia, a correção ou a exclusão dos seus dados, fale com o Marketing Barenbrug: ${mktContatosHTML()}.</p>`)}`;}
 function rodapeMkt(){
   const app=document.getElementById("app");if(!app||!S.user||!S.profile||app.querySelector(".acesso"))return;
