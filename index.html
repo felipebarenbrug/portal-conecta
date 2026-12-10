@@ -2033,7 +2033,7 @@ function vTour(){
 }
 function paintTour(){let tl=document.getElementById("tourlayer");if(!tl){tl=document.createElement("div");tl.id="tourlayer";document.body.appendChild(tl);}tl.innerHTML=vTour();}
 
-const APP_VER="20261210100411";
+const APP_VER="20261210100843";
 async function sessaoConfere(){
   try{const {data}=await sb.auth.getSession();const id=data&&data.session&&data.session.user&&data.session.user.id;
     if(S.user&&id&&id!==S.user.id){aviso("Você entrou com outro usuário neste navegador. Esta aba vai recarregar; nada foi gravado.");setTimeout(()=>location.reload(),2500);return false;}
@@ -10433,11 +10433,30 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape"&&S.acaoSel&&document
 /* PGD: pedido pelo canal × potencial (IGDB, Bônus e somado) */
 const pgdVal=L=>L.reduce((x,a)=>x+(Number(a.valor_igdb)||0),0);
 const pgdPed=L=>L.filter(a=>{const st=a.status||"Em Análise";return st!=="Reprovado"&&st!=="Sugerida";});
-function pgdPedidoHTML(L,pot,ger,rot){const st=k=>L.filter(a=>(a.status||"Em Análise")===k);const A=st("Aprovado"),E=st("Em Análise"),R=st("Reprovado"),G=st("Sugerida");const ped=pgdVal(A)+pgdVal(E),dif=(pot||0)-ped;
-  return `<div class="metrics" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin:0 0 10px">
+/* uso a mais do PGD: aprovação do Marketing (Felipe ou Thaís), com motivo, registrada por canal e verba */
+const pgdExcPode=()=>!S.demo&&ehAdmin()&&!!S.profile&&(S.profile.perfil==="Marketing"||souMasterAdm());
+function pgdExcCarregar(cid){(S.pgdExc||(S.pgdExc={}))[cid]=null;(async()=>{try{const {data}=await sb.from("pgd_excedente").select("*").eq("canal_id",cid).order("aprovado_em",{ascending:false});S.pgdExc[cid]=data||[];}catch(e){S.pgdExc[cid]=[];}render();})();}
+function pgdExcHTML(c,rot,ped,pot,dif){if(!c)return "";const X=(S.pgdExc||{})[c.id];if(X===undefined){pgdExcCarregar(c.id);return "";}if(X===null)return "";
+  const H=X.filter(x=>x.verba===rot);const at=H.find(x=>x.ativo);const exc=dif<0?-dif:0;const B=veBarenbrugRV();const pode=pgdExcPode();const k=c.id+"|"+rot;
+  if(!exc&&!at)return "";
+  const hist=H.length>1&&B?`<details style="margin-top:6px"><summary class="meta" style="cursor:pointer">Histórico de aprovações (${H.length})</summary><ul class="meta" style="margin:4px 0 0 16px">${H.map(x=>`<li>${fmtK0(x.valor)} · ${esc(x.aprovado_nome||"")} em ${fmtDataHora(x.aprovado_em)}${x.ativo?" · vigente":x.revogado_em?" · encerrada em "+fmtDataHora(x.revogado_em)+(x.revogado_por?" ("+esc(x.revogado_por)+")":""):""}<br>${esc(x.motivo)}</li>`).join("")}</ul></details>`:"";
+  if(at){const cobre=exc<=+at.valor+0.5;
+    return `<div class="nota-admin" style="margin:0 0 10px;border-left-color:${cobre?"#2E8B57":"#c0392b"}"><strong>Uso a mais aprovado pelo Marketing Barenbrug · ${rot}: até ${fmtK0(at.valor)} acima do potencial</strong>
+      <p style="margin:4px 0">${esc(at.motivo)}</p><p class="meta" style="margin:0">Condição comercial do Conecta para este canal. Aprovado por ${esc(at.aprovado_nome||"")} em ${fmtDataHora(at.aprovado_em)}.${cobre?"":` <strong style="color:#c0392b">O pedido passou o aprovado em ${fmtK0(exc-at.valor)}: precisa de nova aprovação.</strong>`}</p>
+      ${pode?`<div class="acoes" style="margin-top:6px">${cobre?"":`<button class="btn" data-a="pgd-exc-abrir" data-v="${esc(k)}">Aprovar o novo valor</button>`}<button class="btn sec" data-a="pgd-exc-rev" data-v="${at.id}">${S.pgdExcRev===at.id?"Confirmar: encerrar esta aprovação":"Encerrar aprovação"}</button></div>`:""}${S.pgdExcF===k?pgdExcForm(c,rot,ped,pot,exc):""}${hist}</div>`;}
+  if(!B)return "";
+  return `<div class="nota-admin" style="margin:0 0 10px;border-left-color:#c0392b"><strong>${rot}: o canal pediu ${fmtK0(exc)} acima do potencial.</strong> <span class="meta">Sem aprovação do Marketing para o uso a mais.</span>
+    ${pode?(S.pgdExcF===k?pgdExcForm(c,rot,ped,pot,exc):`<div class="acoes" style="margin-top:6px"><button class="btn" data-a="pgd-exc-abrir" data-v="${esc(k)}">Aprovar o uso a mais</button></div>`):`<p class="meta" style="margin:4px 0 0">Quem aprova: Felipe Piccoli ou Thaís Mendonça (Marketing).</p>`}${hist}</div>`;}
+function pgdExcForm(c,rot,ped,pot,exc){return `<form class="form-card" id="f-pgd-exc" data-c="${c.id}" data-r="${esc(rot)}" data-ped="${ped}" data-pot="${pot||0}" data-exc="${exc}" style="margin-top:8px">
+    <p class="meta" style="margin:0">Aprova o uso de <strong>${fmtK0(exc)}</strong> acima do potencial de ${rot} (pedido ${fmtK0(ped)} × potencial ${fmtK0(pot||0)}), como condição comercial do Conecta para ${esc(c.nome||"este canal")}. Fica registrado com o seu nome, data e hora, e o canal vê o motivo.</p>
+    <div><label for="pe_mot">Por que a Barenbrug deu o aval *</label><textarea id="pe_mot" rows="3" required minlength="10" maxlength="1500" placeholder="Ex.: canal em virada para o híbrido; ação estratégica na região; contrapartida acordada com o comercial…"></textarea></div>
+    <div class="acoes"><button class="btn" type="submit">Aprovar ${fmtK0(exc)} a mais</button><button class="btn sec" type="button" data-a="pgd-exc-x">Cancelar</button></div></form>`;}
+function pgdPedidoHTML(L,pot,ger,rot,c){const st=k=>L.filter(a=>(a.status||"Em Análise")===k);const A=st("Aprovado"),E=st("Em Análise"),R=st("Reprovado"),G=st("Sugerida");const ped=pgdVal(A)+pgdVal(E),dif=(pot||0)-ped;
+  const at=c&&((S.pgdExc||{})[c.id]||[]).find(x=>x.verba===rot&&x.ativo);const ok=dif<0&&at&&-dif<=+at.valor+0.5;
+  return `${pgdExcHTML(c,rot,ped,pot,dif)}<div class="metrics" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin:0 0 10px">
    <div class="metric"><span>Pedido em ${rot}${inf("Soma das ações aprovadas e em análise. As não aprovadas ficam fora.")}</span><strong>${fmtK0(ped)}</strong><span class="meta">${A.length+E.length} ${A.length+E.length===1?"ação":"ações"}</span></div>
    <div class="metric"><span>Potencial de ${rot} na meta${inf("Quanto o canal terá se bater a meta de híbridos, dentro do teto do programa. Entre parênteses, o que já gerou com as compras até hoje.")}</span><strong>${fmtK0(pot||0)}</strong><span class="meta">gerado até agora ${fmtK0(ger||0)}</span></div>
-   <div class="metric" style="box-shadow:inset 0 0 0 2px ${dif<0?"#c0392b":"#2E8B57"}"><span>${dif<0?"Pediu a mais":"Ainda disponível"}</span><strong style="${dif<0?"color:#c0392b":""}">${fmtK0(Math.abs(dif))}</strong><span class="meta">${pot?pctTxt(ped/pot)+" do potencial pedido":"sem potencial calculado"}</span></div>
+   <div class="metric" style="box-shadow:inset 0 0 0 2px ${dif<0&&!ok?"#c0392b":"#2E8B57"}"><span>${dif<0?(ok?"Uso a mais aprovado":"Pediu a mais"):"Ainda disponível"}</span><strong style="${dif<0&&!ok?"color:#c0392b":""}">${fmtK0(Math.abs(dif))}</strong><span class="meta">${pot?pctTxt(ped/pot)+" do potencial pedido":"sem potencial calculado"}${ok?" · aprovado pelo Marketing":""}</span></div>
    <div class="metric" style="box-shadow:inset 0 0 0 2px #2E8B57"><span>Aprovadas</span><strong>${A.length}</strong><span class="meta">${fmtK0(pgdVal(A))}</span></div>
    <div class="metric"><span>Em análise</span><strong>${E.length}</strong><span class="meta">${fmtK0(pgdVal(E))}</span></div>
    <div class="metric"><span>Não aprovadas</span><strong>${R.length}</strong><span class="meta">${fmtK0(pgdVal(R))}</span></div>
@@ -10537,7 +10556,7 @@ function vRVCanal(){
   <section class="bloco"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><h2 class="sec">PGD · ações de IGDB (${acIG.length})</h2><div class="acoes">${adm?`<button class="btn sec" data-a="editarcanal">Editar dados do canal</button>`:""}${adm||!B?`<button class="btn" data-a="novaacao">${B?"+ Nova ação":"Propor ação"}</button>`:""}</div></div>
   ${!B?`<p class="sub" style="margin:0 0 8px">Proponha as ações de geração de demanda da sua revenda. A Barenbrug analisa cada uma; só as aprovadas usam o IGDB.</p>`:""}
   ${cienciaHTML(c,"igdb")}
-  ${pgdPedidoHTML(acIG,m.mIgdb,m.igdb,"IGDB")}
+  ${pgdPedidoHTML(acIG,m.mIgdb,m.igdb,"IGDB",c)}
   ${m.pub?"":vPlanoXIgdb(m)}
   ${S.editCanal?vCanalEditor(c):""}
   ${S.novaAcao&&S.novaAcao!=="bp"?vNovaAcao():""}
@@ -10547,7 +10566,7 @@ function vRVCanal(){
   <section class="bloco"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><h2 class="sec">PGD · campanhas do Bônus de Performance (${acBP.length})</h2>${adm||!B?`<button class="btn" data-a="novaacao" data-v="bp">${B?"+ Nova campanha":"Propor campanha"}</button>`:""}</div>
   <p class="sub" style="margin:0 0 8px">Como o canal vai usar o Bônus de Performance: premiações, viagens e incentivo por saco vendido. Estimativa disponível: <strong>${fmtK0(m.bonus)}</strong>${m.bonus<m.bonusCheio?` (com a meta batida: ${fmtK0(m.bonusCheio)})`:""} · já comprometido em campanhas aprovadas: ${fmtK0(m.aprovBP)} · saldo ${fmtK0(m.bonus-m.aprovBP)}.</p>
   ${cienciaHTML(c,"bonus")}
-  ${pgdPedidoHTML(acBP,m.mBonus,m.bonus,"Bônus")}
+  ${pgdPedidoHTML(acBP,m.mBonus,m.bonus,"Bônus",c)}
   ${S.novaAcao==="bp"?vNovaAcao("bp"):""}
   ${(()=>{const e=S.editAcao&&acBP.find(x=>x.id===S.editAcao);return e?vNovaAcao("bp",e):"";})()}
   ${acBP.length?`<div class="acoes-grid">${acBP.map(cardFn).join("")}</div>`:`<div class="vazio">Nenhuma campanha de Bônus de Performance cadastrada.</div>`}
@@ -17274,6 +17293,9 @@ if(a==="pj-fsub"){pjColeta();const F=S.pjEd.dados.fases,i=+v;if(i>0)[F[i-1],F[i]
   if(a==="lo-mais"){b.disabled=true;await loLista(true);render();return;}
   if(a==="lo-ver"){S.loVistos=S.loVistos||{};S.loVistos[v]={};render();try{const {data,error}=await sb.rpc("lead_out_contato",{p_id:+v});if(error)throw error;S.loVistos[v]=data||{telefone:null,email:null};const r=(S.loRows||[]).find(x=>String(x.id)===String(v));if(r&&(!r.status||r.status==="Novo")){r.status="Prospectando";r.atendido_por=S.profile.nome||"";r.meu=true;r.atendido_em=new Date().toISOString();}}catch(e){delete S.loVistos[v];aviso("Não foi possível abrir o contato.");}render();loCarregaNotas(v);return;}
   if(a==="lo-neg"){S.loNeg={id:+v,fase:"checando"};render();try{const {data,error}=await sb.functions.invoke("lo-negocio",{body:{acao:"checar",id:+v}});if(error)throw error;if(data&&data.ja){const r=(S.loRows||[]).find(x=>x.id===+v);if(r)r.crm_deal_id=data.ja;S.loNeg=null;aviso("Este lead já virou negociação no CRM.");render();return;}S.loNeg={id:+v,fase:"pronto",dono:(data&&data.dono)||loDono(),ex:(data&&data.existentes)||[]};}catch(err){S.loNeg={id:+v,fase:"pronto",dono:loDono(),ex:[]};aviso("Não deu para conferir o CRM agora. Confira antes de criar.");}render();return;}
+  if(a==="pgd-exc-abrir"){S.pgdExcF=v;render();return;}
+  if(a==="pgd-exc-x"){S.pgdExcF=null;render();return;}
+  if(a==="pgd-exc-rev"){const id=+v;if(S.pgdExcRev!==id){S.pgdExcRev=id;render();return;}S.pgdExcRev=null;const {error}=await sb.rpc("pgd_exc_revogar",{p_id:id});if(error){aviso("Não foi possível encerrar a aprovação.");return;}const cid=Object.keys(S.pgdExc||{}).find(k=>(S.pgdExc[k]||[]).some(x=>x.id===id));if(cid)pgdExcCarregar(cid);aviso("Aprovação encerrada. Fica no histórico.");return;}
   if(a==="lo-neg-x"){S.loNeg=null;render();return;}
   if(a==="lo-neg-so"){S.loNeg=null;const o=document.getElementById("lon_obs");const {error}=await sb.rpc("lead_out_marcar",{p_id:+v,p_status:"Virou negociação",p_obs:o?o.value:null});if(error){aviso("Não foi possível gravar.");return;}const r=(S.loRows||[]).find(x=>x.id===+v);if(r){r.status="Virou negociação";r.atendido_por=S.profile.nome||"";r.atendido_em=new Date().toISOString();r.meu=true;}render();loCarregaNotas(v);aviso("Gravado: Virou negociação (sem criar no CRM).");return;}
   if(a==="lo-status"){const st=b.dataset.st;const o=document.getElementById("lo_obs_"+v);const {error}=await sb.rpc("lead_out_marcar",{p_id:+v,p_status:st,p_obs:o?o.value:null});if(error){aviso("Não foi possível gravar.");return;}const r=(S.loRows||[]).find(x=>String(x.id)===String(v));if(r){r.status=st;r.atendido_por=st==="Novo"?null:(S.profile.nome||"");r.atendido_em=st==="Novo"?null:new Date().toISOString();if(o&&o.value.trim())r.obs=o.value.trim();else if(st==="Novo")r.obs=null;r.meu=st!=="Novo";}render();loCarregaNotas(v);aviso(st==="Novo"?"Lead devolvido para a fila.":"Gravado: "+st+".");return;}
@@ -17444,6 +17466,11 @@ document.addEventListener("input",ev=>{
 });
 document.addEventListener("submit",async ev=>{
   const f=ev.target;ev.preventDefault();
+  if(f.id==="f-pgd-exc"){const d=f.dataset;const mot=f.querySelector("#pe_mot").value.trim();if(mot.length<10){aviso("Descreva o motivo da aprovação.");return;}
+    const bt=f.querySelector('button[type="submit"]');if(bt)bt.disabled=true;
+    const {error}=await sb.rpc("pgd_exc_aprovar",{p_canal:d.c,p_verba:d.r,p_valor:+d.exc,p_pedido:+d.ped,p_potencial:+d.pot,p_motivo:mot});
+    if(error){if(bt)bt.disabled=false;aviso(/Marketing/.test(String(error.message||""))?"Somente o Marketing (Felipe ou Thaís) aprova o uso a mais.":"Não foi possível registrar a aprovação.");return;}
+    S.pgdExcF=null;pgdExcCarregar(d.c);aviso("Uso a mais aprovado e registrado.");return;}
   if(f.id==="f-lo-neg"){const id=+f.dataset.id;const N=S.loNeg;if(!N||N.id!==id)return;const fc=f.querySelector("#lon_forcar");const ex=(N.ex||[]).some(x=>x.sit==="aberta");if(ex&&!(fc&&fc.checked)){aviso("Este contato já tem negociação aberta. Combine com o responsável e marque \"Já combinei\" para criar mesmo assim.");return;}
     const nome=f.querySelector("#lon_nome").value.trim(),obs=f.querySelector("#lon_obs").value.trim();N.fase="criando";render();
     try{const {data,error}=await sb.functions.invoke("lo-negocio",{body:{acao:"criar",id,nome,obs,forcar:!!(fc&&fc.checked)}});
