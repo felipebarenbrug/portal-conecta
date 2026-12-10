@@ -256,6 +256,8 @@ td{padding:10px 12px;border-bottom:1px solid var(--linha);font-variant-numeric:t
 .metric strong{display:block;font-size:20px;margin-top:4px;color:var(--azul-escuro)}
 .acoes-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px}
 .acao-card{background:var(--branco);border-radius:8px;padding:14px;display:grid;gap:6px;box-shadow:0 1px 0 var(--linha)}
+.pgd-info{display:grid;gap:2px}.pgd-l{display:flex;gap:8px;align-items:baseline;font-size:.92em}.pgd-l span{color:var(--cinza,#5b6670);min-width:52px;font-size:.85em;text-transform:uppercase;letter-spacing:.04em}
+.pgd-desc{font-size:.92em;line-height:1.4;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .acao-card.sel{box-shadow:inset 0 0 0 2px var(--azul)}
 .acao-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .acao-bot{display:flex;justify-content:space-between;align-items:center;margin-top:2px}
@@ -2031,7 +2033,7 @@ function vTour(){
 }
 function paintTour(){let tl=document.getElementById("tourlayer");if(!tl){tl=document.createElement("div");tl.id="tourlayer";document.body.appendChild(tl);}tl.innerHTML=vTour();}
 
-const APP_VER="20261210095342";
+const APP_VER="20261210100215";
 async function sessaoConfere(){
   try{const {data}=await sb.auth.getSession();const id=data&&data.session&&data.session.user&&data.session.user.id;
     if(S.user&&id&&id!==S.user.id){aviso("Você entrou com outro usuário neste navegador. Esta aba vai recarregar; nada foi gravado.");setTimeout(()=>location.reload(),2500);return false;}
@@ -10493,14 +10495,23 @@ function cienciaModal(c){if(veBarenbrugRV()||!podePgdArq()||S.verComo)return "";
    ${falta.map(t=>`<div class="cien-it"><strong>${CIENCIA_TXT[t].h}</strong><p>${esc(CIENCIA_TXT[t].x)}</p></div>`).join("")}
    <div class="acoes" style="margin-top:12px"><button class="btn" data-a="ciente" data-v="${falta.join(",")}">Estou ciente</button><button class="btn sec" data-a="inicio">Voltar ao início</button></div>
    <p class="meta" style="margin:8px 0 0">O aceite fica registrado com o seu nome e a data, e vale para a safra 26/27.</p></div></div>`;}
+/* card da ação no PGD: quando, onde e a descrição sem repetir o tipo */
+function pgdQuando(a){const d=pgdDatas(a);const br=x=>String(x).slice(0,10).split("-").reverse().join("/");
+  if(d&&d.prec==="dia")return d.fim&&d.fim!==d.ini?br(d.ini)+" a "+br(d.fim):br(d.ini);
+  if(d&&d.prec==="prazo")return "até "+br(d.ini);return String(a.data_acao||"").trim();}
+function pgdInfo(a){const q=pgdQuando(a);const nz=t=>String(t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
+  let ds=String(a.descricao||"").replace(/\s+/g," ").trim();if(nz(ds)===nz(a.tipo)||nz(ds)===nz(a.categoria))ds="";
+  const lin=(r,v)=>v?`<div class="pgd-l"><span>${r}</span><strong>${esc(v)}</strong></div>`:"";
+  return `<div class="pgd-info">${lin("Quando",q||"data a definir")}${lin(/vendedor|colaborador|equipe/i.test(a.cidade||"")?"Para":"Onde",String(a.cidade||"").replace(/\s*-\s*([A-Z]{2})$/,"/$1"))}</div>
+    ${ds?`<div class="pgd-desc" title="${esc(ds)}">${esc(ds)}</div>`:""}
+    ${a.categoria?`<div class="meta">${esc(a.categoria)}</div>`:""}`;}
 function vRVCanal(){
   const c=S.canais&&S.canais.find(x=>x.id===S.canalSel);
   if(!c) return `<div class="carregando">Carregando…</div>`;
   regAcesso("Página do canal (Conecta Revendas)",c.id,c.nome);
   const m=metricasCanal(c);const ac=S.acoesCanal[c.id]||[];
   const cardFn=a=>`<div class="acao-card ${a.id===S.acaoSel?"sel":""}">${a.foto_path?(()=>{const u=pgdUrl(a.foto_path);return `<div class="acao-capa">${u?`<a href="${esc(u)}" target="_blank" rel="noopener" title="Ver a arte em tamanho real"><img src="${esc(u)}" alt="Arte da campanha" loading="lazy"></a>`:""}</div>`;})():""}<div class="acao-top"><strong>${esc(a.tipo||"Ação")}</strong>${stBadge(a.status)}</div>
-    <div class="meta">${esc(a.categoria||"")}${a.cidade?" · "+esc(a.cidade):""}</div>
-    <div class="meta">${esc((a.descricao||"").slice(0,110))}</div>
+    ${pgdInfo(a)}
     ${pgdPagTxt(a)?`<div class="meta pgd-pt">${pgdPagTxt(a)}</div>`:""}
     ${a.status==="Sugerida"?`<div class="meta" style="color:#00557A"><strong>Sugestão da Barenbrug.</strong> Ainda não é um pedido da revenda${a.comentario?": "+esc(String(a.comentario).slice(0,160)):"."}</div>${!veBarenbrugRV()&&podePgdArq()?`<button type="button" class="btn" style="justify-self:start" data-a="pgd-aceitar" data-v="${a.id}">Quero fazer esta ação: enviar para análise</button>`:""}`:""}
     ${a.alteracao_obs&&(a.status||"Em Análise")==="Em Análise"?`<div class="meta" style="color:var(--azul-escuro,#00557f)"><strong>Alterada pela revenda:</strong> ${esc(a.alteracao_obs.slice(0,160))}</div>`:""}
