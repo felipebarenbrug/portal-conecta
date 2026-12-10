@@ -2033,7 +2033,7 @@ function vTour(){
 }
 function paintTour(){let tl=document.getElementById("tourlayer");if(!tl){tl=document.createElement("div");tl.id="tourlayer";document.body.appendChild(tl);}tl.innerHTML=vTour();}
 
-const APP_VER="20261210112136";
+const APP_VER="20261210112616";
 async function sessaoConfere(){
   try{const {data}=await sb.auth.getSession();const id=data&&data.session&&data.session.user&&data.session.user.id;
     if(S.user&&id&&id!==S.user.id){aviso("Você entrou com outro usuário neste navegador. Esta aba vai recarregar; nada foi gravado.");setTimeout(()=>location.reload(),2500);return false;}
@@ -2063,6 +2063,7 @@ document.addEventListener("change",ev=>{if(ev.target&&ev.target.id==="lo_eq_uf")
 document.addEventListener("change",ev=>{if(ev.target&&ev.target.id==="ng_novo"){const x=document.getElementById("ng_extra");if(x)x.hidden=!ev.target.checked;}if(ev.target&&ev.target.id==="mkt_pasta"&&ev.target.files&&ev.target.files.length){if(!ehAdmin())return;ev.target.disabled=true;importarPastaMkt(ev.target.files);}});
 async function boot(){
   if(convTok){convIniciar();return;}
+  if(rcTok){rcConvIniciar();return;}
   if(agTok){agIniciar();return;}
   if(bfyPub){S.bfy={};render();return;}
   checarVersao();
@@ -2329,6 +2330,33 @@ function vAgendaPainel(){if(!S.agAberto)return "";if(!S.agenda){carregarAgenda()
 /* ===== Convite das revendas: página sem login (?convite=TOKEN) para a revenda indicar quem vai acessar o portal. Cada revenda tem o seu link. ===== */
 const CONV_CARGOS=["Proprietário ou gestor","Gerente comercial","Vendedor","Financeiro","Marketing","Outro"];
 const convTok=(()=>{try{const t=new URLSearchParams(location.search).get("convite");return t&&/^[a-f0-9]{24,64}$/i.test(t)?t:null;}catch(_){return null;}})();
+/* ===== Convite de RC pelo responsável comercial: link público, o RC preenche, o Marketing valida e cria o acesso ===== */
+const rcTok=(()=>{try{const t=new URLSearchParams(location.search).get("rcconvite");return t&&/^[a-f0-9]{24,64}$/i.test(t)?t:null;}catch(_){return null;}})();
+const rcConvLink=t=>location.origin+location.pathname+"?rcconvite="+t;
+const rcConvMsg=(rot,t)=>`Olá! Sou ${rot}, da Barenbrug. Para você ter acesso ao Portal Conecta, o portal dos RCs da Barenbrug (negociações, materiais, cursos, ranking e leads), preencha seus dados neste link:\n${rcConvLink(t)}\n\nLeva 1 minuto. O Marketing Barenbrug confere e você recebe o acesso no seu e-mail.`;
+async function rcConvIniciar(){S.rcConv={estado:"carregando"};render();try{const {data,error}=await sb.rpc("rc_convite_info",{p_token:rcTok});S.rcConv=error||!data?{estado:"invalido"}:{estado:"form",rotulo:data.rotulo,d:{}};}catch(_){S.rcConv={estado:"invalido"};}render();}
+function vRcConvite(){const C=S.rcConv||{};const topo=`<header class="conv-top"><img src="${LOGO}" alt="Barenbrug" class="logo"><span>Portal Conecta Barenbrug</span></header>`;
+  if(C.estado==="carregando")return topo+`<main class="conv-main"><div class="carregando">Carregando…</div></main>`;
+  if(C.estado==="invalido")return topo+`<main class="conv-main"><div class="form-card"><h1 class="titulo" style="font-size:1.5rem">Link inválido ou desativado</h1><p>Este link de convite não está mais valendo. Fale com o seu responsável comercial na Barenbrug.</p></div></main>`;
+  if(C.estado==="ok")return topo+`<main class="conv-main"><div class="form-card"><span class="rot">Conecta RC</span><h1 class="titulo" style="font-size:1.6rem">Recebemos os seus dados</h1><p>${C.ja?"Seus dados já estavam com a gente.":"Obrigado!"} O Marketing Barenbrug confere o cadastro e você recebe o acesso ao Portal Conecta no e-mail informado, com a senha provisória.</p></div></main>`;
+  const d=C.d||{};const f=(id,l,k,o)=>`<div><label for="${id}">${l}</label><input id="${id}" data-rk="${k}" value="${esc(d[k]||"")}" ${o||""}></div>`;
+  return topo+`<main class="conv-main"><form class="form-card" id="f-rcconv" novalidate><span class="rot">Conecta RC · convite de ${esc(C.rotulo||"")}</span>
+   <h1 class="titulo" style="font-size:1.6rem;margin:4px 0">Seu acesso ao Portal Conecta</h1>
+   <p class="sub" style="margin:0 0 6px">${esc(C.rotulo||"Seu responsável comercial")} convidou você para o Portal Conecta, o portal dos representantes comerciais da Barenbrug. Preencha seus dados: o Marketing Barenbrug confere e libera o acesso.</p>
+   ${f("rc_nome","Nome completo *","nome",'required maxlength="120" autocomplete="name"')}
+   <div class="dupla">${f("rc_emp","Empresa de representação (razão social)","empresa",'maxlength="160"')}${f("rc_cnpj","CNPJ","cnpj",'maxlength="20" inputmode="numeric"')}</div>
+   <div class="dupla">${f("rc_email","E-mail *","email",'type="email" required maxlength="160" autocomplete="email"')}${f("rc_wa","WhatsApp *","whatsapp",'type="tel" required maxlength="30" placeholder="(00) 00000-0000"')}</div>
+   <div class="dupla">${f("rc_cid","Cidade","cidade",'maxlength="80"')}${f("rc_uf","UF","uf",'maxlength="2"')}</div>
+   ${f("rc_obs","Observação","obs",'maxlength="500"')}
+   <p class="meta" style="margin:0">Os dados são usados só para criar o seu acesso ao Portal Conecta e para falar com você sobre o programa, conforme a LGPD.</p>
+   ${C.erro?`<div class="erro" role="alert">${esc(C.erro)}</div>`:""}
+   <div class="acoes"><button class="btn" type="submit">Enviar</button></div></form></main>`;}
+document.addEventListener("submit",async ev=>{if(!ev.target||ev.target.id!=="f-rcconv")return;ev.preventDefault();ev.stopImmediatePropagation();const C=S.rcConv;const d={};ev.target.querySelectorAll("[data-rk]").forEach(i=>d[i.dataset.rk]=i.value.trim());C.d=d;
+  if(!d.nome||!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.email||"")||(d.whatsapp||"").replace(/\D/g,"").length<10){C.erro="Preencha nome, e-mail e WhatsApp com DDD.";render();return;}
+  const bt=ev.target.querySelector("button[type=submit]");bt.disabled=true;bt.textContent="Enviando…";
+  try{const {data,error}=await sb.rpc("rc_convite_enviar",{p_token:rcTok,p:d});if(error)throw error;S.rcConv={...C,estado:"ok",ja:!!(data&&data.ja),erro:null};}
+  catch(e){C.erro=/inv[aá]lido/i.test(e.message||"")?"Este link não está mais valendo. Fale com o seu responsável comercial.":/Limite/i.test(e.message||"")?e.message:"Não foi possível enviar agora. Confira os dados e tente de novo.";}
+  render();window.scrollTo(0,0);},true);
 function convLinhaHTML(i,x){x=x||{};return `<div class="conv-p" data-cp="${i}"><div class="conv-n"><strong>Pessoa ${i+1}</strong>${i?`<button type="button" class="link" data-cv="rm" data-i="${i}">Remover</button>`:""}</div>
   <div class="dupla"><div><label for="cv_n${i}">Nome completo *</label><input id="cv_n${i}" data-k="nome" required maxlength="120" value="${esc(x.nome||"")}" autocomplete="off"></div>
   <div><label for="cv_c${i}">Cargo *</label><select id="cv_c${i}" data-k="cargo" required><option value="">Escolha</option>${CONV_CARGOS.map(c=>`<option${x.cargo===c?" selected":""}>${c}</option>`).join("")}</select></div></div>
@@ -8400,7 +8428,7 @@ function subnavRC(){
   return navGrupos(G,"Conecta RC",k=>S.pag===k||(k==="rc-curso"&&S.pag==="rc-etapa"));
 }
 /* ===== Meus RCs: carteira de RCs do responsável comercial (pelo contrato), com ou sem acesso ao portal ===== */
-const veMeusRC=()=>!S.demo&&(ehAdmin()||temPerfil("Comercial Barenbrug")||temPerfil("Customer Service"));
+const veMeusRC=()=>!S.demo&&(ehAdmin()||temPerfil("Comercial Barenbrug")||temPerfil("Customer Service")||temPerfil("Inside Sales")||!!(S.profile&&S.profile.gerente_is));
 const rcNorm=t=>finNorm(String(t||"")).replace(/[^a-z0-9 ]/g," ").replace(/\b(ltda|eireli|me|epp|s a|sa)\b/g," ").replace(/\s+/g," ").trim();
 async function carregarMeusRC(){if(S.mrcBusy)return;S.mrcBusy=true;
   try{const [c,pd,m]=await Promise.all([sb.from("rc_contratos").select("codigo_erp,nome,crm_nomes,modelo,status,cidade,uf,regional,comercial_nome,assinado_em,core_venc"),sb.from("rc_pedidos").select("rep,cli,cultivar,kg,forma,dt"),sb.from("crm_mapa").select("st,rep,nome,cidade,uf,kg_h,kg_c,rs,fat,dono,resp,cults").neq("rep","")]);
@@ -8409,7 +8437,14 @@ async function carregarMeusRC(){if(S.mrcBusy)return;S.mrcBusy=true;
   S.mrcBusy=false;render();}
 function mrcNomes(c){const L=new Set((c.crm_nomes||[]).filter(Boolean));const alvo=rcNorm(c.nome);
   [...(S.mrc.neg||[]).map(x=>x.rep),...(S.mrc.ped||[]).map(x=>x.rep),...RC_RANKING.map(x=>x.crm)].forEach(r=>{if(r&&rcNorm(r)===alvo)L.add(r);});return [...L];}
+function rcConvMeusCarregar(){S.rcLinks=null;(async()=>{try{const {data}=await sb.rpc("rc_convite_meus");S.rcLinks=data||[];}catch(e){S.rcLinks=[];}render();})();}
+function vRcConvMeus(){if(S.demo)return "";if(S.rcLinks===undefined){rcConvMeusCarregar();return "";}const L=S.rcLinks||[];if(!L.length)return "";const adm=ehAdmin();const M=adm?L:L;
+  const lin=l=>{const I=l.ind||[];const pe=I.filter(x=>x.status==="Pendente").length,ca=I.filter(x=>x.status==="Cadastrado").length;return `<div class="linha"><div style="min-width:0"><strong>${esc(l.rotulo)}</strong><span class="meta">${I.length?`${I.length} ${I.length===1?"RC preencheu":"RCs preencheram"} · ${ca} com acesso · ${pe} aguardando o Marketing`:"ninguém preencheu ainda"}${l.ativo?"":" · link desativado"}</span>${I.length&&!adm?`<span class="meta">${I.slice(0,6).map(x=>esc(x.nome)+" ("+(x.status==="Pendente"?"aguardando":x.status==="Cadastrado"?"com acesso":"recusado")+")").join(", ")}</span>`:""}</div>
+    <div class="acoes"><button class="btn sec" data-a="rcl-cp" data-v="${l.id}" ${l.ativo?"":"disabled"}>Copiar link</button><button class="btn sec" data-a="rcl-msg" data-v="${l.id}" ${l.ativo?"":"disabled"}>Copiar mensagem</button>${adm?`<button class="btn sec" data-a="rcl-at" data-v="${l.id}">${l.ativo?"Desativar":"Reativar"}</button>`:""}</div></div>`;};
+  return `<section class="bloco"><h2 class="sec">${adm?"Links de convite dos responsáveis":"Convide os seus RCs para o portal"}</h2><p class="sub" style="margin:0">${adm?"Cada responsável comercial tem um link próprio. O RC preenche os dados e entra já vinculado ao responsável do link; o Marketing confere e cria o acesso em Gestão de pessoas.":"Mande este link aos representantes que respondem a você. Eles preenchem os dados, entram já vinculados a você, e o Marketing Barenbrug confere e libera o acesso."}</p>
+   ${adm?`<details class="lote"><summary>Ver os ${L.length} links</summary><div class="lista" style="margin-top:8px">${M.map(lin).join("")}</div></details>`:`<div class="lista">${M.map(lin).join("")}</div>`}</section>`;}
 function vRCMeus(){
+  const _cv=vRcConvMeus();
   if(!S.mrc){carregarMeusRC();return `<div class="carregando">Carregando os seus RCs…</div>`;}
   const adm=ehAdmin()||soCSRC();const eu=(S.profile&&S.profile.crm_dono)||"";
   const coms=[...new Set(S.mrc.ct.map(c=>c.comercial_nome||"Sem responsável"))].sort((a,b)=>a.localeCompare(b));
@@ -8433,7 +8468,7 @@ function vRCMeus(){
       ${adm?(()=>{const dn=n=>{let r=String(n.resp||"").trim();const d=String(n.dono||"").trim();const it=IS_TIME.find(t=>finNorm(t[0])===finNorm(r));if(it)r=it[1];return r&&!/^inside sales$/i.test(r)?r:d;};const cont={};x.ab.forEach(n=>{const k=dn(n);if(k)cont[k]=(cont[k]||0)+1;});const top=Object.entries(cont).sort((a,b)=>b[1]-a[1])[0];
         return top&&finNorm(top[0])!==finNorm(c.comercial_nome||"")?`<div class="is-alerta" style="margin:8px 0"><strong>No CRM, as negociações em aberto deste RC estão com ${esc(top[0])}</strong> (${top[1]} de ${x.ab.length}). No contrato, o responsável é ${esc(c.comercial_nome||"ninguém")}.<div class="acoes" style="margin-top:6px"><button class="btn sec" data-a="mrc-passar" data-v="${esc(c.codigo_erp+"|"+top[0])}">Passar o RC para ${esc(top[0])}</button></div></div>`:"";})():""}
       <p class="meta">${c.assinado_em?"Contrato assinado em "+esc(String(c.assinado_em).slice(0,10).split("-").reverse().join("/"))+". ":""}${c.core_venc?"CORE vence em "+esc(String(c.core_venc).slice(0,10).split("-").reverse().join("/"))+".":""}</p></details>`;};
-  return `<div><h1 class="titulo">${adm?"RCs por comercial":"Meus RCs"}</h1><p class="sub">RCs com contrato em que ${adm?"cada comercial":"você"} é o responsável: vendas da safra 26/27 (híbridos, convencionais ou o total, no botão abaixo) pela data de faturamento, negociações em aberto e pedidos no CRM. Aparecem mesmo os RCs que ainda não têm acesso ao portal.</p></div>
+  return `<div><h1 class="titulo">${adm?"RCs por comercial":"Meus RCs"}</h1><p class="sub">RCs com contrato em que ${adm?"cada comercial":"você"} é o responsável: vendas da safra 26/27 (híbridos, convencionais ou o total, no botão abaixo) pela data de faturamento, negociações em aberto e pedidos no CRM. Aparecem mesmo os RCs que ainda não têm acesso ao portal.</p></div>${_cv}
   ${adm?(()=>{const volC=c=>{const ns=new Set(mrcNomes(c).map(repCanon));const k=RC_RANKING.filter(x=>ns.has(x.crm)).reduce((t,x)=>({h:t.h+x.kg,c:t.c+x.cKg}),{h:0,c:0});return vis==="h"?k.h:vis==="c"?k.c:k.h+k.c;};
     const G={};S.mrc.ct.forEach(c=>{const k=c.comercial_nome||"Sem responsável";const g=G[k]||(G[k]={n:0,v:0,kg:0});const v=volC(c);g.n++;if(v>0){g.v++;g.kg+=v;}});
     const ks=Object.keys(G).sort((a,b)=>G[b].n-G[a].n||a.localeCompare(b));const T=ks.reduce((t,k)=>({n:t.n+G[k].n,v:t.v+G[k].v,kg:t.kg+G[k].kg}),{n:0,v:0,kg:0});const pc=(a,b)=>b?Math.round(a/b*100)+"%":"—";
@@ -10864,6 +10899,13 @@ function vIndicacoes(){if(!ehAdmin()||!S.convCanais)return "";const I=S.indic||[
     <p class="meta" style="margin:8px 0">Copie o link ou a mensagem pronta e mande para a revenda. Desative o link de uma revenda quando não quiser mais receber indicações por ele.</p>
     <div class="lista">${C.map(c=>{const n=porC(c.id);const cad=n.filter(x=>x.status==="Cadastrado").length;return `<div class="linha"><div><strong>${esc(c.nome)}</strong><span class="meta">${esc(c.tier||"")}${n.length?` · ${n.length} ${n.length===1?"indicada":"indicadas"}, ${cad} ${cad===1?"cadastrada":"cadastradas"}`:" · ainda não respondeu"}${c.convite_ativo?"":" · link desativado"}</span></div>
      <div class="acoes"><button class="btn sec" data-a="conv-copiar" data-v="${c.id}"${c.convite_ativo?"":" disabled"}>Copiar link</button><button class="btn sec" data-a="conv-msg" data-v="${c.id}"${c.convite_ativo?"":" disabled"}>Copiar mensagem</button><button class="btn sec" data-a="conv-ativo" data-v="${c.id}">${c.convite_ativo?"Desativar":"Reativar"}</button></div></div>`;}).join("")}</div></details></section>`;}
+function vRcIndicacoes(){if(!ehAdmin())return "";if(S.rcInd===undefined){S.rcInd=null;(async()=>{try{const {data}=await sb.rpc("rc_indic_lista");S.rcInd=data||[];}catch(e){S.rcInd=[];}render();})();return "";}
+  const I=S.rcInd||[];const pend=I.filter(x=>x.status==="Pendente");if(!I.length)return "";
+  const resp=x=>x.comercial==="Inside Sales"?"Inside Sales ("+(x.is_dono||"")+")":x.comercial;
+  return `<section class="bloco"><h2 class="sec">RCs convidados pelos responsáveis${pend.length?` (${pend.length} para validar)`:""}</h2>
+   <p class="sub" style="margin:0">Chegam pelo link de convite de cada responsável comercial (Conecta RC › Meus RCs). Confira e clique em Cadastrar: o acesso sai como RC, já com o responsável do link. Depois, vincule o nome do RC ao do CRM em Perfis dos RCs.</p>
+   ${pend.length?`<div class="lista">${pend.map(x=>`<div class="linha"><div style="min-width:0"><strong>${esc(x.nome)}</strong><span class="meta">${[x.empresa,x.cnpj?"CNPJ "+x.cnpj:"",[x.cidade,x.uf].filter(Boolean).join("/")].filter(Boolean).map(esc).join(" · ")}</span><span class="meta">${esc(x.email)}${x.whatsapp?" · "+esc(x.whatsapp):""} · responsável: <strong>${esc(resp(x))}</strong> · ${fmtDataHora(x.criado_em)}${x.obs?" · "+esc(x.obs):""}</span></div><div class="acoes"><button class="btn" data-a="rci-cad" data-v="${x.id}">Cadastrar</button><button class="btn sec" data-a="rci-rec" data-v="${x.id}">${S.rciRec===String(x.id)?"Confirmar: recusar":"Recusar"}</button></div></div>`).join("")}</div>`:`<div class="vazio">Nenhum RC aguardando validação.</div>`}
+   ${I.length>pend.length?`<details class="lote"><summary>Já tratados (${I.length-pend.length})</summary><div class="lista" style="margin-top:8px">${I.filter(x=>x.status!=="Pendente").map(x=>`<div class="linha"><div><strong>${esc(x.nome)}</strong><span class="meta">${esc(x.status)} · ${esc(resp(x))} · ${fmtDataHora(x.tratado_em||x.criado_em)}</span></div></div>`).join("")}</div></details>`:""}</section>`;}
 function vSolic(){
   const L=S.solic||[];if(!L.length)return "";
   return `<section class="bloco"><h2 class="sec">Solicitações pendentes (${L.length})</h2><div class="lista">${L.map(x=>{
@@ -10906,7 +10948,7 @@ function vCriarAcesso(){
   <p class="sub" style="margin:0">Crie o acesso com nome, e-mail e perfil. O sistema gera uma senha provisória, envia o convite por e-mail e mostra a mensagem pronta para você mandar pelo WhatsApp.</p>
   ${cadMapaHTML()}
   ${p.solicId?`<div class="nota-admin">Preenchido a partir da solicitação de <strong>${esc(p.nome||"")}</strong>. Confira o perfil e as seções antes de criar.</div>`:""}
-  ${p.indId?`<div class="nota-admin">Preenchido a partir da indicação da revenda: <strong>${esc(p.nome||"")}</strong>, ${esc(p.cargo||"")}. Confira o perfil e as seções antes de criar.</div>`:""}
+  ${p.rcIndId?`<div class="nota-admin">Preenchido a partir do convite do responsável comercial: <strong>${esc(p.nome||"")}</strong>. O responsável já vem do link. Confira as seções antes de criar.</div>`:""}${p.indId?`<div class="nota-admin">Preenchido a partir da indicação da revenda: <strong>${esc(p.nome||"")}</strong>, ${esc(p.cargo||"")}. Confira o perfil e as seções antes de criar.</div>`:""}
   <form class="form-card" id="f-criar">
     <div><label for="n_nome">Nome completo *</label><input id="n_nome" required value="${esc(p.nome||"")}"></div>
     <div><label for="n_email">E-mail *</label><input id="n_email" type="email" required value="${esc(p.email||"")}"></div>
@@ -10916,14 +10958,14 @@ function vCriarAcesso(){
     ${cadAbasHTML("n")}
     <div><label for="n_canal">Revenda do Conecta <span class="meta">— obrigatório para Gestor de Revenda e Vendedor de Revenda</span></label><select id="n_canal"><option value="">— escolha a revenda —</option>${(S.canaisLista||[]).map(k=>`<option value="${esc(k.id)}"${p.canal_id===k.id?" selected":""}>${esc(k.nome)}${k.tier?" · "+esc(k.tier):""}</option>`).join("")}</select><span class="meta">Só entram no portal pessoas de revendas que estão no programa Conecta. Se a revenda não está na lista, cadastre-a antes em Conecta Revendas.</span></div>
     <div><label for="n_rccrm">Vínculo no ranking (nome no CRM) <span class="meta">— para RC e Assessor de Vendas Digital</span></label><select id="n_rccrm"><option value="">— não vincular —</option>${RC_RANKING.map(x=>`<option value="${esc(x.crm)}">${esc(x.nome)}</option>`).join("")}</select></div>
-    <div><label for="n_resp">Responsável comercial <span class="meta">— para RC, Assessor de Vendas Digital e Franqueado Nutron</span></label><select id="n_resp"><option value="">— definir depois —</option>${(()=>{const L=[...new Set([...(S.crmDonos||[]).filter(d=>!/^IS:|^Inside Sales$/.test(d)),...CRM_DONOS.filter(d=>d!=="Inside Sales"),...COMERCIAIS_EXTRA].filter(Boolean))].sort((a,b)=>a.localeCompare(b));return L.map(d=>`<option value="${esc(d)}">${esc(d)}</option>`).join("");})()}</select><span class="meta">Quem acompanha esta pessoa. Ao escolher o vínculo no CRM, o portal sugere o responsável do contrato.</span></div>
+    <div><label for="n_resp">Responsável comercial <span class="meta">— para RC, Assessor de Vendas Digital e Franqueado Nutron</span></label><select id="n_resp"><option value="">— definir depois —</option>${(()=>{const L=[...new Set([...(S.crmDonos||[]).filter(d=>!/^IS:|^Inside Sales$/.test(d)),...CRM_DONOS.filter(d=>d!=="Inside Sales"),...COMERCIAIS_EXTRA].filter(Boolean))].sort((a,b)=>a.localeCompare(b));return L.map(d=>`<option value="${esc(d)}" ${p.comercial_resp===d?"selected":""}>${esc(d)}</option>`).join("");})()}</select><span class="meta">Quem acompanha esta pessoa. Ao escolher o vínculo no CRM, o portal sugere o responsável do contrato.</span></div>
     <div><label for="n_crmdono">Nome no CRM (painel Meu CRM) <span class="meta">— para Comercial Barenbrug</span></label><select id="n_crmdono"><option value="">— não vincular —</option>${[...new Set([...(S.crmDonos||[]),...COMERCIAIS_EXTRA])].map(d=>`<option value="${esc(d)}">${esc(d)}</option>`).join("")}</select></div>
     <details class="cad-com" ${S.nComAberto?"open":""}><summary><strong>Carteira do comercial</strong> <span class="meta">— para Comercial Barenbrug: revendas e RCs pelos quais ele responde</span></summary>
       <div><label>Revendas deste comercial (Conecta Revendas)</label><span class="meta">Gravado junto com o acesso. Uma revenda tem um comercial responsável por vez.</span><div class="checks">${(S.canaisLista||[]).map(k=>`<label class="check"><input type="checkbox" data-nrev="${esc(k.id)}"> ${esc(k.nome)}${k.comercial_id?' <span class="meta">(hoje com outro responsável)</span>':""}</label>`).join("")||'<span class="meta">Nenhuma revenda cadastrada.</span>'}</div></div>
       ${comRCsHTML("",true)}</details>
     <div><label>Cursos obrigatórios</label><span class="meta">Quem não concluir, com a prova, em ${PRAZO_CURSO_DIAS} dias do primeiro acesso fica bloqueado nas demais áreas. Desmarque tudo para quem não precisa (ex.: dono de revenda).</span><div class="checks">${CURSOS_OBRIG.map(([id,n,d])=>`<label class="check"><input type="checkbox" data-ncobrig="${id}" ${id==="hibridos"?"checked":""}> ${n} <span class="meta">${d}</span></label>`).join("")}</div></div>
     ${S._erroCriar?`<div class="erro" role="alert">${esc(S._erroCriar)}</div>`:""}
-    <div class="acoes"><button class="btn" type="submit">Criar acesso</button>${p.solicId||p.indId?`<button class="btn sec" type="button" data-a="prefill-limpar">Limpar</button>`:""}</div>
+    <div class="acoes"><button class="btn" type="submit">Criar acesso</button>${p.solicId||p.indId||p.rcIndId?`<button class="btn sec" type="button" data-a="prefill-limpar">Limpar</button>`:""}</div>
   </form>
   ${r?caixaCred({k:"novo",nome:r.nome,email:r.email,senha:r.senha,telefone:r.telefone,emailEnviado:r.emailEnviado,emailErro:r.emailErro,novo:true}):""}
   <details class="lote" ${S.loteAberto?"open":""}><summary>Cadastrar várias pessoas de uma vez</summary>
@@ -11195,7 +11237,7 @@ function gtAcessos(){if(!ehAdmin())return `<div class="vazio">Só administradore
 document.addEventListener("change",ev=>{const t=ev.target;if(t&&t.dataset&&t.dataset.acf){if(t.dataset.acf==="tela")S.acTela=t.value;else S.acQuem=t.value;render();}});
 document.addEventListener("click",ev=>{const b=ev.target.closest&&ev.target.closest('[data-a="ac-recarrega"]');if(b){S.acLog=undefined;render();}});
 function gtCad(){
-  return `  ${vSolic()}${vIndicacoes()}
+  return `  ${vSolic()}${vIndicacoes()}${vRcIndicacoes()}
   ${S.senhaReset&&S.senhaReset.viaSolic?(S.senhaReset.alerta?`<div class="aviso-bloq">${esc(S.senhaReset.alerta)}</div>`:"")+caixaCred(S.senhaReset):""}
   ${vCriarAcesso()}`;
 }
@@ -16725,6 +16767,7 @@ const semOcultas=abas=>{const o=abasOcultas();return abas.filter(([k])=>!o.inclu
 function renderApp(){
   const app=document.getElementById("app");
   if(convTok&&S.convite){app.innerHTML=vConvite();return;}
+  if(rcTok&&S.rcConv){app.innerHTML=vRcConvite();return;}
   if(agTok&&S.agPub){app.innerHTML=vAgendaPub();return;}
   if(bfyPub&&S.bfy){app.innerHTML=vBFY();return;}
   if(S.secao&&S.secao!=="guia"&&secOculta(S.secao)){S.secao=null;S.pag="hub";}
@@ -17346,6 +17389,10 @@ if(a==="pj-fsub"){pjColeta();const F=S.pjEd.dados.fases,i=+v;if(i>0)[F[i-1],F[i]
     const novo=has?(r.cidades||[]).filter(z=>z!==has):[...(r.cidades||[]),u+"|"+c];b.disabled=true;
     const {error}=await sb.rpc("lo_equipe_set",{p_user:r.id,p_cidades:novo});if(error){b.disabled=false;aviso(/fora dos estados/.test(String(error.message||""))?"Essa cidade está fora dos estados liberados para você.":"Não foi possível salvar.");return;}
     r.cidades=novo;r.ativo=novo.length>0;loEqCarregar();return;}
+  if(a==="rcl-cp"||a==="rcl-msg"){const l=(S.rcLinks||[]).find(x=>String(x.id)===String(v));if(!l)return;const t=a==="rcl-cp"?rcConvLink(l.token):rcConvMsg(l.rotulo.split(" · ")[0],l.token);try{await navigator.clipboard.writeText(t);aviso(a==="rcl-cp"?"Link copiado.":"Mensagem copiada. Cole no WhatsApp.");}catch(e){prompt("Copie:",t);}return;}
+  if(a==="rcl-at"){const l=(S.rcLinks||[]).find(x=>String(x.id)===String(v));if(!l)return;const {error}=await sb.rpc("rc_convite_ativo",{p_id:l.id,p_ativo:!l.ativo});if(error){aviso("Não foi possível mudar.");return;}l.ativo=!l.ativo;render();return;}
+  if(a==="rci-cad"){const x=(S.rcInd||[]).find(q=>String(q.id)===String(v));if(!x)return;S.prefill={rcIndId:x.id,nome:x.nome,email:x.email,perfil:"RC",telefone:x.whatsapp,comercial_resp:x.comercial==="Inside Sales"?"":x.comercial,cargo:"RC"};S.novoAcesso=null;S._erroCriar=null;render();const b2=document.getElementById("bloco-criar");if(b2)b2.scrollIntoView({behavior:"smooth",block:"start"});return;}
+  if(a==="rci-rec"){if(S.rciRec!==v){S.rciRec=v;render();return;}S.rciRec=null;const {error}=await sb.rpc("rc_indic_tratar",{p_id:+v,p_status:"Recusado"});if(error){aviso("Não foi possível atualizar.");return;}const x=(S.rcInd||[]).find(q=>String(q.id)===String(v));if(x)x.status="Recusado";render();return;}
   if(a==="mk-rc-f"){S.mkRC=v||"";render();return;}
   if(a==="pgd-exc-abrir"){S.pgdExcF=v;render();return;}
   if(a==="pgd-exc-x"){S.pgdExcF=null;render();return;}
@@ -17815,6 +17862,7 @@ document.addEventListener("submit",async ev=>{
         for(const id of pfs)if(!(await comRCGravar("pf",id,chave)))falhou++;
         S.canais=null;S.canaisLista=null;if(falhou)aviso(`Acesso criado, mas ${falhou} ${falhou===1?"vínculo não foi gravado":"vínculos não foram gravados"}. Confira na ficha da pessoa ou em Vínculos.`);}}
     if(S.prefill&&S.prefill.solicId){await sb.from("solicitacoes_acesso").update({status:"Atendida"}).eq("id",S.prefill.solicId);}
+    if(S.prefill&&S.prefill.rcIndId){try{await sb.rpc("rc_indic_tratar",{p_id:S.prefill.rcIndId,p_status:"Cadastrado"});}catch(_){}const xr=(S.rcInd||[]).find(q=>q.id===S.prefill.rcIndId);if(xr)xr.status="Cadastrado";S.rcLinks=undefined;}
     if(S.prefill&&S.prefill.indId){await sb.from("canal_indicacoes").update({status:"Cadastrado",tratado_em:new Date().toISOString(),tratado_por:S.profile.id}).eq("id",S.prefill.indId);const xi=(S.indic||[]).find(q=>q.id===S.prefill.indId);if(xi)xi.status="Cadastrado";}
     if(rcCrm){await sb.from("profiles").update({rc_crm:rcCrm}).eq("email",email);}
     S.novoAcesso={nome,email:data.email,senha:data.senha,telefone:S.prefill&&S.prefill.telefone,emailEnviado:!!data.email_enviado,emailErro:data.email_erro||null};S.prefill=null;S._erroCriar=null;S.equipe=null;render();
