@@ -2059,6 +2059,7 @@ async function checarVersao(ao){try{const r=await fetch("version.txt?t="+Date.no
   if(sessionStorage.getItem("pc_ver")!==v){sessionStorage.setItem("pc_ver",v);location.replace(location.pathname+"?v="+encodeURIComponent(v));}}catch(e){}}
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){checarVersao(true);if(S.user&&!S.celOk){S._celChk=0;const x=document.getElementById("cel-modal");if(x)x.remove();render();}}});
 setInterval(()=>{if(document.visibilityState==="visible")checarVersao(true);},5*60*1000);
+document.addEventListener("change",ev=>{if(ev.target&&ev.target.id==="lo_eq_uf"){S.loEqUF=ev.target.value;render();}});
 document.addEventListener("change",ev=>{if(ev.target&&ev.target.id==="ng_novo"){const x=document.getElementById("ng_extra");if(x)x.hidden=!ev.target.checked;}if(ev.target&&ev.target.id==="mkt_pasta"&&ev.target.files&&ev.target.files.length){if(!ehAdmin())return;ev.target.disabled=true;importarPastaMkt(ev.target.files);}});
 async function boot(){
   if(convTok){convIniciar();return;}
@@ -3416,7 +3417,7 @@ function vLeadRCsCfg(){const R=S.leadRCs||[],on=R.filter(r=>r.recebe).length;
       <span class="meta">${r.recebe?(U.size?"Vê leads de: "+[...U].join(", "):"Sem estado marcado: recebe os leads da sede"+(r.uf_base?" ("+esc(r.uf_base)+")":", mas a sede não está no cadastro")):"Não recebe leads"}</span></div>`;}).join("")||`<div class="vazio">Nenhum RC ativo no portal.</div>`}</div></details>`;}
 async function rcLeadsSalva(id,recebe,ufs){const {error}=await sb.rpc("adm_rc_leads_set",{p_id:id,p_recebe:recebe,p_ufs:ufs});if(error){aviso("Esta alteração NÃO foi gravada. Tente de novo.");return false;}const r=(S.leadRCs||[]).find(x=>x.id===id);if(r){r.recebe=recebe;r.ufs_leads=ufs;}S.leadRcAberto=true;render();return true;}
 /* ===== LeadsBaren · Prospecção (outbound) ===== */
-const LO_SITS=["Sem vínculo no CRM","Negociação perdida no CRM","Com negociação no CRM (verificar)","Cliente (já comprou)"];
+const LO_SITS=["Sem vínculo no CRM","Negociação perdida no CRM","Com negociação no CRM (verificar)","Cliente (já comprou)","Sem situação informada"];
 const LO_PERFIS=["Produtor","Revendedor","Revendedor (a confirmar)","Consultor","Gerente de Propriedade Rural","Técnico de Propriedade Rural","Estudante","Outros","Sem perfil informado"];
 const LO_ST=["Novo","Prospectando","Já prospectei","Virou negociação","Sem sucesso"];
 const LO_ST_COR={"Novo":["#eef1f4","#4a5560"],"Prospectando":["#fff4cc","#7a5b00"],"Já prospectei":["#e6f6fc","#00557f"],"Virou negociação":["#e3f5e9","#1d6b3a"],"Sem sucesso":["#fbe9e7","#a33a2b"]};
@@ -3514,6 +3515,30 @@ function loInteresse(l){
   const dt=l.conv_data||l.ult_conversao;const orig=LO_ORIG(l.origem);
   const quando=dt?`<strong>Converteu em:</strong> ${new Date(dt).toLocaleDateString("pt-BR")}${l.conv_evento?" ("+esc(String(l.conv_evento).replace(/[-_]+/g," "))+")":""}`:"";
   return `<span class="meta">${it.length?it.join(" · "):`<em>Sem detalhe do interesse:</em> este contato veio por outra fonte (material para baixar, conteúdo ou rede social) que não perguntava cultivar, área nem quantidade.`}</span>${quando||orig?`<span class="meta">${quando}${quando&&orig?" · ":""}${orig?"<strong>Como chegou:</strong> "+esc(orig):""}</span>`:""}`;}
+/* ===== Prospecção · minha equipe: o responsável comercial (ou o Marketing) distribui cidades entre os RCs dele ===== */
+function loEqCarregar(){if(S.loEq===undefined)S.loEq=null;(async()=>{try{const {data,error}=await sb.rpc("lo_equipe");if(error)throw error;S.loEq=data||{ufs:[],rcs:[]};}catch(e){S.loEq={ufs:[],rcs:[]};}render();})();}
+function loCidCarregar(uf){(S.loCid||(S.loCid={}))[uf]=null;(async()=>{try{const {data}=await sb.rpc("lo_cidades",{p_uf:uf});S.loCid[uf]=data||[];}catch(e){S.loCid[uf]=[];}render();})();}
+const loNz=t=>String(t||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
+function vLoEquipe(){if(S.demo||temPerfil("RC"))return "";if(S.loEq===undefined){loEqCarregar();return "";}const E=S.loEq;if(!E||!E.rcs||!E.rcs.length)return "";
+  const ab=!!S.loEqAb;const R=E.rcs;
+  const cab=`<section class="bloco" style="box-shadow:inset 4px 0 0 var(--amarelo)"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center"><div><h2 class="sec" style="margin:0">Minha equipe · distribuir cidades</h2><span class="meta">${R.length} ${R.length===1?"RC":"RCs"} sob a sua responsabilidade. Cada RC vê na Prospecção só os leads das cidades que você der a ele.</span></div><button class="btn ${ab?"sec":""}" data-a="lo-eq-ab">${ab?"Fechar":"Distribuir cidades"}</button></div>`;
+  if(!ab)return cab+`</section>`;
+  const ufs=E.ufs||[];if(!ufs.length)return cab+`<div class="vazio">Nenhum estado liberado para você na Prospecção. Fale com o Marketing.</div></section>`;
+  const uf=ufs.includes(S.loEqUF)?S.loEqUF:(ufs.includes("MG")?"MG":ufs[0]);const sel=R.find(x=>x.id===S.loEqRC)||R[0];
+  const chave=(u,c)=>u+"|"+loNz(c);const dono={};R.forEach(r=>(r.cidades||[]).forEach(z=>{const [u,c]=z.split("|");(dono[chave(u,c)]=dono[chave(u,c)]||[]).push(r);}));
+  const C=(S.loCid||{})[uf];if(C===undefined)loCidCarregar(uf);
+  const q=loNz(S.loEqQ||"");const so=S.loEqSem;
+  const L=(C||[]).filter(c=>(!q||loNz(c.cidade).includes(q))&&(!so||!dono[chave(uf,c.cidade)]));
+  const temSel=c=>(sel.cidades||[]).some(z=>{const [u,x]=z.split("|");return u===uf&&loNz(x)===loNz(c);});
+  const semDono=(C||[]).filter(c=>!dono[chave(uf,c.cidade)]);const nSem=semDono.reduce((t,c)=>t+(+c.n||0),0);
+  const rc=r=>`<button class="chip" data-a="lo-eq-rc" data-v="${r.id}" aria-pressed="${r.id===sel.id}">${esc(r.nome)}<span class="meta" style="margin-left:6px">${(r.cidades||[]).length?(r.cidades||[]).length+" cid. · "+(+r.leads||0)+" leads":r.ativo?"estado inteiro":"sem acesso"}</span></button>`;
+  return cab+`
+   <div class="filtros" style="margin:10px 0 4px">${R.map(rc).join("")}</div>
+   <div class="metrics" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr));margin:6px 0"><div class="metric"><span>${esc(sel.nome.split(" ")[0])} · cidades</span><strong>${(sel.cidades||[]).length}</strong><span class="meta">${(sel.cidades||[]).length?"":sel.ativo?"hoje vê o estado inteiro":"ainda sem acesso"}</span></div><div class="metric"><span>Leads que ele vê</span><strong>${(+sel.leads||0).toLocaleString("pt-BR")}</strong></div><div class="metric"><span>Trabalhados</span><strong>${+sel.trab||0}</strong><span class="meta">${+sel.neg||0} viraram negociação</span></div><div class="metric"><span>Sem dono em ${uf}</span><strong>${semDono.length}</strong><span class="meta">${nSem.toLocaleString("pt-BR")} leads</span></div></div>
+   ${!(sel.cidades||[]).length&&sel.cidade&&sel.uf===uf?`<p class="meta" style="margin:0 0 6px">Cidade do cadastro de ${esc(sel.nome.split(" ")[0])}: <strong>${esc(sel.cidade)}/${esc(sel.uf)}</strong> <button class="link" data-a="lo-eq-tg" data-v="${esc(uf+"|"+sel.cidade)}">começar por ela</button></p>`:""}
+   <div class="mk-barra" style="margin:4px 0">${ufs.length>1?`<select id="lo_eq_uf" aria-label="Estado">${ufs.map(u=>`<option ${u===uf?"selected":""}>${u}</option>`).join("")}</select>`:`<strong>${uf}</strong>`}<input type="search" id="lo_eq_q" placeholder="Buscar cidade" value="${esc(S.loEqQ||"")}" aria-label="Buscar cidade"><label class="check"><input type="checkbox" data-a="lo-eq-sem" ${so?"checked":""}> Só cidades sem dono</label></div>
+   ${C==null?`<div class="carregando">Carregando as cidades…</div>`:`<div class="tab" style="max-height:460px;overflow:auto"><table class="sim-t"><thead><tr><th>Cidade</th><th class="val">Leads</th><th>Com quem está</th><th></th></tr></thead><tbody>${L.slice(0,300).map(c=>{const d=dono[chave(uf,c.cidade)]||[];const t=temSel(c.cidade);return `<tr><td>${esc(c.cidade)}</td><td class="val">${(+c.n).toLocaleString("pt-BR")}${+c.pediu?`<br><span class="meta">${c.pediu} pediram atendimento</span>`:""}</td><td>${d.length?d.map(r=>`<span class="selo">${esc(r.nome.split(" ")[0])}</span>`).join(" "):`<span class="meta">sem dono</span>`}</td><td><button class="btn ${t?"sec":""}" style="padding:4px 10px" data-a="lo-eq-tg" data-v="${esc(uf+"|"+c.cidade)}">${t?"Tirar de ":"Dar a "}${esc(sel.nome.split(" ")[0])}</button></td></tr>`;}).join("")}</tbody></table></div>${L.length>300?`<p class="meta">Mostrando 300 de ${L.length} cidades. Use a busca.</p>`:""}`}
+   <p class="meta" style="margin:6px 0 0">Uma cidade pode ficar com mais de um RC. Cidade sem dono não aparece para nenhum RC até você dar a alguém. Cada mudança vale na hora e fica registrada com o seu nome. O RC só recebe cidades dos estados liberados para você pelo Marketing.</p></section>`;}
 function vLeadsOut(){
   if(!S.loOk){carregarLeadOut();return `<div class="carregando">Carregando a prospecção…</div>`;}
   const F=S.loF,R=S.loRes||{},rows=S.loRows||[];const adm=ehAdmin();
@@ -3540,7 +3565,7 @@ function vLeadsOut(){
         <div><button class="btn sec" data-a="lo-status" data-v="${l.id}" data-st="${esc(st==="Novo"?"Prospectando":st)}" style="padding:8px 14px">Salvar anotação</button></div>
         ${N===undefined?"":N.length?`<div class="lo-notas">${N.map(n=>`<div><span class="meta">${new Date(n.em).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",year:"2-digit",hour:"2-digit",minute:"2-digit"})} · ${esc(n.nome||"")}${n.status?" · "+loTag(n.status):""}</span>${n.texto?`<div>${esc(n.texto)}</div>`:""}</div>`).join("")}</div>`:""}</div>`
        :`<div><button class="btn sec" data-a="lo-ver" data-v="${l.id}" style="padding:8px 14px;margin-top:6px">${l.tem_tel?"Ver contato e atender":"Ver e-mail e atender"}</button></div>`}</div>`;};
-  return cab+(ehMaster()?loAdmin():"")+`
+  return cab+vLoEquipe()+(ehMaster()?loAdmin():"")+`
   <section class="bloco"><div class="gt-filtros"><input type="search" id="lo_q" data-lof="q" placeholder="Buscar por nome, cidade, empresa ou cargo" value="${esc(F.q||"")}">
     ${sel("lo_uf",(R.ufs||[]).slice().sort(),F.uf,"Todos os estados")}${sel("lo_perfil",(R.perfis||[]).slice().sort(),F.perfil,"Todos os perfis")}
     <select id="lo_st" data-lof="st">${["Em aberto",...LO_ST,"Todos"].map(o=>`<option ${F.st===o?"selected":""} value="${esc(o)}">${o==="Em aberto"?"Em aberto (novos e prospectando)":o==="Todos"?"Todas as etiquetas":o}</option>`).join("")}</select>
@@ -17311,6 +17336,13 @@ if(a==="pj-fsub"){pjColeta();const F=S.pjEd.dados.fases,i=+v;if(i>0)[F[i-1],F[i]
   if(a==="lo-mais"){b.disabled=true;await loLista(true);render();return;}
   if(a==="lo-ver"){S.loVistos=S.loVistos||{};S.loVistos[v]={};render();try{const {data,error}=await sb.rpc("lead_out_contato",{p_id:+v});if(error)throw error;S.loVistos[v]=data||{telefone:null,email:null};const r=(S.loRows||[]).find(x=>String(x.id)===String(v));if(r&&(!r.status||r.status==="Novo")){r.status="Prospectando";r.atendido_por=S.profile.nome||"";r.meu=true;r.atendido_em=new Date().toISOString();}}catch(e){delete S.loVistos[v];aviso("Não foi possível abrir o contato.");}render();loCarregaNotas(v);return;}
   if(a==="lo-neg"){S.loNeg={id:+v,fase:"checando"};render();try{const {data,error}=await sb.functions.invoke("lo-negocio",{body:{acao:"checar",id:+v}});if(error)throw error;if(data&&data.ja){const r=(S.loRows||[]).find(x=>x.id===+v);if(r)r.crm_deal_id=data.ja;S.loNeg=null;aviso("Este lead já virou negociação no CRM.");render();return;}S.loNeg={id:+v,fase:"pronto",dono:(data&&data.dono)||loDono(),ex:(data&&data.existentes)||[]};}catch(err){S.loNeg={id:+v,fase:"pronto",dono:loDono(),ex:[]};aviso("Não deu para conferir o CRM agora. Confira antes de criar.");}render();return;}
+  if(a==="lo-eq-ab"){S.loEqAb=!S.loEqAb;render();return;}
+  if(a==="lo-eq-rc"){S.loEqRC=v;render();return;}
+  if(a==="lo-eq-sem"){S.loEqSem=!S.loEqSem;render();return;}
+  if(a==="lo-eq-tg"){const E=S.loEq;if(!E)return;const r=E.rcs.find(x=>x.id===S.loEqRC)||E.rcs[0];if(!r)return;const [u,c]=v.split("|");const has=(r.cidades||[]).find(z=>{const [uu,cc]=z.split("|");return uu===u&&loNz(cc)===loNz(c);});
+    const novo=has?(r.cidades||[]).filter(z=>z!==has):[...(r.cidades||[]),u+"|"+c];b.disabled=true;
+    const {error}=await sb.rpc("lo_equipe_set",{p_user:r.id,p_cidades:novo});if(error){b.disabled=false;aviso(/fora dos estados/.test(String(error.message||""))?"Essa cidade está fora dos estados liberados para você.":"Não foi possível salvar.");return;}
+    r.cidades=novo;r.ativo=novo.length>0;loEqCarregar();return;}
   if(a==="mk-rc-f"){S.mkRC=v||"";render();return;}
   if(a==="pgd-exc-abrir"){S.pgdExcF=v;render();return;}
   if(a==="pgd-exc-x"){S.pgdExcF=null;render();return;}
@@ -17479,6 +17511,7 @@ document.addEventListener("input",ev=>{
   if(ev.target.dataset&&ev.target.dataset.simp){const st=simpEstado(),k=ev.target.dataset.simp;st[k]=k==="cult"?+ev.target.value:ev.target.value;if(k==="cond")document.querySelectorAll('[data-a="simp-cond"]').forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.v===st.cond)));calcSimP();return;}
   if(ev.target.dataset&&ev.target.dataset.rent){rentEstado().v[ev.target.dataset.rent]=ev.target.value;calcRent();return;}
   if(ev.target.dataset&&ev.target.dataset.calc){const el=ev.target;if(el.dataset.calc==="px"){let t=el.value.replace(/[^\d,]/g,"");const i=t.indexOf(",");if(i>=0)t=t.slice(0,i+1)+t.slice(i+1).replace(/,/g,"").slice(0,2);el.value=t?"R$ "+t:"";}else{const r=el.value.replace(/\D/g,"");el.value=r?parseInt(r).toLocaleString("pt-BR"):"";}calcRC();return;}
+  if(ev.target.id==="lo_eq_q"){S.loEqQ=ev.target.value;const pos=ev.target.selectionStart;render();const i=document.getElementById("lo_eq_q");if(i){i.focus();i.setSelectionRange(pos,pos);}return;}
   if(ev.target.id==="faq_busca"){S.faqBusca=ev.target.value;const pos=ev.target.selectionStart;render();const i=document.getElementById("faq_busca");if(i){i.focus();i.setSelectionRange(pos,pos);}return;}
   if(ev.target.id==="duv_busca"){S.duvBusca=ev.target.value;const pos=ev.target.selectionStart;render();const i=document.getElementById("duv_busca");if(i){i.focus();i.setSelectionRange(pos,pos);}return;}
   if(ev.target.dataset&&ev.target.dataset.fk){formAtual()[ev.target.dataset.fk]=ev.target.value;}
