@@ -519,6 +519,9 @@ a.noticia:hover .nt-tit,a.noticia:focus-visible .nt-tit{text-decoration:underlin
 .pgd-up input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
 .pgd-up:focus-within{outline:2px solid var(--azul);outline-offset:2px}
 .pgd-envio{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+.pgd-drop{margin:8px 0 4px;border:2px dashed var(--borda,#cfd8dc);border-radius:10px;padding:14px;text-align:center;color:var(--cinza,#5b6770);font-size:.9rem}
+.pgd-drop.on{border-color:var(--azul,#00A8E2);background:rgba(0,168,226,.06)}
+@media (hover:none){.pgd-drop{display:none}}
 .pgd-doc{display:flex;flex-wrap:wrap;gap:2px 8px;align-items:center;min-width:0}
 .pgd-doc a{overflow-wrap:anywhere}
 .pgd-doc .meta{width:100%}
@@ -2040,7 +2043,7 @@ function vTour(){
 }
 function paintTour(){let tl=document.getElementById("tourlayer");if(!tl){tl=document.createElement("div");tl.id="tourlayer";document.body.appendChild(tl);}tl.innerHTML=vTour();}
 
-const APP_VER="20261210205426";
+const APP_VER="20261211095818";
 async function sessaoConfere(){
   try{const {data}=await sb.auth.getSession();const id=data&&data.session&&data.session.user&&data.session.user.id;
     if(S.user&&id&&id!==S.user.id){aviso("Você entrou com outro usuário neste navegador. Esta aba vai recarregar; nada foi gravado.");setTimeout(()=>location.reload(),2500);return false;}
@@ -16190,11 +16193,18 @@ function vAcaoArquivos(a,emb){
     <div class="lista">${arq.length||links.length?arq.map(x=>{const u=pgdUrl(x.path);return `<div class="anexo-item"><div class="pgd-doc"><span class="selo">${esc(x.tipo||"Outro")}</span> ${u?`<a class="link" href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(x.nome||"arquivo")}</a>`:`<span>${esc(x.nome||"arquivo")}</span>`}<span class="meta">${x.tam?fmtTam(x.tam):""}${x.em?" · "+fmtDataHora(x.em):""}${x.por_nome?" · "+esc(x.por_nome):""}</span></div>${del(x.path)}</div>`;}).join("")
       +links.map(x=>`<div class="anexo-item"><div class="pgd-doc"><span class="selo">Link</span> <a class="link" href="${esc(urlOk(x.url))}" target="_blank" rel="noopener noreferrer">${esc(x.nome||x.url)}</a></div>${adm?`<button type="button" class="link perigo" data-a="delanexo" data-v="${x.i}">remover</button>`:""}</div>`).join(""):`<span class="meta">Nenhum documento enviado.</span>`}</div>
     ${pode?`<div class="pgd-envio"><div><label for="pgd_tipo_${esc(a.id)}">Tipo de documento</label><select id="pgd_tipo_${esc(a.id)}">${PGD_TIPOS.map(t=>`<option>${t}</option>`).join("")}</select></div><label class="btn pgd-up">Escolher arquivos<input type="file" multiple accept="${PGD_ACEITA}" data-pgd="doc" data-v="${esc(a.id)}"></label></div>
-    <span class="meta">Contratos, notas fiscais (PDF ou XML), comprovantes e fotos. Até 15 MB por arquivo.${a.status==="Aprovado"&&!veBarenbrugRV()?" Ação aprovada: para remover um documento, fale com a Barenbrug.":""}</span>`:""}
+    <div class="pgd-drop" data-pgddrop="${esc(a.id)}">Arraste vários arquivos para cá de uma vez</div>
+    <span class="meta">Você pode enviar <strong>vários arquivos de uma vez</strong>: na janela de escolha, segure Ctrl (ou Shift) e clique em cada um; no celular, toque em cada foto antes de confirmar. Todos entram com o tipo escolhido ao lado; para outro tipo, troque o tipo e envie de novo. Contratos, notas fiscais (PDF ou XML), comprovantes e fotos. Até 15 MB por arquivo.${a.status==="Aprovado"&&!veBarenbrugRV()?" Ação aprovada: para remover um documento, fale com a Barenbrug.":""}</span>`:""}
     ${emb?"":`<div class="acoes"><button class="btn sec" type="button" data-a="fecharacao">Fechar</button></div>`}
   </div>`;
 }
 const pgdAcao=id=>Object.values(S.acoesCanal||{}).flat().find(x=>String(x.id)===String(id));
+/* arrastar arquivos para a área tracejada do PGD: entra no mesmo envio do botão "Escolher arquivos" */
+["dragenter","dragover"].forEach(t=>document.addEventListener(t,ev=>{const z=ev.target&&ev.target.closest&&ev.target.closest("[data-pgddrop]");if(!z)return;ev.preventDefault();z.classList.add("on");}));
+document.addEventListener("dragleave",ev=>{const z=ev.target&&ev.target.closest&&ev.target.closest("[data-pgddrop]");if(z)z.classList.remove("on");});
+document.addEventListener("drop",ev=>{const z=ev.target&&ev.target.closest&&ev.target.closest("[data-pgddrop]");if(!z)return;ev.preventDefault();z.classList.remove("on");
+  const inp=document.querySelector(`input[data-pgd="doc"][data-v="${CSS.escape(z.dataset.pgddrop)}"]`);const fs=ev.dataTransfer&&ev.dataTransfer.files;if(!inp||!fs||!fs.length)return;
+  try{const dt=new DataTransfer();[...fs].forEach(f=>dt.items.add(f));inp.files=dt.files;inp.dispatchEvent(new Event("change",{bubbles:true}));}catch(_){aviso("Não deu para arrastar aqui. Use o botão Escolher arquivos.");}});
 document.addEventListener("change",async ev=>{
   const inp=ev.target&&ev.target.closest?ev.target.closest("input[data-pgd]"):null;if(!inp)return;
   const files=[...(inp.files||[])];if(!files.length)return;
