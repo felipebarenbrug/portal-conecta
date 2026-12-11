@@ -2045,7 +2045,7 @@ function vTour(){
 }
 function paintTour(){let tl=document.getElementById("tourlayer");if(!tl){tl=document.createElement("div");tl.id="tourlayer";document.body.appendChild(tl);}tl.innerHTML=vTour();}
 
-const APP_VER="20261211155903";
+const APP_VER="20261211160234";
 async function sessaoConfere(){
   try{const {data}=await sb.auth.getSession();const id=data&&data.session&&data.session.user&&data.session.user.id;
     if(S.user&&id&&id!==S.user.id){aviso("Você entrou com outro usuário neste navegador. Esta aba vai recarregar; nada foi gravado.");setTimeout(()=>location.reload(),2500);return false;}
@@ -8440,18 +8440,19 @@ function vRCEventos(){
   ${Object.keys(grp).length?Object.entries(grp).sort((a,b)=>b[1].length-a[1].length).map(([rc,xs])=>`<section class="bloco"><h2 class="sec">${esc(rc)} · ${xs.length}</h2><div class="lista">${xs.slice().sort((a,b)=>String(a.inicio||"9").localeCompare(String(b.inicio||"9"))).map(lin).join("")}</div></section>`).join(""):`<div class="vazio">Nenhum evento de RC${fs?" com este filtro":""}.</div>`}
   ${g?`<p class="meta" style="margin:10px 0 0">Para cadastrar um evento de RC, crie a ação em Ações de Marketing e preencha o campo RC envolvido. Ela aparece aqui automaticamente.</p>`:""}`;}
 function subnavRC(){
-  if(soCSRC())return navGrupos([["Gestão dos RCs",[["rc-cand","Candidatos a RC"],["rc-cadastros","Cadastro RCs"],["rc-perfis","Perfis dos RCs"],["rc-guia","Jornada do novo RC"],["rc-meus","RCs por comercial"],["rc-ranking","Ranking de vendas"],["rc-mapa","Mapa de vendas"],["rc-cobertura","Cobertura dos RCs"]]],["O programa",[["rc-apresentacao","Apresentação"],["rc-tutorial","Tutorial do portal"],["rc-faq","Perguntas frequentes"]]]],"Conecta RC",k=>S.pag===k||(k==="rc-perfis"&&S.pag==="rc-perfil"));
+  if(soCSRC())return navGrupos([["Gestão dos RCs",[["rc-cand","Candidatos a RC"],["rc-cadastros","Cadastro RCs"],["rc-perfis","Perfis dos RCs"],["rc-guia","Jornada do novo RC"],["rc-meus","RCs por comercial"],["rc-cobertura","Cobertura dos RCs"]]],["Desempenho",[["rc-ranking","Ranking de vendas"],["rc-mapa","Mapa de vendas"]]],["O programa",[["rc-apresentacao","Apresentação"],["rc-tutorial","Tutorial do portal"],["rc-faq","Perguntas frequentes"]]]],"Conecta RC",k=>S.pag===k||(k==="rc-perfis"&&S.pag==="rc-perfil"));
   const g=[];const ger=[];
   if(veGuiaRC()){if(S.cand===undefined){S.cand=null;carregarCand();}const nv=(S.cand||[]).filter(x=>x.etapa==="novo").length;ger.push(["rc-cand","Candidatos a RC"+(nv?" · "+nv+(nv===1?" novo":" novos"):"")]);ger.push(["rc-guia","Jornada do novo RC"]);}
   if(veRcCadastros())ger.push(["rc-cadastros","Cadastro RCs"]);
   if(vePerfisRC())ger.push(["rc-perfis","Perfis dos RCs"]);
   if(veMeusRC())ger.push(["rc-meus",ehAdmin()?"RCs por comercial":"Meus RCs"]);
-  if(vePainelRC()){ger.push(["rc-ranking","Ranking de vendas"]);ger.push(["rc-mapa",(ehAdmin()||temPerfil("Comercial Barenbrug"))?"Mapa de vendas":"Meu mapa"]);}
+  const des=[];if(vePainelRC()){des.push(["rc-ranking","Ranking de vendas"]);des.push(["rc-mapa",(ehAdmin()||temPerfil("Comercial Barenbrug"))?"Mapa de vendas":"Meu mapa de vendas"]);}
   if(ehAdmin()||temPerfil("Comercial Barenbrug")||temPerfil("Marketing"))ger.push(["rc-cobertura","Cobertura dos RCs"]);
   if(veRcEventos())ger.push(["rc-eventos","Eventos dos RCs"]);
   const G=[["O programa",[["rc-apresentacao","Apresentação"],["rc-tutorial","Tutorial do portal"],["rc-curso","Curso de integração"],["rc-faq","Perguntas frequentes"]]],
     ["Vender",[["rc-pedido","Negociações"],["rc-calc","Calculadora"]]],
-    [veGuiaRC()?"Gestão dos RCs":"Resultados",ger],
+    ["Desempenho",des],
+    ["Gestão dos RCs",ger],
     ["Sua opinião",cnVeAba("conecta_rc")?[["rc-nps","Avaliar o programa"]]:[]]];
   return navGrupos(G,"Conecta RC",k=>S.pag===k||(k==="rc-curso"&&S.pag==="rc-etapa"));
 }
