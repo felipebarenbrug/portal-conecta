@@ -9356,7 +9356,7 @@ function vRVRentab(){
 /* ===== Conecta Revendas · Exceções do PGD (só administradores). Regras e propostas ficam no banco (pgd_excecoes, pgd_excecao_cfg), nunca no código. ===== */
 const EXC_ST=["Rascunho","Proposta à revenda","Aprovada","Recusada","Encerrada"];
 async function carregarExc(){if(S.excBusy)return;S.excBusy=true;
-  try{const [e,c,r,cn]=await Promise.all([sb.from("pgd_excecoes").select("*").order("criado_em"),sb.from("pgd_excecao_cfg").select("*").eq("id","v1").maybeSingle(),sb.from("canal_resultado").select("canal_id,kg_hib,rs_hib"),sb.from("canais").select("id,nome,tier,meta_kg")]);
+  try{const [e,c,r,cn]=await Promise.all([sb.from("pgd_excecoes").select("*").order("criado_em"),sb.from("pgd_excecao_cfg").select("*").eq("id","v1").maybeSingle(),sb.rpc("canal_kg_hib_atual"),sb.from("canais").select("id,nome,tier,meta_kg")]);
     let gm={};if(souMasterAdm()){const g=await sb.from("canal_rentab").select("*");(g.data||[]).forEach(x=>gm[x.canal_id]=x);}
     S.exc={erro:!!(e.error||c.error),L:e.data||[],regras:(c.data&&c.data.regras)||[],metaGm:c.data&&c.data.meta_gm!=null?Number(c.data.meta_gm):null,res:Object.fromEntries((r.data||[]).map(x=>[x.canal_id,x])),C:cn.data||[],gm};}
   catch(_){S.exc={L:[],regras:[],res:{},C:[],gm:{},erro:true};}S.excBusy=false;render();}
