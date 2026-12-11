@@ -7793,6 +7793,8 @@ function vPrecos(){
 }
 document.addEventListener("click",ev=>{const b=ev.target.closest&&ev.target.closest("[data-a='cp-aba']");if(!b)return;ev.preventDefault();ev.stopPropagation();S.cpAba=b.dataset.v;render();},true);
 /* ---------- Conecta RC ---------- */
+/* RC (representante externo) nunca vê a Gestão dos RCs, mesmo com acesso extra marcado: ela é só da Barenbrug */
+const rcExterno=()=>temPerfil("RC")&&!ehAdmin()&&!["Comercial Barenbrug","Customer Service","Inside Sales","Marketing","Assessor de Vendas Digital","Financeiro","Supply Chain","Exportação"].some(temPerfil);
 const vePainelRC=()=>ehAdmin()||temPerfil("RC")||temPerfil("Assessor de Vendas Digital")||temPerfil("Comercial Barenbrug")||temPerfil("Customer Service");
 let RC_DEALS_CACHE=null;
 async function carregarRCMapa(){try{const {data}=await sb.from("rc_pedidos").select("rep,cli,cultivar,kg,forma,dt");const g={};(data||[]).forEach(r=>{const k=r.rep||"—";const arr=(g[k]=g[k]||[]);let d=arr.find(x=>x._cli===r.cli&&x.dt===r.dt);if(!d){d={_cli:r.cli,cli:r.cli,it:[],fma:r.forma,dt:r.dt};arr.push(d);}d.it.push([r.cultivar,r.kg]);});RC_DEALS_CACHE=g;}catch(e){RC_DEALS_CACHE={};}}
@@ -8452,7 +8454,7 @@ function subnavRC(){
   const G=[["O programa",[["rc-apresentacao","Apresentação"],["rc-tutorial","Tutorial do portal"],["rc-curso","Curso de integração"],["rc-faq","Perguntas frequentes"]]],
     ["Vender",[["rc-pedido","Negociações"],["rc-calc","Calculadora"]]],
     ["Desempenho",des],
-    ["Gestão dos RCs",ger],
+    ["Gestão dos RCs",rcExterno()?[]:ger],
     ["Sua opinião",cnVeAba("conecta_rc")?[["rc-nps","Avaliar o programa"]]:[]]];
   return navGrupos(G,"Conecta RC",k=>S.pag===k||(k==="rc-curso"&&S.pag==="rc-etapa"));
 }
