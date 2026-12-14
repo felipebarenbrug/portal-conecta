@@ -10023,6 +10023,7 @@ async function carregarCanais(){S.pgdHist={};
       sb.from("canal_precos").select("*")]);
     S.canalContatos=grp(co.data);S.canalFiliais=grp(fi.data);S.canalEstoque=grp(es.data);S.canalPrecos=grp(pr.data);
     try{const {data:ct}=await sb.from("canal_contratos").select("*");S.canalContr={};(ct||[]).forEach(x=>{S.canalContr[x.canal_id]=x;});}catch(e){S.canalContr={};}
+    await carregarVerbaExtra();
   }catch(e){S.canalContatos={};S.canalFiliais={};S.canalEstoque={};S.canalPrecos={};}
 }
 const veBarenbrugRV=()=>ehAdmin()||temPerfil("Comercial Barenbrug");
@@ -10108,6 +10109,7 @@ function metricasCanal(c,o){o=o||{};
     mIgdbBruto:mIgdb,mBonusBruto:mBonus,mExc:KM.exc,mIgdb:KM.ig,mBonus:KM.bf,
     pIgdbBruto:RET.pIgdb,pBonusBruto:RET.pBonus,pExc:KP.exc,pIgdb:KP.ig,pIgdbH:RET.pIgdbH*KP.f,pIgdbC:RET.pIgdbC*KP.f,pBonus:KP.bf,
     saldo:K0.ig-RET.aprovIG});
+  RET.extra=((S.canalExtra||{})[c.id]||[]).reduce((t,x)=>t+(Number(x.valor)||0),0);if(RET.extra)RET.saldo+=RET.extra;
   return RET;
 }
 function vPlanoXIgdb(m){
@@ -10476,6 +10478,12 @@ function vCanalFiliais(c){
     <div class="acoes"><button class="btn" type="submit">Adicionar</button><button type="button" class="btn sec" data-a="filial-nova" data-v="0">Cancelar</button></div></form>`:"";
   return `<section class="bloco"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><h2 class="sec">Filiais</h2><button class="btn sec" data-a="filial-nova" data-v="1">+ Filial</button></div>${form}${rows}</section>`;
 }
+async function carregarVerbaExtra(){try{const {data}=await sb.from("canal_verba_extra").select("*").order("aprovado_em");S.canalExtra={};(data||[]).forEach(x=>{(S.canalExtra[x.canal_id]=S.canalExtra[x.canal_id]||[]).push(x);});}catch(e){S.canalExtra=S.canalExtra||{};}}
+function vCanalExtra(c){const L=(S.canalExtra||{})[c.id]||[];if(!L.length)return "";const tot=L.reduce((t,x)=>t+(Number(x.valor)||0),0);
+  const ac=x=>{const a=((S.acoesCanal||{})[c.id]||[]).find(y=>y.id===x.acao_pgd_id);return a?` · ação do PGD: ${esc(a.tipo||"ação")}`:"";};
+  return `<section class="bloco"><h2 class="sec">Verba adicional Barenbrug · ${fmtK0(tot)}</h2>
+   <p class="sub" style="margin:0 0 8px">Verba extra aprovada pela Barenbrug, fora do IGDB e do Bônus de Performance gerados pelo canal. Não conta no teto do programa.</p>
+   <div class="lista">${L.map(x=>`<div class="linha"><div><strong>${fmtK0(x.valor)} · ${esc(x.finalidade)}</strong><span class="meta">Aprovada por ${esc(x.aprovado_por)} em ${mkData(x.aprovado_em)}${ac(x)}${x.obs?" · "+esc(x.obs):""}</span></div></div>`).join("")}</div></section>`;}
 const CCTR_ST={"Assinado":"seg-ok","Incompleto":"seg-par","Sem assinatura":"seg-par"};
 function vCanalContrato(c){
   const k=(S.canalContr||{})[c.id];const adm=ehAdmin()&&!S.demo;
@@ -10726,6 +10734,7 @@ function vRVCanal(){
   </section>
   ${eq.length||!B?`<section class="bloco"><h2 class="sec">Equipe da revenda no portal (${eq.length})</h2>${eq.length?`<div class="lista">${eq.map(p=>`<div class="linha"><div><strong>${esc(p.nome||"—")}</strong><span class="meta">${esc(p.perfil||"")} · último acesso ${fmtDataHora(p.ultimo_acesso)}</span></div><span class="selo">${p.modulos||0} módulos do curso</span></div>`).join("")}</div>`:`<div class="vazio">Nenhum vendedor da revenda com acesso ainda. Peça os acessos à Barenbrug.</div>`}</section>`:""}
   ${sel&&(adm||podePgdArq())?pgdOverlay(c,sel,ehBP(sel)):""}
+  ${vCanalExtra(c)}
   ${vCanalContrato(c)}
   ${vCanalReunioes(c)}
   ${vCanalContatos(c)}
@@ -14196,7 +14205,7 @@ function subnavFin(){
 }
 async function carregarFin(){
   if(S.finBusy&&S.finP)return S.finP;S.finBusy=true;
-  S.finP=(async()=>{try{const to=new Promise((_,rej)=>setTimeout(()=>rej(new Error("tempo esgotado")),30000));
+  S.finP=(async()=>{try{if(!S.canalExtra)await carregarVerbaExtra();const to=new Promise((_,rej)=>setTimeout(()=>rej(new Error("tempo esgotado")),30000));
     const {data,error}=await Promise.race([sb.rpc("financeiro_dados"),to]);
     S.fin=(!error&&data&&typeof data==="object"&&Array.isArray(data.mapa))?data:{erro:error?String(error.message||error):"sem dados"};
     if(Array.isArray(S.fin.mapa))S.fin.mapa.forEach(r=>{if(r.rep)r.rep=repCanon(r.rep);});}
@@ -14439,7 +14448,7 @@ function vFinResp(C){
   C.canais.forEach(x=>gr(nomeR(x.c)).L.push(x));
   MK.forEach(a=>gr(tc(a.responsavel_nome)||tc(a.solicitante_nome)||"Marketing institucional").A.push(a));
   const mkSoma=A=>({ac:A.filter(a=>!FIN_MK_ANALISE.includes(a.status)).reduce((t,a)=>t+mkCusto(a),0),an:A.filter(a=>FIN_MK_ANALISE.includes(a.status)).reduce((t,a)=>t+mkCusto(a),0)});
-  const met=x=>{const m=x.m;const saldo=Math.max(0,(m.igdb||0)-(m.aprovIG||0));return {ig:m.igdb||0,bf:m.bonus||0,tot:m.total!=null?m.total:(m.igdb||0)+(m.bonus||0),apr:m.aprovIG||0,saldo,agora:m.pub?(m.pub.igdbPago||0):0,mTot:m.mTotal||0};};
+  const met=x=>{const m=x.m;const saldo=Math.max(0,(m.igdb||0)+(m.extra||0)-(m.aprovIG||0));return {ig:(m.igdb||0)+(m.extra||0),bf:m.bonus||0,tot:(m.total!=null?m.total:(m.igdb||0)+(m.bonus||0))+(m.extra||0),apr:m.aprovIG||0,saldo,agora:m.pub?(m.pub.igdbPago||0):0,mTot:m.mTotal||0};};
   const soma=L=>L.reduce((t,x)=>{const v=met(x);Object.keys(v).forEach(k=>t[k]=(t[k]||0)+v[k]);return t;},{});
   const R=Object.values(G).map(g=>{const t=soma(g.L),m=mkSoma(g.A);t.mk=m.ac;t.mkAn=m.an;t.geral=(t.tot||0)+m.ac;return {...g,t};}).sort((a,b)=>b.t.geral-a.t.geral);
   const T=soma(C.canais);{const m=mkSoma(MK);T.mk=m.ac;T.mkAn=m.an;T.geral=(T.tot||0)+m.ac;}const sel=R.find(r=>finNorm(r.nome)===S.finResp)||null;
