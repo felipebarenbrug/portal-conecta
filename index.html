@@ -224,6 +224,8 @@ th{text-align:left;font-size:12px;letter-spacing:.05em;text-transform:uppercase;
 td{padding:10px 12px;border-bottom:1px solid var(--linha);font-variant-numeric:tabular-nums}
 .selo{font-size:12px;font-weight:700;padding:2px 8px;background:var(--azul-claro);color:var(--azul-escuro);border-radius:4px;white-space:nowrap}
 .selo.is{background:var(--amarelo-claro);color:var(--preto)}
+.cve-exc{border:2px solid var(--amarelo,#FFDB00);background:var(--amarelo-claro,#FFF8CC);position:relative}.cve-selo{display:inline-block;background:var(--preto,#1E1E1E);color:var(--amarelo,#FFDB00);font-weight:800;font-size:12px;letter-spacing:.12em;text-transform:uppercase;padding:4px 10px;border-radius:4px;margin-bottom:10px}
+.cve-top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}.cve-num{font-size:34px;font-weight:900;color:var(--preto,#1E1E1E);white-space:nowrap}.cve-it{display:grid;gap:2px;margin-top:12px;padding-top:10px;border-top:1px solid rgba(0,0,0,.12)}.cve-it span{font-size:14px}
 .nota-admin{background:var(--amarelo-claro);border-left:4px solid var(--amarelo);padding:12px 14px;font-size:14px;border-radius:4px}
 .perigo-box{background:#FBE9EA;border-left:4px solid var(--vermelho);padding:12px 14px;font-size:14px;border-radius:4px;display:grid;gap:10px}
 .linha.col{flex-direction:column;align-items:stretch}
@@ -2064,7 +2066,7 @@ document.addEventListener("touchend",ev=>{if(_tx==null||!S.tour)return;const dx=
   if(dx<0&&S.tour.i<T.p.length-1)S.tour.i++;else if(dx>0&&S.tour.i>0)S.tour.i--;else return;paintTour();},{passive:true});
 function paintTour(){let tl=document.getElementById("tourlayer");if(!tl){tl=document.createElement("div");tl.id="tourlayer";document.body.appendChild(tl);}tl.innerHTML=vTour();}
 
-const APP_VER="20261214153753";
+const APP_VER="20261214153813";
 async function sessaoConfere(){
   try{const {data}=await sb.auth.getSession();const id=data&&data.session&&data.session.user&&data.session.user.id;
     if(S.user&&id&&id!==S.user.id){aviso("Você entrou com outro usuário neste navegador. Esta aba vai recarregar; nada foi gravado.");setTimeout(()=>location.reload(),2500);return false;}
@@ -10328,7 +10330,7 @@ function vRVCanais(){
   const T=k=>L.reduce((t,x)=>t+(Number(x.m[k])||0),0);
   const cel=(f,forte,m)=>f?(forte?`<strong>${fmtK0(f(m))}</strong>`:fmtK0(f(m))):fat(m);
   const bq=finNorm(S.rvBusca||"");const LL=bq?L.filter(({c})=>finNorm([c.nome,c.responsavel,c.tier].join(" ")).includes(bq)):L;
-  const rows=LL.map(({c,m})=>`<tr><td class="nome-rc"><button class="link rv-nome" data-a="vercanal" data-v="${c.id}"><strong>${esc(c.nome)}</strong></button>${vis==="soma"&&(meta?m.mTeto:m.teto)?`<br><span class="meta" style="color:#c0392b">limitado pelo teto</span>`:""}${meta&&m.semPreco?`<br><span class="meta" style="color:#c0392b">sem preço para estimar</span>`:""}</td><td><span class="selo">${esc(c.tier||"—")}</span></td><td>${esc(c.responsavel||"—")}</td><td class="val">${fmtKg(c.meta_kg)}</td><td class="val">${fmtKg(m.kgH)}</td><td class="val">${m.ating==null?"—":pctTxt(m.ating)}</td><td>${m.n}</td>${col.map(([,f,forte])=>`<td class="val">${cel(f,forte,m)}</td>`).join("")}<td></td></tr>`).join("");
+  const rows=LL.map(({c,m})=>`<tr><td class="nome-rc"><button class="link rv-nome" data-a="vercanal" data-v="${c.id}"><strong>${esc(c.nome)}</strong></button>${m.extra?`<br><span class="meta" style="font-weight:700">+ ${fmtK0(m.extra)} verba extra (exceção)</span>`:""}${vis==="soma"&&(meta?m.mTeto:m.teto)?`<br><span class="meta" style="color:#c0392b">limitado pelo teto</span>`:""}${meta&&m.semPreco?`<br><span class="meta" style="color:#c0392b">sem preço para estimar</span>`:""}</td><td><span class="selo">${esc(c.tier||"—")}</span></td><td>${esc(c.responsavel||"—")}</td><td class="val">${fmtKg(c.meta_kg)}</td><td class="val">${fmtKg(m.kgH)}</td><td class="val">${m.ating==null?"—":pctTxt(m.ating)}</td><td>${m.n}</td>${col.map(([,f,forte])=>`<td class="val">${cel(f,forte,m)}</td>`).join("")}<td></td></tr>`).join("");
   const tit={igdb:"Só IGDB",bf:"Só BF",soma:"IGDB + BF"}[vis];
   return `<div><h1 class="titulo">Canais — Conecta Revendas</h1><p class="sub">${S.canais.length} canais com contrato assinado. Meta, vendas de híbridos, IGDB, Bônus de Performance (BF) e o PGD de cada canal. Clique no canal para ver o detalhe e o cadastro.</p></div>
   <div class="mk-barra"><input type="search" id="rv_busca" placeholder="Buscar canal, responsável ou tier" value="${esc(S.rvBusca||"")}" aria-label="Buscar canal">${ehAdmin()&&!S.demo?`<label class="btn sec pgd-up" style="margin:0">Subir contratos assinados (PDF)<input type="file" accept="application/pdf,.pdf" multiple data-cctr-lote="1" hidden></label>`:""}</div>
@@ -10480,10 +10482,11 @@ function vCanalFiliais(c){
 }
 async function carregarVerbaExtra(){try{const {data}=await sb.from("canal_verba_extra").select("*").order("aprovado_em");S.canalExtra={};(data||[]).forEach(x=>{(S.canalExtra[x.canal_id]=S.canalExtra[x.canal_id]||[]).push(x);});}catch(e){S.canalExtra=S.canalExtra||{};}}
 function vCanalExtra(c){const L=(S.canalExtra||{})[c.id]||[];if(!L.length)return "";const tot=L.reduce((t,x)=>t+(Number(x.valor)||0),0);
-  const ac=x=>{const a=((S.acoesCanal||{})[c.id]||[]).find(y=>y.id===x.acao_pgd_id);return a?` · ação do PGD: ${esc(a.tipo||"ação")}`:"";};
-  return `<section class="bloco"><h2 class="sec">Verba adicional Barenbrug · ${fmtK0(tot)}</h2>
-   <p class="sub" style="margin:0 0 8px">Verba extra aprovada pela Barenbrug, fora do IGDB e do Bônus de Performance gerados pelo canal. Não conta no teto do programa.</p>
-   <div class="lista">${L.map(x=>`<div class="linha"><div><strong>${fmtK0(x.valor)} · ${esc(x.finalidade)}</strong><span class="meta">Aprovada por ${esc(x.aprovado_por)} em ${mkData(x.aprovado_em)}${ac(x)}${x.obs?" · "+esc(x.obs):""}</span></div></div>`).join("")}</div></section>`;}
+  const ac=x=>{const a=((S.acoesCanal||{})[c.id]||[]).find(y=>y.id===x.acao_pgd_id);return a?`Vinculada à ação do PGD: ${esc(a.tipo||"ação")}${a.valor_igdb?" (pedido de "+fmtK0(a.valor_igdb)+")":""}. `:"";};
+  return `<section class="bloco cve-exc" aria-label="Exceção aprovada"><span class="cve-selo">Exceção ao regulamento</span>
+   <div class="cve-top"><div><h2 class="sec" style="margin:0">Verba adicional Barenbrug</h2><p class="sub" style="margin:4px 0 0">Valor extra, fora das regras do Conecta Revendas: não sai do IGDB nem do Bônus de Performance gerados pela revenda e não conta no teto de ${fmtK0(RV_TETO)}.</p></div><div class="cve-num">+ ${fmtK0(tot)}</div></div>
+   ${L.map(x=>`<div class="cve-it"><strong>${fmtK0(x.valor)} · ${esc(x.finalidade)}</strong><span>${ac(x)}Aprovada por ${esc(x.aprovado_por)} em ${mkData(x.aprovado_em)}.${x.obs?" "+esc(x.obs):""}</span></div>`).join("")}
+   <p class="meta" style="margin:8px 0 0">Caráter de exceção: vale só para esta revenda e esta safra, não entra no regulamento e não se repete automaticamente.</p></section>`;}
 const CCTR_ST={"Assinado":"seg-ok","Incompleto":"seg-par","Sem assinatura":"seg-par"};
 function vCanalContrato(c){
   const k=(S.canalContr||{})[c.id];const adm=ehAdmin()&&!S.demo;
@@ -10708,6 +10711,7 @@ function vRVCanal(){
     ${(ehAdmin()||ehMkt())&&S.ymEd===c.id?`<div class="ym-ed" style="max-width:420px;margin:6px 0"><label class="btn sec" style="cursor:pointer;justify-self:start">Enviar logo<input type="file" accept="image/*" data-ymlogo="${c.id}" hidden></label><label for="ym_ig_${c.id}">Instagram</label><input id="ym_ig_${c.id}" placeholder="@perfil ou link" value="${esc(c.instagram?"@"+c.instagram:"")}"><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn" data-a="ym-salvar" data-v="${c.id}">Salvar</button>${c.logo?`<button class="btn sec" data-a="ym-tirar" data-v="${c.id}">Tirar logo</button>`:""}<button class="btn sec" data-a="ym-fechar">Fechar</button></div></div>`:""}
     <p class="sub">Responsável legal: <strong>${esc(c.responsavel_legal||"— (do contrato)")}</strong> · Responsável Barenbrug: ${esc(c.responsavel||"—")}${rcCanalTxt(c)}${m.r.atualizado_em?` · vendas atualizadas em ${fmtDataHora(m.r.atualizado_em)}`:""}</p></div></div>
   ${m.pub?"":avisoValoresRV()}
+  ${vCanalExtra(c)}
   ${c.mulato_hibrido&&(c.mulato_validado||veBarenbrugRV())?rvMulatoHTML(c,m):""}
   ${m.pub?vCanalValidado(c,m):vCanalCRM(c,m)}
   ${vCanalAbertas(m)}
@@ -10734,7 +10738,6 @@ function vRVCanal(){
   </section>
   ${eq.length||!B?`<section class="bloco"><h2 class="sec">Equipe da revenda no portal (${eq.length})</h2>${eq.length?`<div class="lista">${eq.map(p=>`<div class="linha"><div><strong>${esc(p.nome||"—")}</strong><span class="meta">${esc(p.perfil||"")} · último acesso ${fmtDataHora(p.ultimo_acesso)}</span></div><span class="selo">${p.modulos||0} módulos do curso</span></div>`).join("")}</div>`:`<div class="vazio">Nenhum vendedor da revenda com acesso ainda. Peça os acessos à Barenbrug.</div>`}</section>`:""}
   ${sel&&(adm||podePgdArq())?pgdOverlay(c,sel,ehBP(sel)):""}
-  ${vCanalExtra(c)}
   ${vCanalContrato(c)}
   ${vCanalReunioes(c)}
   ${vCanalContatos(c)}
