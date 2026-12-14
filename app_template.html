@@ -2090,6 +2090,26 @@ async function checarVersao(ao){try{const r=await fetch("version.txt?t="+Date.no
   if(sessionStorage.getItem("pc_ver")!==v){sessionStorage.setItem("pc_ver",v);location.replace(location.pathname+"?v="+encodeURIComponent(v));}}catch(e){}}
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){checarVersao(true);if(S.user&&!S.celOk){S._celChk=0;const x=document.getElementById("cel-modal");if(x)x.remove();render();}}});
 setInterval(()=>{if(document.visibilityState==="visible")checarVersao(true);},5*60*1000);
+const cctrNorm=t=>String(t||"").toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g,"").replace(/[^a-z0-9]+/g," ").trim();
+async function cctrEnviar(cid,f){
+  if(!/pdf$/i.test(f.type||f.name)){aviso(`"${f.name}" não é PDF.`);return false;}
+  if(f.size>15*1048576){aviso(`"${f.name}" passa de 15 MB.`);return false;}
+  const k=(S.canalContr||{})[cid];const path=`${cid}/contrato-2627-${Date.now().toString(36)}.pdf`;
+  const up=await sb.storage.from("canal-contratos").upload(path,f,{contentType:"application/pdf",upsert:false});
+  if(up.error){aviso("Não foi possível enviar "+f.name+".");return false;}
+  const row={canal_id:cid,path,arquivo:f.name,atualizado_em:new Date().toISOString()};if(!k)row.status="Assinado";
+  const {data,error}=await sb.from("canal_contratos").upsert(row).select().maybeSingle();
+  if(error||!data){await sb.storage.from("canal-contratos").remove([path]);aviso("Não foi possível registrar "+f.name+".");return false;}
+  if(k&&k.path&&k.path!==path){try{await sb.storage.from("canal-contratos").remove([k.path]);}catch(_){}}
+  (S.canalContr||(S.canalContr={}))[cid]=data;return true;}
+document.addEventListener("change",async ev=>{const t=ev.target;if(!t||!t.dataset)return;
+  if(t.dataset.cctr){const f=t.files&&t.files[0];if(!f)return;t.disabled=true;aviso("Enviando o contrato…");const ok=await cctrEnviar(t.dataset.cctr,f);t.value="";t.disabled=false;if(ok){aviso("Contrato enviado.");render();}return;}
+  if(t.dataset.cctrLote){const fs=[...(t.files||[])];if(!fs.length)return;t.disabled=true;const C=S.canaisAll||S.canais||[];const K=S.canalContr||{};let ok=0;const sem=[];
+    for(const f of fs){let c=C.find(x=>K[x.id]&&K[x.id].arquivo===f.name);
+      if(!c){const n=cctrNorm(f.name);c=C.find(x=>n.includes(cctrNorm(x.nome)))||C.find(x=>n.includes(cctrNorm(x.nome).split(" ")[0]));}
+      if(!c){sem.push(f.name);continue;}aviso(`Enviando ${f.name}…`);if(await cctrEnviar(c.id,f))ok++;}
+    t.value="";t.disabled=false;render();aviso(`${ok} contrato(s) enviado(s).`+(sem.length?` Sem canal identificado: ${sem.join(", ")}`:""));return;}
+});
 document.addEventListener("change",ev=>{if(ev.target&&ev.target.id==="lo_eq_uf"){S.loEqUF=ev.target.value;render();}});
 document.addEventListener("change",ev=>{if(ev.target&&ev.target.id==="ng_novo"){const x=document.getElementById("ng_extra");if(x)x.hidden=!ev.target.checked;}if(ev.target&&ev.target.id==="mkt_pasta"&&ev.target.files&&ev.target.files.length){if(!ehAdmin())return;ev.target.disabled=true;importarPastaMkt(ev.target.files);}});
 async function boot(){
@@ -10002,6 +10022,7 @@ async function carregarCanais(){S.pgdHist={};
       sb.from("canal_estoque").select("*"),
       sb.from("canal_precos").select("*")]);
     S.canalContatos=grp(co.data);S.canalFiliais=grp(fi.data);S.canalEstoque=grp(es.data);S.canalPrecos=grp(pr.data);
+    try{const {data:ct}=await sb.from("canal_contratos").select("*");S.canalContr={};(ct||[]).forEach(x=>{S.canalContr[x.canal_id]=x;});}catch(e){S.canalContr={};}
   }catch(e){S.canalContatos={};S.canalFiliais={};S.canalEstoque={};S.canalPrecos={};}
 }
 const veBarenbrugRV=()=>ehAdmin()||temPerfil("Comercial Barenbrug");
@@ -10308,7 +10329,7 @@ function vRVCanais(){
   const rows=LL.map(({c,m})=>`<tr><td class="nome-rc"><button class="link rv-nome" data-a="vercanal" data-v="${c.id}"><strong>${esc(c.nome)}</strong></button>${vis==="soma"&&(meta?m.mTeto:m.teto)?`<br><span class="meta" style="color:#c0392b">limitado pelo teto</span>`:""}${meta&&m.semPreco?`<br><span class="meta" style="color:#c0392b">sem preço para estimar</span>`:""}</td><td><span class="selo">${esc(c.tier||"—")}</span></td><td>${esc(c.responsavel||"—")}</td><td class="val">${fmtKg(c.meta_kg)}</td><td class="val">${fmtKg(m.kgH)}</td><td class="val">${m.ating==null?"—":pctTxt(m.ating)}</td><td>${m.n}</td>${col.map(([,f,forte])=>`<td class="val">${cel(f,forte,m)}</td>`).join("")}<td></td></tr>`).join("");
   const tit={igdb:"Só IGDB",bf:"Só BF",soma:"IGDB + BF"}[vis];
   return `<div><h1 class="titulo">Canais — Conecta Revendas</h1><p class="sub">${S.canais.length} canais com contrato assinado. Meta, vendas de híbridos, IGDB, Bônus de Performance (BF) e o PGD de cada canal. Clique no canal para ver o detalhe e o cadastro.</p></div>
-  <div class="mk-barra"><input type="search" id="rv_busca" placeholder="Buscar canal, responsável ou tier" value="${esc(S.rvBusca||"")}" aria-label="Buscar canal"></div>
+  <div class="mk-barra"><input type="search" id="rv_busca" placeholder="Buscar canal, responsável ou tier" value="${esc(S.rvBusca||"")}" aria-label="Buscar canal">${ehAdmin()&&!S.demo?`<label class="btn sec pgd-up" style="margin:0">Subir contratos assinados (PDF)<input type="file" accept="application/pdf,.pdf" multiple data-cctr-lote="1" hidden></label>`:""}</div>
   ${rvYMHTML()}
 
   ${avisoValoresRV()}
@@ -10454,6 +10475,20 @@ function vCanalFiliais(c){
     <div><label>Contato (telefone/e-mail)</label><input id="fl_contato"></div>
     <div class="acoes"><button class="btn" type="submit">Adicionar</button><button type="button" class="btn sec" data-a="filial-nova" data-v="0">Cancelar</button></div></form>`:"";
   return `<section class="bloco"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><h2 class="sec">Filiais</h2><button class="btn sec" data-a="filial-nova" data-v="1">+ Filial</button></div>${form}${rows}</section>`;
+}
+const CCTR_ST={"Assinado":"seg-ok","Incompleto":"seg-par","Sem assinatura":"seg-par"};
+function vCanalContrato(c){
+  const k=(S.canalContr||{})[c.id];const adm=ehAdmin()&&!S.demo;
+  const dt=x=>x?new Date(x).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"}):"—";
+  if(!k&&!adm)return "";
+  const sg=(k&&k.signatarios)||[];const ord=x=>x.lado==="Revenda"?0:1;
+  const up=adm?`<label class="btn sec pgd-up" style="margin:0">${k&&k.path?"Trocar PDF":"Enviar o PDF assinado"}<input type="file" accept="application/pdf,.pdf" data-cctr="${esc(c.id)}" hidden></label>`:"";
+  return `<section class="bloco"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><h2 class="sec" style="margin:0">Contrato Conecta Revendas ${esc((k&&k.safra)||"26/27")}</h2>
+   <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">${k&&k.path?`<button class="btn" data-a="cctr-abrir" data-v="${esc(k.path)}">Abrir contrato assinado</button>`:""}${up}</div></div>
+   ${k?`<p style="margin:8px 0"><span class="seg-st ${CCTR_ST[k.status]||"seg-par"}">${esc(k.status)}</span>${k.concluido_em?` <span class="meta">Processo concluído na Clicksign em ${dt(k.concluido_em)}</span>`:""}${k.arquivo&&!k.path&&adm?` <span class="meta">· PDF ainda não enviado ao portal (${esc(k.arquivo)})</span>`:""}</p>
+   ${k.obs?`<p class="precos-nota" style="margin:0 0 8px">${esc(k.obs)}</p>`:""}
+   ${sg.length?`<div class="tab"><table><thead><tr><th>Quem assinou</th><th>Lado</th><th>Como</th><th>E-mail</th><th>Data da assinatura</th></tr></thead><tbody>${sg.slice().sort((a,b)=>ord(a)-ord(b)||String(a.em).localeCompare(String(b.em))).map(x=>`<tr><td><strong>${esc(x.nome||"—")}</strong></td><td>${esc(x.lado||"")}</td><td>${esc(x.papel||"")}</td><td>${esc(x.email||"")}</td><td>${dt(x.em)}</td></tr>`).join("")}</tbody></table></div>`:""}`
+   :`<div class="vazio">Contrato ainda não registrado no portal.</div>`}</section>`;
 }
 function vCanalEstoque(c){
   const lst=(S.canalEstoque&&S.canalEstoque[c.id])||[];
@@ -10691,6 +10726,7 @@ function vRVCanal(){
   </section>
   ${eq.length||!B?`<section class="bloco"><h2 class="sec">Equipe da revenda no portal (${eq.length})</h2>${eq.length?`<div class="lista">${eq.map(p=>`<div class="linha"><div><strong>${esc(p.nome||"—")}</strong><span class="meta">${esc(p.perfil||"")} · último acesso ${fmtDataHora(p.ultimo_acesso)}</span></div><span class="selo">${p.modulos||0} módulos do curso</span></div>`).join("")}</div>`:`<div class="vazio">Nenhum vendedor da revenda com acesso ainda. Peça os acessos à Barenbrug.</div>`}</section>`:""}
   ${sel&&(adm||podePgdArq())?pgdOverlay(c,sel,ehBP(sel)):""}
+  ${vCanalContrato(c)}
   ${vCanalReunioes(c)}
   ${vCanalContatos(c)}
   ${vCanalFiliais(c)}
@@ -17299,6 +17335,7 @@ if(a==="secao"){if(!secaoLiberada(v)){aviso("Conclua os cursos obrigatórios par
   if(a==="pr-doc"){if(!v)return;try{const {data}=await sb.storage.from("premio").createSignedUrl(v,600);if(data&&data.signedUrl)window.open(data.signedUrl,"_blank","noopener");else aviso("Não foi possível abrir o arquivo.");}catch(e){aviso("Não foi possível abrir o arquivo.");}return;}
   if(a==="pr-doc-del"){const d=(S.prD||[]).find(x=>x.id===+v);if(!d)return;const {error}=await sb.from("premio_docs").delete().eq("id",d.id);if(error){aviso("Não foi possível remover.");return;}if(ehAdmin())await sb.storage.from("premio").remove([d.path]);S.prD=S.prD.filter(x=>x.id!==d.id);const w=window.scrollY;render();window.scrollTo(0,w);aviso("Documento removido da ficha.");return;}
   if(a==="rcc-dok"||a==="rcc-dpend"){if(!rcCadGestor())return;const ok=a==="rcc-dok";b.disabled=true;const {error}=await sb.rpc("rc_cad_doc_ok",{p_user:S.rcCadSel,p_chave:v,p_ok:ok,p_obs:ok?null:"O arquivo enviado não resolveu a pendência. Envie de novo, por favor."});if(error){b.disabled=false;aviso("Não foi possível registrar.");return;}S.rcCads=null;render();aviso(ok?"Documento ok. O aviso some do portal do RC.":"Marcado como pendente. O RC continua vendo o aviso para reenviar.");return;}
+  if(a==="cctr-abrir"){if(!v)return;try{const {data}=await sb.storage.from("canal-contratos").createSignedUrl(v,600);if(data&&data.signedUrl)window.open(data.signedUrl,"_blank","noopener");else aviso("Não foi possível abrir o contrato.");}catch(e){aviso("Não foi possível abrir o contrato.");}return;}
   if(a==="rcc-abrir"){if(!v)return;try{const {data}=await sb.storage.from("rc-cadastro").createSignedUrl(v,600);if(data&&data.signedUrl)window.open(data.signedUrl,"_blank","noopener");else aviso("Não foi possível abrir o arquivo.");}catch(e){aviso("Não foi possível abrir o arquivo.");}return;}
   if(a==="rcc-ver"){S.rcCadSel=v||null;render();window.scrollTo(0,0);return;}
   if(a==="preco-tab"){S.precoTab=v||"res";render();return;}
