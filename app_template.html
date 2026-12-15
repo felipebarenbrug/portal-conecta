@@ -5538,14 +5538,54 @@ function vNegs(modo){const G=S.ng||(S.ng={});
     return `<div><h1 class="titulo">Análise de crédito</h1><p class="sub">Negociações dos representantes em que o responsável comercial ou o Financeiro pediu análise de crédito. Os documentos ficam visíveis só para o RC, o responsável comercial dele e o Financeiro.</p></div>
       <section class="bloco"><h2 class="sec">Em aberto (${ab.length})</h2>${ab.length?`<div class="ng-lista">${ab.map(x=>ngCartao(x,true)).join("")}</div>`:`<div class="vazio">Nenhuma análise em aberto.</div>`}</section>
       ${F.length>ab.length?`<section class="bloco"><h2 class="sec">Concluídas</h2><div class="ng-lista">${F.filter(x=>!ab.includes(x)).slice(0,60).map(x=>ngCartao(x,true)).join("")}</div></section>`:""}`;}
+  if(!G.ed&&(G.vis||"carteira")==="carteira")return vCarteiraRC();
   const gest=ngGestor();const aba=G.aba||(gest&&dosRCs.length?"rcs":"minhas");
   const decidir=dosRCs.filter(x=>x.status==="Enviado");
-  return `${S.leadNeg?`<div class="aviso-est" role="note"><strong>Negociação do lead ${esc(S.leadNeg.nome||"do LeadsBaren")}</strong><p>Ao enviar, a negociação vai para o seu responsável comercial e o lead fica como "${S.leadNeg.st==="Vendido"?"Vendido":"Em negociação"}". <button type="button" class="link" data-a="lead-neg-cancela">Voltar para o lead</button></p></div>`:""}<div><h1 class="titulo">Negociações</h1><p class="sub">${gest?"Negociações enviadas pelos representantes: confira preço, desconto e frete e registre na Barenbrug. O RC acompanha cada etapa por aqui.":"Envie suas negociações para o seu responsável comercial e acompanhe cada etapa: aprovação, registro na Barenbrug, crédito e pedido. A proposta para o cliente sai depois da aprovação."}</p></div>
+  return `${S.leadNeg?`<div class="aviso-est" role="note"><strong>Negociação do lead ${esc(S.leadNeg.nome||"do LeadsBaren")}</strong><p>Ao enviar, a negociação vai para o seu responsável comercial e o lead fica como "${S.leadNeg.st==="Vendido"?"Vendido":"Em negociação"}". <button type="button" class="link" data-a="lead-neg-cancela">Voltar para o lead</button></p></div>`:""}${G.ed?"":cartSeg("portal")}<div><h1 class="titulo">Negociações</h1><p class="sub">${gest?"Negociações enviadas pelos representantes: confira preço, desconto e frete e registre na Barenbrug. O RC acompanha cada etapa por aqui.":"Envie suas negociações para o seu responsável comercial e acompanhe cada etapa: aprovação, registro na Barenbrug, crédito e pedido. A proposta para o cliente sai depois da aprovação."}</p></div>
     ${gest&&!G.ed?ngMapaHTML():""}${G.ed?vNgForm():ngPodeEnviar()?`<div class="acoes" style="margin:0 0 12px"><button class="btn" data-a="ng-nova">Nova negociação</button>${ngRascLer()?`<button class="btn sec" data-a="ng-rasc">Continuar o rascunho</button>`:""}</div>`:""}
     ${G.ed?"":`${gest&&dosRCs.length?`<div class="ng-seg" role="tablist" style="margin:0 0 10px"><button class="chip" role="tab" data-a="ng-aba" data-v="rcs" aria-pressed="${aba==="rcs"}">Dos RCs (${dosRCs.length})</button><button class="chip" role="tab" data-a="ng-aba" data-v="minhas" aria-pressed="${aba==="minhas"}">Minhas (${minhas.length})</button></div>`:""}
     ${aba==="rcs"&&gest?`${decidir.length?`<section class="bloco"><h2 class="sec">Para você decidir (${decidir.length})</h2><div class="ng-lista">${decidir.map(x=>ngCartao(x,true)).join("")}</div></section>`:""}<section class="bloco"><h2 class="sec">Todas as negociações dos RCs</h2>${ngKanban(dosRCs,true)}</section>`
       :`<section class="bloco"><h2 class="sec">Minhas negociações</h2>${ngKanban(minhas,false)}</section>`}
     <p class="meta"><button type="button" class="link" data-a="ng-sync">Atualizar as etapas agora</button></p>`}`;}
+/* ===== Carteira de negociações (mini CRM de visão): cada um vê as suas, a partir do CRM e do portal ===== */
+const CART_ST={A:["Em andamento","azul"],V:["Vendida","verde"],port:["Aguardando o responsável","amarelo"],aj:["Devolvida para ajuste","amarelo"],P:["Perdida ou cancelada","cinza"]};
+function cartSeg(at){return `<div class="ng-seg" role="tablist" style="margin:0 0 12px"><button class="chip" role="tab" data-a="ng-cart-vis" data-v="carteira" aria-pressed="${at==="carteira"}">Minha carteira</button><button class="chip" role="tab" data-a="ng-cart-vis" data-v="portal" aria-pressed="${at==="portal"}">Enviar e acompanhar pelo portal</button></div>`;}
+async function carregarCarteira(){const C=S.cart||(S.cart={});if(C.busy)return;C.busy=true;
+  try{const {data,error}=await sb.from("crm_mapa").select("did,dono,resp,rep,nome,st,uf,cidade,kg_h,kg_c,rs,fat,cults,forma,pag,cat").neq("rep","").limit(2000);C.crm=error?[]:(data||[]);C.erro=!!error;}catch(e){C.crm=[];C.erro=true;}
+  C.busy=false;render();}
+function cartLinhas(){const C=S.cart||{},G=S.ng||{};const crm=C.crm||[],ids=new Set(crm.map(x=>x.did));
+  const L=crm.map(x=>({fonte:"crm",id:x.did,rc:x.rep,resp:x.resp||x.dono,cliente:x.nome,local:[x.cidade,x.uf].filter(Boolean).join("/"),cults:Object.entries(x.cults||{}).filter(([,k])=>+k>0),rs:+x.rs||0,kg:(+x.kg_h||0)+(+x.kg_c||0),st:x.st==="V"?"V":"A",fat:x.fat,forma:x.forma||x.cat||"",portal:(G.lista||[]).some(n=>n.crm_deal_id===x.did)}));
+  (G.lista||[]).filter(n=>!(n.crm_deal_id&&ids.has(n.crm_deal_id))).forEach(n=>{const it=Array.isArray(n.itens)?n.itens:[];const cu={};it.forEach(i=>{const P=ngProd(i.pid);const nm=P?(P.com||P.nome):(i.nome||"Produto");cu[nm]=(cu[nm]||0)+(+i.kg||0);});
+    const st=n.status==="Cancelada"||n.crm_sit==="P"?"P":n.crm_sit==="V"?"V":n.status==="Devolvido"?"aj":n.status==="No CRM"?"A":"port";
+    L.push({fonte:"portal",id:n.id,rc:n.rc_nome,resp:n.comercial,cliente:n.cliente_nome||n.nome_neg,local:[n.cliente_cidade,n.cliente_uf].filter(Boolean).join("/"),cults:Object.entries(cu),rs:+n.valor_total||it.reduce((t,i)=>t+ngEfetivo(n,i)*(+i.kg||0),0),kg:it.reduce((t,i)=>t+(+i.kg||0),0),st,fat:n.data_faturamento,forma:n.forma||"",portal:true});});
+  return L;}
+function vCarteiraRC(){const G=S.ng||(S.ng={}),C=S.cart||(S.cart={});
+  if(C.crm===undefined){if(!C.busy)carregarCarteira();return cartSeg("carteira")+`<div class="carregando">Carregando a sua carteira…</div>`;}
+  const souRC=temPerfil("RC")&&!ngGestor();
+  if(souRC&&!(S.profile&&S.profile.rc_crm))return cartSeg("carteira")+`<div><h1 class="titulo">Minha carteira</h1></div><section class="bloco"><p class="sub" style="margin:0">Seu acesso ainda não está vinculado ao seu cadastro de representante no CRM. Peça ao Marketing para fazer o vínculo e as suas negociações aparecem aqui.</p></section>`;
+  const T=cartLinhas(),fs=C.f||"Todas",fr=C.rc||"Todos",fc=C.cu||"Todos",bq=finNorm(C.b||"");
+  const rcs=[...new Set(T.map(x=>x.rc).filter(Boolean))].sort();const cus=[...new Set(T.flatMap(x=>x.cults.map(c=>c[0])))].sort();
+  const grp={Todas:()=>true,"Em andamento":x=>x.st==="A","Aguardando o responsável":x=>x.st==="port"||x.st==="aj",Vendidas:x=>x.st==="V","Perdidas ou canceladas":x=>x.st==="P"};
+  const base=T.filter(x=>(fr==="Todos"||x.rc===fr)&&(fc==="Todos"||x.cults.some(c=>c[0]===fc))&&(!bq||finNorm([x.cliente,x.local,x.rc,x.resp].join(" ")).includes(bq)));
+  const L=base.filter(grp[fs]||grp.Todas).sort((a,b)=>({port:0,aj:0,A:1,V:2,P:3}[a.st]-{port:0,aj:0,A:1,V:2,P:3}[b.st])||String(b.fat||"").localeCompare(String(a.fat||"")));
+  const sm=f=>base.filter(f).reduce((t,x)=>t+x.rs,0),kg=f=>base.filter(f).reduce((t,x)=>t+x.kg,0),n=f=>base.filter(f).length;
+  const fk=v=>(v/1000).toLocaleString("pt-BR",{maximumFractionDigits:1})+" t";const vRC=!souRC&&rcs.length>1;
+  return `${cartSeg("carteira")}<div><h1 class="titulo">${souRC?"Minha carteira":"Carteira dos RCs"}</h1><p class="sub">${souRC?"Todas as suas negociações da safra 26/27: as que já estão no CRM da Barenbrug com você como representante e as que você enviou pelo portal. Atualiza sozinha várias vezes ao dia.":"Negociações da safra 26/27 com representante no CRM, mais as enviadas pelo portal. Cada RC vê só as dele."}</p></div>
+  ${ngPodeEnviar()?`<div class="acoes" style="margin:0 0 12px"><button class="btn" data-a="ng-cart-nova">Nova negociação</button></div>`:""}
+  <div class="metrics">
+    <div class="metric"><span>Em andamento</span><strong>${fmtK0(sm(grp["Em andamento"]))}</strong><span class="meta">${n(grp["Em andamento"])} negociações · ${fk(kg(grp["Em andamento"]))}</span></div>
+    <div class="metric"><span>Aguardando o responsável</span><strong>${fmtK0(sm(grp["Aguardando o responsável"]))}</strong><span class="meta">${n(grp["Aguardando o responsável"])} enviadas pelo portal</span></div>
+    <div class="metric" style="box-shadow:inset 0 0 0 2px var(--amarelo,#ffdb00)"><span>Vendidas</span><strong>${fmtK0(sm(grp.Vendidas))}</strong><span class="meta">${n(grp.Vendidas)} negociações · ${fk(kg(grp.Vendidas))}</span></div>
+    <div class="metric"><span>Clientes</span><strong>${new Set(base.map(x=>finNorm(x.cliente))).size}</strong><span class="meta">na carteira</span></div>
+  </div>
+  <div class="filtros" role="group" aria-label="Status">${Object.keys(grp).map(k=>`<button class="chip" data-a="ng-cart-f" data-v="${k}" aria-pressed="${k===fs}">${k}${k!=="Todas"&&n(grp[k])?" · "+n(grp[k]):""}</button>`).join("")}</div>
+  <div class="mk-barra"><input type="search" id="cart_b" placeholder="Buscar cliente ou cidade" value="${esc(C.b||"")}" aria-label="Buscar">
+    <select id="cart_cu" aria-label="Cultivar">${["Todos",...cus].map(t=>`<option ${t===fc?"selected":""}>${esc(t)}</option>`).join("")}</select>
+    ${vRC?`<select id="cart_rc" aria-label="Representante">${["Todos",...rcs].map(t=>`<option ${t===fr?"selected":""}>${esc(t)}</option>`).join("")}</select>`:""}</div>
+  ${L.length?`<div class="tab"><table class="fin-t cart-t"><thead><tr><th>Cliente</th>${vRC||!souRC?"<th>RC</th>":""}<th>Cultivares</th><th class="val">Valor</th><th>Status</th><th>Faturamento</th></tr></thead><tbody>
+  ${L.slice(0,500).map(x=>`<tr><td><strong>${esc(x.cliente||"—")}</strong>${x.local?`<br><span class="meta">${esc(x.local)}</span>`:""}${x.forma?`<br><span class="meta">${esc(x.forma)}</span>`:""}</td>${vRC||!souRC?`<td>${esc(x.rc||"—")}${x.resp?`<br><span class="meta">${esc(x.resp)}</span>`:""}</td>`:""}<td>${x.cults.map(([c,k])=>`${esc(c)} <span class="meta">${(+k).toLocaleString("pt-BR")} kg</span>`).join("<br>")||"—"}</td><td class="val"><strong>${fmtK0(x.rs)}</strong></td><td>${stTag(CART_ST[x.st][0],CART_ST[x.st][1])}${x.portal?`<br><span class="meta">${x.fonte==="portal"?`<button class="link" data-a="ng-cart-abrir" data-v="${x.id}">enviada pelo portal · abrir</button>`:"enviada pelo portal"}</span>`:""}</td><td>${x.fat?ngDt(x.fat):"—"}</td></tr>`).join("")}
+  <tr style="font-weight:700"><td>Total (${L.length})</td>${vRC||!souRC?"<td></td>":""}<td>${fk(L.reduce((t,x)=>t+x.kg,0))}</td><td class="val">${fmtK0(L.reduce((t,x)=>t+x.rs,0))}</td><td></td><td></td></tr></tbody></table></div>`:`<div class="vazio">${T.length?"Nenhuma negociação com esses filtros.":"Ainda não há negociações com você como representante nesta safra."}</div>`}
+  <p class="precos-nota">Em andamento e Vendidas vêm do CRM da Barenbrug (safra 26/27, com você no campo Representante). Aguardando o responsável são as negociações enviadas pelo portal que ainda não foram registradas no CRM. Perdidas aparecem quando a negociação foi enviada pelo portal. Valores dos pedidos, sem frete.</p>`;}
 /* mapa do fluxo: só administradores e comercial (o RC não vê) */
 function ngMapaHTML(){const B=(cls,n,t,quem,itens,av)=>`<div class="ng-mp ${cls}"><span class="quem">${n} · ${quem}</span><h4>${t}</h4><ul>${itens.map(i=>`<li>${i}</li>`).join("")}</ul>${av?`<span class="av">Aviso: ${av}</span>`:""}</div>`;
   return `<details class="ng-det" style="margin:0 0 12px"><summary>Mapa do fluxo da negociação (o que acontece em cada etapa)</summary>
@@ -5729,6 +5769,10 @@ document.addEventListener("click",async ev=>{const b=ev.target.closest&&ev.targe
   if(a==="ng-volta"&&E){E.passo=Math.max(1,(E.passo||1)-1);G.erro=null;topo();return;}
   if(a==="ng-avanca"&&E){const e=ngValida(E,E.passo||1);G.erro=e||null;if(!e){E.passo=(E.passo||1)+1;if(E.passo===3&&!E.nome_neg&&E.cliente_nome){}}ngRascSalvar();topo();return;}
   if(a==="ng-aba"){G.aba=v;re();return;}
+  if(a==="ng-cart-vis"){G.vis=v;if(v==="carteira")S.cart=undefined;re();return;}
+  if(a==="ng-cart-f"){(S.cart||(S.cart={})).f=v;re();return;}
+  if(a==="ng-cart-nova"){G.vis="portal";ngNovoAbrir();topo();return;}
+  if(a==="ng-cart-abrir"){G.vis="portal";G.aberta=+v||v;G.ed=null;render();window.scrollTo(0,0);return;}
   if(a==="ng-abrir"){G.aberta=+v;G.ed=null;render();window.scrollTo(0,0);if(G.evs)delete G.evs[+v];return;}
   if(a==="ng-voltar"){G.aberta=null;render();window.scrollTo(0,0);return;}
   if(a==="ng-sync"){b.disabled=true;b.textContent="Atualizando…";G.syncEm=0;await ngCarregar(true);render();aviso("Etapas atualizadas.");return;}
@@ -16170,6 +16214,7 @@ document.addEventListener("input",ev=>{
   if(t.id==="mk_busca"){S.mkBusca=t.value;clearTimeout(S.mkBT);S.mkBT=setTimeout(()=>{render();const e=document.getElementById("mk_busca");if(e){e.focus();e.setSelectionRange(e.value.length,e.value.length);}},250);}
   if(t.id==="rv_busca"){S.rvBusca=t.value;clearTimeout(S.mkBT);S.mkBT=setTimeout(()=>{render();const e=document.getElementById("rv_busca");if(e){e.focus();e.setSelectionRange(e.value.length,e.value.length);}},250);}
   if(t.id==="bd_busca"){S.bdBusca=t.value;clearTimeout(S.mkBT);S.mkBT=setTimeout(()=>{render();const e=document.getElementById("bd_busca");if(e){e.focus();e.setSelectionRange(e.value.length,e.value.length);}},250);}
+  if(t.id==="cart_b"){(S.cart||(S.cart={})).b=t.value;clearTimeout(S.mkBT);S.mkBT=setTimeout(()=>{render();const e=document.getElementById("cart_b");if(e){e.focus();e.setSelectionRange(e.value.length,e.value.length);}},250);}
   if(t.id==="bd_reqb"){S.bdReqB=t.value;clearTimeout(S.mkBT);S.mkBT=setTimeout(()=>{render();const e=document.getElementById("bd_reqb");if(e){e.focus();e.setSelectionRange(e.value.length,e.value.length);}},250);}
   if(t.id==="mk_penv"){const q=finNorm(t.value);document.querySelectorAll(".mk-pessoas [data-nome]").forEach(l=>{l.hidden=!!q&&!l.dataset.nome.includes(q);});}
 });
@@ -16181,6 +16226,8 @@ document.addEventListener("change",async ev=>{
   if(t.id==="mk_mes_f"){S.mkMes=t.value;render();return;}
   if(t.id==="mk_sit_f"){S.mkSitF=t.value;render();return;}
   if(t.id==="bd_cat"){S.bdCat=t.value;render();return;}
+  if(t.id==="cart_cu"){(S.cart||(S.cart={})).cu=t.value;render();return;}
+  if(t.id==="cart_rc"){(S.cart||(S.cart={})).rc=t.value;render();return;}
   if(t.id==="bd_loc"){S.bdLoc=t.value;render();return;}
   if(t.id==="bd_vis"){S.bdVis=t.value;render();return;}
   if(t.dataset&&t.dataset.bdq){const it=(S.bd||[]).find(x=>String(x.id)===t.dataset.bdq);if(!it)return;let q=parseInt(String(t.value).replace(/\D/g,""),10)||0;q=Math.max(0,Math.min(bdDisp(it),q));const C=bdCarr();if(q)C[t.dataset.bdq]=q;else delete C[t.dataset.bdq];render();return;}
