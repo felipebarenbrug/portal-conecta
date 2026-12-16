@@ -2488,6 +2488,7 @@ function vLogin(erro){
   if(m==="ok")form=`<div class="acesso-form"><h2>Pedido enviado</h2><p>${esc(S.acessoMsg||"")}</p>${voltar}</div>`;
   else if(m==="esqueci")form=`<form class="acesso-form" id="f-esqueci"><h2>Esqueci minha senha</h2><p>Informe o e-mail do seu acesso. Você recebe nele um link para escolher uma senha nova. O link vale por 1 hora.</p>
       <div><label for="eq_email">E-mail do seu acesso</label><input id="eq_email" type="email" required autocomplete="email"></div>
+      <div id="ts-box" class="ts-box"></div>
       ${err}<button class="btn" type="submit">Enviar o link</button>${voltar}</form>`;
   else if(m==="solicitar")form=`<form class="acesso-form" id="f-solicitar"><h2>Solicitar acesso</h2><p>Preencha seus dados. A equipe Barenbrug analisa e envia o seu acesso.</p>
       <div><label for="sq_nome">Nome completo</label><input id="sq_nome" required autocomplete="name"></div>
@@ -18061,8 +18062,11 @@ document.addEventListener("submit",async ev=>{
   }
   if(f.id==="f-esqueci"){const em=(f.querySelector("#eq_email").value||"").trim().toLowerCase();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){S._erro="Confira o e-mail.";render();return;}
     const btn=f.querySelector("button[type=submit]");btn.disabled=true;btn.textContent="Enviando…";
-    const {error}=await sb.auth.resetPasswordForEmail(em,{redirectTo:location.origin+location.pathname});
+    const captchaToken=await tsToken();
+    if(!captchaToken&&TS.wid!==null){btn.disabled=false;btn.textContent="Enviar o link";S._erro="Confirme a verificação de segurança (a caixa \"Confirme que é humano\" acima do botão) e clique em Enviar de novo.";render();return;}
+    const {error}=await sb.auth.resetPasswordForEmail(em,{redirectTo:location.origin+location.pathname,captchaToken:captchaToken||undefined});
     if(error&&/rate|limit|seconds/i.test(error.message||"")){S._erro="Já enviamos um link há pouco. Espere alguns minutos e tente de novo.";render();return;}
+    if(error&&/captcha/i.test(error.message||"")){S._erro="A verificação de segurança não foi concluída. Recarregue a página e tente de novo.";render();return;}
     S.acessoMsg="Se este e-mail tiver acesso ao portal, você recebe em instantes um link para escolher a nova senha. Olhe também a caixa de spam. Não chegou? Fale com a equipe Barenbrug.";
     S.acessoModo="ok";S._erro=null;render();return;}
   if(f.id==="f-esqueci"||f.id==="f-solicitar"){
