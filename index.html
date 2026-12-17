@@ -1248,6 +1248,9 @@ body:has(.pj-full){overflow:hidden}
 .gc-det{padding:0 14px 14px}.gc-det dl{display:grid;grid-template-columns:140px minmax(0,1fr);gap:6px 12px;margin:0 0 10px;font-size:14px}.gc-det dt{color:var(--apagado);font-weight:700}.gc-det dd{margin:0;line-height:1.45;overflow-wrap:anywhere}
 .gc-fg{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}.gc-larga{grid-column:1/-1}.gc-fg textarea{width:100%}
 @media (max-width:860px){.gc-grid{grid-template-columns:1fr}.gc-mapa-w{position:static}.gc-det dl{grid-template-columns:1fr}}
+.mt-nota{border-left:4px solid var(--azul,#00A8E2)}.mt-nota summary{cursor:pointer;display:flex;flex-direction:column;gap:2px}.mt-corpo{margin-top:10px;min-width:0}.mt-corpo h3{margin:18px 0 6px;font-size:1rem}.mt-corpo p{max-width:75ch}
+.mt-ol{padding-left:20px;display:grid;gap:10px}.mt-ol li>.meta{display:block;margin-top:3px}.mt-cod{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;background:var(--cinza-claro,#f2f4f5);border-radius:4px;padding:4px 8px;margin-top:4px;overflow-wrap:anywhere}
+.mt-t td,.mt-t th{vertical-align:top;font-size:13px;text-align:left}.mt-st{display:inline-block;font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:10px;white-space:nowrap}.mt-ok{background:#e1f3fb;color:#00658a}.mt-av{background:#fff6c2;color:#5c4a00}.mt-cv{background:#eceff1;color:#4a5560}
 .cs-grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px;align-items:start}.cs-form{display:grid;gap:12px;min-width:0}.cs-form .bloco{margin:0}
 .cs-res-w{position:sticky;top:12px;min-width:0}.cs-res .metric{background:var(--papel)}
 .cs-in{display:flex;align-items:center;gap:8px}.cs-in input{flex:1;min-width:0}.cs-in>span{color:var(--apagado);font-size:13px;white-space:nowrap}
@@ -2084,7 +2087,7 @@ document.addEventListener("touchend",ev=>{if(_tx==null||!S.tour)return;const dx=
   if(dx<0&&S.tour.i<T.p.length-1)S.tour.i++;else if(dx>0&&S.tour.i>0)S.tour.i--;else return;paintTour();},{passive:true});
 function paintTour(){let tl=document.getElementById("tourlayer");if(!tl){tl=document.createElement("div");tl.id="tourlayer";document.body.appendChild(tl);}tl.innerHTML=vTour();}
 
-const APP_VER="20261216222800";
+const APP_VER="20261217080206";
 async function sessaoConfere(){
   try{const {data}=await sb.auth.getSession();const id=data&&data.session&&data.session.user&&data.session.user.id;
     if(S.user&&id&&id!==S.user.id){aviso("Você entrou com outro usuário neste navegador. Esta aba vai recarregar; nada foi gravado.");setTimeout(()=>location.reload(),2500);return false;}
@@ -3289,6 +3292,112 @@ function vCapSup(){const V=csEstado();const inp=(k,l,u,ex)=>`<div><label for="cs
    <li><strong>Alturas de manejo:</strong> Sabiá, Cayana e Carcará pelas bases de conhecimento oficiais da Barenbrug; as demais forrageiras pela planilha original, a confirmar pelo time técnico. A meta aceita 10% de folga em torno da altura de entrada.</li>
    <li><strong>Consumo por categoria:</strong> valores de referência de consumo de MS de pasto (de 2,2% a 2,5% do peso vivo; 1,6% na terminação intensiva a pasto, em que o concentrado responde pelo restante), em validação pelo time técnico.</li></ul>
    <p class="meta">Ferramenta adaptada da planilha de cálculo da capacidade de suporte em lotação intermitente. A conta usa a forragem medida hoje: a capacidade muda com a estação e com a rebrota, então repita a amostragem a cada ciclo de pastejo.</p></details></section>`;}
+
+/* ===== Nota técnica para revisores (Ferramentas de campo) =====
+   Só administradores, Marketing e revisores técnicos (Augusto, Ulisses) veem.
+   Explica como cada ferramenta foi construída: lógica, fórmulas, premissas, origem e o que está validado. */
+const veMetodo=()=>!S.demo&&!S.verComo&&(ehAdmin()||ehMkt()||!!(S.profile&&S.profile.revisor_tecnico));
+const MT_ST={of:["Oficial Barenbrug","verde-ok"],fonte:["Fonte publicada","verde-ok"],plan:["Planilha original · a validar","amarelo"],ref:["Referência · a validar","amarelo"],conv:["Convenção","cinza"],mkt:["Premissa do Marketing · a validar","amarelo"]};
+function mtSt(k){const s=MT_ST[k]||["",""];return `<span class="mt-st mt-${k==="of"||k==="fonte"?"ok":k==="conv"?"cv":"av"}">${s[0]}</span>`;}
+function mtTab(cab,linhas){return `<div class="rent-tw"><table class="rent-t mt-t"><thead><tr>${cab.map(c=>`<th>${c}</th>`).join("")}</tr></thead><tbody>${linhas.map(l=>`<tr>${l.map((c,i)=>i===0?`<th scope="row">${c}</th>`:`<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;}
+const mtF=(x,d)=>x==null||!isFinite(x)?"—":x.toLocaleString("pt-BR",{minimumFractionDigits:d||0,maximumFractionDigits:d||0});
+const mtCod=t=>`<div class="mt-cod">${t}</div>`;
+function mtSuporte(){
+  const V=JSON.parse(JSON.stringify(CS_PAD)),R=csCalc(V);
+  const alt=CS_FORR.map(f=>[esc(f.n),f.h[0]===f.h[1]?f.h[0]+" cm":f.h[0]+" a "+f.h[1]+" cm",f.h[2]===f.h[3]?f.h[2]+" cm":f.h[2]+" a "+f.h[3]+" cm",f.of?mtSt("of"):mtSt("plan")]);
+  return `<h3>1. De onde veio a ferramenta</h3>
+  <p>Adaptação da planilha de cálculo da capacidade de suporte em lotação intermitente (rotacionada) que o Marketing recebeu e transformou em ferramenta. A lógica é a da planilha: medir a forragem disponível no piquete na entrada dos animais e dividir pelo que o lote consome no período de ocupação. O Marketing acrescentou três coisas que a planilha não tinha: a leitura do módulo inteiro (piquetes e descanso), os dias que o piquete aguenta um lote já definido e a opção de premissa de oferta pelo consumo da categoria.</p>
+  <h3>2. Sequência do cálculo, com o exemplo que abre na tela</h3>
+  <p class="meta">Exemplo padrão: piquete de ${mtF(R.area,0)} ha, ${mtF(R.dias,0)} dias de ocupação, ${R.piq} piquetes, ${esc(R.fo.n)}, 5 pontos de 0,75 kg em quadro de 1 m², MS no micro-ondas (tara 50 g, fresco 150 g, final 70 g), recria macho de 300 kg, premissa da planilha.</p>
+  <ol class="mt-ol">
+   <li><strong>Massa de forragem verde (kg de MV/ha)</strong>${mtCod("MV = média dos pontos (kg) ÷ área do quadro (m²) × 10.000 × fator de corte")}${mtCod(`${mtF(R.media,2)} ÷ ${mtF(R.quadro,0)} × 10.000 × ${mtF(R.fat,1)} = ${mtF(R.mv,0)} kg/ha`)}<span class="meta">Fator de corte 1,0 com corte na altura de saída; 0,5 com corte rente ao solo (regra da planilha).</span></li>
+   <li><strong>Matéria seca (%)</strong>${mtCod("MS = (peso final − tara) ÷ (peso fresco − tara) × 100")}${mtCod(`(70 − 50) ÷ (150 − 50) × 100 = ${mtF(R.ms,1)}%`)}<span class="meta">Peso final = última pesagem. A ferramenta avisa se as duas últimas pesagens ainda não são iguais.</span></li>
+   <li><strong>Massa seca disponível (kg de MS/ha)</strong>${mtCod("MSS = MV × MS ÷ 100")}${mtCod(`${mtF(R.mv,0)} × ${mtF(R.ms,1)}% = ${mtF(R.mss,0)} kg de MS/ha`)}</li>
+   <li><strong>Oferta diária (kg de MS por kg de PV por dia)</strong>${mtCod("Premissa da planilha: 0,066 (fixa) · Premissa pelo consumo: consumo da categoria (% PV) ÷ aproveitamento")}${mtCod(`Exemplo: ${mtF(R.oferta,3)}`)}<span class="meta">Os 0,066 equivalem a cerca de 3 vezes o consumo de um animal em recria: na prática, a planilha considera que só 35% a 38% da forragem medida é comida. Por isso é a opção conservadora.</span></li>
+   <li><strong>Lotação no piquete durante a ocupação (animais/ha)</strong>${mtCod("Taxa = MSS ÷ (PV × oferta × dias de ocupação)")}${mtCod(`${mtF(R.mss,0)} ÷ (${mtF(R.pv,0)} × ${mtF(R.oferta,3)} × ${mtF(R.dias,0)}) = ${mtF(R.taxa,2)} animais/ha`)}</li>
+   <li><strong>Unidade animal</strong>${mtCod("UA/ha = animais/ha × PV ÷ 450")}${mtCod(`${mtF(R.taxa,2)} × ${mtF(R.pv,0)} ÷ 450 = ${mtF(R.ua,2)} UA/ha`)}</li>
+   <li><strong>Lote que o piquete comporta</strong>${mtCod("Lote = taxa × área do piquete")}${mtCod(`${mtF(R.taxa,2)} × ${mtF(R.area,0)} ha = ${mtF(R.total,0)} animais`)}</li>
+   <li><strong>Dias que o piquete aguenta um lote definido</strong>${mtCod("Dias = (MSS × área) ÷ (animais × PV × oferta)")}</li>
+   <li><strong>Capacidade de suporte do módulo</strong>${mtCod("Módulo = taxa ÷ número de piquetes · descanso = ocupação × (piquetes − 1) · ciclo = ocupação × piquetes")}${mtCod(`${mtF(R.taxa,2)} ÷ ${R.piq} = ${mtF(R.taxaMod,2)} animais/ha (${mtF(R.uaMod,2)} UA/ha) · descanso ${mtF(R.descanso,0)} dias · ciclo ${mtF(R.ciclo,0)} dias`)}<span class="meta">Considera piquetes do mesmo tamanho e a mesma massa de forragem em todos. É este número que se compara com a lotação da fazenda.</span></li>
+   <li><strong>Conferência da altura</strong>${mtCod("Dentro da meta se a altura estiver entre 90% do mínimo e 110% do máximo da altura de entrada da forrageira")}</li></ol>
+  <h3>3. Premissas, valores e origem</h3>
+  ${mtTab(["Premissa","Valor usado","Origem","Situação"],[
+   ["Oferta fixa de forragem","6,6 kg de MS por 100 kg de PV por dia","Planilha original",mtSt("plan")],
+   ["Fator do corte rente ao solo","50% da massa colhida","Planilha original. Tende a superestimar: a base do capim é mais densa (colmo e material morto).",mtSt("plan")],
+   ["Consumo de MS de pasto por categoria",CS_CAT.map(c=>esc(c[0])+": "+mtF(c[1],1)+"%").join("<br>"),"Valores de referência usados na adaptação (faixa usual de 2,2% a 2,5% do PV; 1,6% na terminação intensiva, em que o concentrado responde pelo restante). A fonte precisa ser confirmada pelo time técnico.",mtSt("ref")],
+   ["Aproveitamento da forragem acima do resíduo","Opções de 50%, 60% (padrão) e 70%","Faixa usual de eficiência de pastejo em lotação rotacionada. Só entra na premissa pelo consumo.",mtSt("ref")],
+   ["Unidade animal","450 kg de peso vivo","Convenção usada no setor",mtSt("conv")],
+   ["Número mínimo de pontos de corte","5 (recomendado 5 a 10)","Planilha original",mtSt("plan")],
+   ["Leituras de altura","Cerca de 50 a cada 5 ha","Planilha original",mtSt("plan")],
+   ["Período de ocupação","Alerta acima de 10 dias","Planilha original: acima disso o animal passa a comer a rebrota do próprio piquete",mtSt("plan")],
+   ["Matéria seca no micro-ondas","Secagens de 3 min, 2 min, 1 min e 30 s até o peso estabilizar","Método do micro-ondas da Embrapa Gado de Leite",mtSt("fonte")],
+   ["Folga da meta de altura","10% em torno da altura de entrada","Premissa do Marketing para não acusar desvio por diferença de leitura",mtSt("mkt")]])}
+  <h3>4. Alturas de manejo por forrageira (entrada e saída)</h3>
+  ${mtTab(["Forrageira","Entrada","Saída","Origem"],alt)}
+  <p class="meta">Sabiá, Cayana e Carcará pelas bases de conhecimento oficiais da Barenbrug. As demais vêm da planilha original e precisam ser confirmadas.</p>
+  <h3>5. Limitações que o revisor deve ter em mente</h3>
+  <ul class="cond">
+   <li>A conta usa a forragem medida no dia. Não projeta a rebrota durante a ocupação nem a variação de estação: a capacidade muda a cada ciclo.</li>
+   <li>Supõe piquetes iguais em área e em massa de forragem. Módulos com piquetes muito diferentes precisam de medição em cada um.</li>
+   <li>Na premissa da planilha, a categoria animal não muda o resultado: a oferta é a mesma para todas.</li>
+   <li>O corte rente ao solo com fator 0,5 é uma aproximação. O protocolo recomendado é cortar na altura de saída.</li></ul>`;}
+function mtRent(){
+  const v0=rentEstado().v,v=Object.assign({},v0,{sis:"ciclo",raca:"nelore",area:"100",lot:"1,5",dias:"730",peso:"16,5",pa:"320",ph:"45",pc:"15",th:"10",tc:"10",csup:"",va:"",jur:"",adub:"",corr:"",ferf:"",fol:"",qtd:"",meta:""});
+  const X=rentConta("cayana",v),E=rentEquilibrio("cayana",v);
+  const f0=n=>"R$ "+mtF(Math.round(n),0);
+  const cult=Object.keys(RENT_CULT).map(k=>{const c=RENT_CULT[k];return [esc(c.n),esc(c.base),mtF(c.m,3)+" ("+mtF((c.m-1)*100,1)+"%)",esc(c.fonte),"R$ "+mtF(c.ph,2)+" · R$ "+mtF(c.pc,2)];});
+  return `<h3>1. A lógica da ferramenta</h3>
+  <p>A calculadora compara, na mesma área, o pasto que o produtor tem hoje (Marandu, para Sabiá e Cayana; Mombaça, para Carcará) com o pasto formado com o híbrido. As duas colunas usam os mesmos números da fazenda: preço, peso, ganho de peso, desmama, suplemento e manejo. A única diferença de produção é a lotação: a lotação de hoje é multiplicada pelo ganho de produtividade animal do ensaio oficial de VCU do híbrido. O ganho individual por animal é considerado igual nos dois pastos. Do lado do custo, a diferença é a semente (diluída em ${RENT_SAFRAS} safras) e, se informados, o suplemento, o capital e a adubação dos animais a mais.</p>
+  <p class="meta">É a mesma lógica da calculadora pública da campanha "A lógica do custo da arroba".</p>
+  <h3>2. Fórmulas</h3>
+  <ol class="mt-ol">
+   <li><strong>Lotação com o híbrido</strong>${mtCod("Lotação híbrido = lotação atual × multiplicador do VCU")}</li>
+   <li><strong>Produção por hectare por ano, conforme o sistema</strong>${mtCod("Ciclo completo: @/ha/ano = lotação × peso de abate (@) ÷ (dias do ciclo ÷ 365)")}${mtCod("Recria e semiconfinamento: @/ha = lotação × GMD (kg) × dias do período (máx. 365) × rendimento ÷ 15")}${mtCod("Cria: bezerros/ha/ano = lotação de vacas × taxa de desmama")}</li>
+   <li><strong>Receita bruta</strong>${mtCod("Receita = produção × preço da arroba (ou do bezerro)")}</li>
+   <li><strong>Custos que entram</strong>${mtCod("Suplemento = lotação × custo por animal por dia × dias")}${mtCod("Capital nos animais = lotação × valor do animal × juros ao ano × dias ÷ 365")}${mtCod("Semente = kg/ha × R$/kg ÷ "+RENT_SAFRAS+" safras")}${mtCod("Adubação a mais: só no pasto novo · Tratos da formação: iguais nos dois, diluídos em "+RENT_SAFRAS+" safras")}</li>
+   <li><strong>Resultado</strong>${mtCod("Fica por ha = receita − suplemento − capital − adubação a mais − semente − tratos")}${mtCod("Lucro a mais por ha = fica (híbrido) − fica (atual) · na área = × hectares")}</li>
+   <li><strong>Retorno e prazo</strong>${mtCod("Retorno por R$ 1 = ganho de receita líquida por ano × "+RENT_SAFRAS+" ÷ diferença de semente na formação")}${mtCod("Payback (meses) = diferença de semente ÷ (ganho de receita líquida por ano ÷ 12)")}</li>
+   <li><strong>Ponto de equilíbrio e cenário conservador</strong>${mtCod("Equilíbrio = ganho de lotação em que o lucro a mais é zero (a conta é linear no multiplicador)")}${mtCod("Conservador = mesma conta com metade do ganho do ensaio")}</li>
+   <li><strong>Por animal e no rebanho</strong>${mtCod("Por cabeça = lucro a mais por ha ÷ lotação do híbrido × (dias do ciclo ÷ 365) · Rebanho = por cabeça × nº de animais")}</li></ol>
+  ${X?`<h3>3. Exemplo de conferência</h3>
+  <p class="meta">Cayana sobre Marandu, ciclo completo, Nelore, 100 ha, 1,5 UA/ha, ciclo de 730 dias, 16,5 @ no abate, arroba a R$ 320, semente a 10 kg/ha (R$ 45 e R$ 15 o kg), sem suplemento, capital ou adubação a mais.</p>
+  ${mtTab(["","Marandu","Cayana"],[
+   ["Lotação (UA/ha)",mtF(X.lot,2),mtF(X.lotH,2)],
+   ["Produção (@/ha/ano)",mtF(X.prodC,2),mtF(X.prodH,2)],
+   ["Receita bruta por ha",f0(X.recC),f0(X.recH)],
+   ["Semente por ha por ano ("+RENT_SAFRAS+" safras)",f0(X.semC),f0(X.semH)],
+   ["Fica por ha por ano",f0(X.fC),f0(X.fH)]])}
+  <p class="meta">Lucro a mais: ${f0(X.extraHa)}/ha/ano, ${f0(X.extraArea)} nos 100 ha. Diferença de semente na formação: ${f0(X.invExtra)}/ha. Payback: ${X.payback<1?"menos de 1 mês":mtF(X.payback,1)+" meses"}.${E?` Ponto de equilíbrio: ${mtF(E.pct,1)}% a mais de lotação, contra ${mtF(E.pctEnsaio,1)}% do ensaio.`:""}</p>`:""}
+  <h3>4. Ganho dos híbridos e preço de tabela da semente</h3>
+  ${mtTab(["Híbrido","Compara com","Multiplicador","Origem do ganho","Semente padrão (híbrido · atual)"],cult)}
+  <p class="meta">Situação: ${mtSt("of")} para os ganhos de VCU. O preço da semente é o de partida da tela e pode ser trocado pelo da proposta.</p>
+  <h3>5. Valores de partida e de onde vêm</h3>
+  ${mtTab(["Premissa","Valor de partida","Origem","Situação"],[
+   ["Lotação atual","1,5 UA/ha","Ponto de partida do Marketing; o vendedor troca pelo número real da fazenda",mtSt("mkt")],
+   ["Peso de abate","Nelore 16,5 @; cruzado e europeia 19 @; outra 18 @","Perotto e colaboradores, 2003 (em Alencar, Embrapa): Nelore cerca de 460 kg e cruzados cerca de 550 kg, convertidos a 53% de rendimento",mtSt("fonte")],
+   ["Ciclo completo","730 dias","Premissa do Marketing",mtSt("mkt")],
+   ["Recria","365 dias, GMD 600 g, rendimento 50%","Euclides, 2001 (Embrapa): 600 a 800 g/dia a pasto nas águas, sem suplemento",mtSt("fonte")],
+   ["Semiconfinamento","120 dias, GMD 900 g, rendimento 52%","Medeiros e Gomes (Embrapa): 700 a 1.000 g/dia com ração a cerca de 1% do PV",mtSt("fonte")],
+   ["GMD por suplemento",Object.values(RENT_SUP).map(s=>esc(s.n)+": "+s.gmd+" g").join("<br>"),"Embrapa (Favero e colaboradores; Medeiros e Gomes; Lopes e colaboradores)",mtSt("fonte")],
+   ["Taxa de desmama","66%","Projeto Campo Futuro 2026 (CNA/Senar com Cepea): 62% a 76% nas propriedades típicas de cria",mtSt("fonte")],
+   ["Rendimento de carcaça","50% (conservador); 52% a 54% com bom acabamento","Padrão de mercado",mtSt("conv")],
+   ["Arroba","15 kg de carcaça","Convenção",mtSt("conv")],
+   ["Preço da arroba e do bezerro","Indicadores Cepea/Esalq do dia","Cepea/Esalq-USP, atualizado todo dia no portal",mtSt("fonte")],
+   ["Semente diluída","4 safras","Premissa conservadora: o pasto convencional começa a perder capacidade entre o 3º e o 4º ano (Embrapa Gado de Corte); bem manejado, dura mais de 10 anos",mtSt("mkt")],
+   ["Taxa de semeadura","10 kg/ha nos dois pastos","Ponto de partida da tela; o vendedor troca pela recomendação da área",mtSt("mkt")],
+   ["Condições da área (chuva, fertilidade, drenagem, textura)","Regras de recomendação","Fichas técnicas Barenbrug: Sabiá de média exigência; Cayana e Carcará de alta; Carcará com tolerância média à má drenagem; mínimo de 800 mm de chuva e até 6 meses sem chuva. Não mudam os números, só a recomendação e os alertas.",mtSt("of")]])}
+  <p class="meta">Os links de cada estudo estão no bloco "De onde vêm os números", na própria calculadora.</p>
+  <h3>6. Pontos que pedimos para o revisor olhar</h3>
+  <ul class="cond">
+   <li>O ganho do VCU é de produtividade animal (arroba por hectare). A ferramenta aplica esse ganho à lotação e mantém o ganho por animal igual. Na cria, aplica à lotação de vacas. Confirmar se essa leitura é a correta para cada sistema.</li>
+   <li>Confirmar os multiplicadores e a referência do ensaio do Sabiá e do Carcará (hoje citados como "ensaios oficiais de VCU", sem o local e o período, como no Cayana).</li>
+   <li>Confirmar se 4 safras é a diluição que o time técnico quer defender e se a taxa de semeadura de partida deve ser diferente por cultivar.</li>
+   <li>O resultado pressupõe o mesmo nível de manejo, adubação e suplementação nos dois pastos.</li></ul>`;}
+function metodoNotaHTML(k){if(!veMetodo())return "";
+  const corpo=k==="suporte"?mtSuporte():mtRent();
+  return `<section class="bloco mt-nota" aria-label="Nota técnica para revisores"><details><summary><strong>Nota técnica para revisores: como a ferramenta foi construída</strong><span class="meta">Só administradores, Marketing e revisores técnicos veem esta nota.</span></summary>
+   <div class="mt-corpo">${corpo}
+   <p class="meta" style="margin-top:14px">Encontrou algo para corrigir? Use a faixa do Modo revisor no topo desta página e indique o item e o valor certo, com a fonte.</p></div></details></section>`;}
 
 function subnavAcademia(){
   const G=[["Aprender",[["trilha","Cursos"],["manejo","Guia de manejo"],["guias","Guias técnicos"],["yj","Yellow Jacket"],["base","Base de conhecimento"],["faq","Perguntas e respostas"]]],
@@ -17213,7 +17322,7 @@ function renderApp(){
     app.innerHTML=cabecalho()+subnavRV()+`<main>${cnAviso("conecta_rv")}${corpo()}</main>`;return;
   }
   if(S.secao==="academia"){
-    const corpo={trilha:vTrilha,etapa:vEtapa,base:vBase,manejo:vManejo,calc:()=>veCalcRent()?vRent():vTrilha(),faq:vFaq,cert:vCert,precos:vPrecos,ranking:vRanking,casos:vCasos,apostilas:vApostilas,comunicar:vComunicar,posicionar:vPosicionar,objecoes:vObjecoes,suporte:vCapSup,guias:vGuias,yj:vYJ,revisao:vRevisao}[S.pag]||vTrilha;
+    const corpo={trilha:vTrilha,etapa:vEtapa,base:vBase,manejo:vManejo,calc:()=>veCalcRent()?vRent()+metodoNotaHTML("calc"):vTrilha(),faq:vFaq,cert:vCert,precos:vPrecos,ranking:vRanking,casos:vCasos,apostilas:vApostilas,comunicar:vComunicar,posicionar:vPosicionar,objecoes:vObjecoes,suporte:()=>vCapSup()+metodoNotaHTML("suporte"),guias:vGuias,yj:vYJ,revisao:vRevisao}[S.pag]||vTrilha;
     if(S.pag==="faq"&&S.faq===undefined&&!S.faqBusy){S.faqBusy=true;fetch("faq.json",{cache:"no-cache"}).then(r=>r.json()).then(j=>{S.faq=j;}).catch(()=>{S.faq=null;}).then(()=>{S.faqBusy=false;render();});}
     app.innerHTML=cabecalho()+subnavAcademia()+`<main${S.pag==="casos"||S.pag==="apostilas"||S.pag==="comunicar"||S.pag==="posicionar"||S.pag==="objecoes"||S.pag==="suporte"||S.pag==="guias"||S.pag==="yj"?' class="largo"':""}><div class="aviso-est ac-rev" role="note"><strong>Em revisão técnica</strong><p>Os conteúdos da Academia de Híbridos estão em fase final de revisão técnica pelo time técnico da Barenbrug.</p></div>${revBarra()}${corpo()}</main>`;return;
   }
