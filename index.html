@@ -2087,7 +2087,7 @@ document.addEventListener("touchend",ev=>{if(_tx==null||!S.tour)return;const dx=
   if(dx<0&&S.tour.i<T.p.length-1)S.tour.i++;else if(dx>0&&S.tour.i>0)S.tour.i--;else return;paintTour();},{passive:true});
 function paintTour(){let tl=document.getElementById("tourlayer");if(!tl){tl=document.createElement("div");tl.id="tourlayer";document.body.appendChild(tl);}tl.innerHTML=vTour();}
 
-const APP_VER="20261217100149";
+const APP_VER="20261217125949";
 async function sessaoConfere(){
   try{const {data}=await sb.auth.getSession();const id=data&&data.session&&data.session.user&&data.session.user.id;
     if(S.user&&id&&id!==S.user.id){aviso("Você entrou com outro usuário neste navegador. Esta aba vai recarregar; nada foi gravado.");setTimeout(()=>location.reload(),2500);return false;}
@@ -5255,7 +5255,7 @@ async function msgAbrirConv(cid){S.msgAberta=cid;S.msgNova=false;S.msgFio=null;r
   try{await sb.rpc("marcar_lidas",{p_conv:cid});}catch(e){}const c=(S.msgConv||[]).find(x=>x.id===cid);if(c)c.nao_lidas=0;render();msgRolar();}
 function msgRolar(){const f=document.querySelector(".msg-fio");if(f)f.scrollTop=f.scrollHeight;const t=document.getElementById("msg_txt");if(t&&window.innerWidth>760)t.focus();}
 const msgHora=s=>{const d=new Date(s),h=new Date();const mesmo=d.toDateString()===h.toDateString();return mesmo?d.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}):d.toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"})+" "+d.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});};
-function msgBolha(m){const meu=m.autor===S.user.id;return `<div class="msg-b ${meu?"eu":"ele"}" data-id="${m.id}"><p>${esc(m.texto).replace(/\n/g,"<br>")}</p><span>${msgHora(m.criado_em)}${meu?(m.lida_em?" · lida":" · enviada"):""}</span></div>`;}
+function msgBolha(m){const meu=m.autor===S.user.id;return `<div class="msg-b permite-copia ${meu?"eu":"ele"}" data-id="${m.id}"><p>${esc(m.texto).replace(/\n/g,"<br>")}</p><span>${msgHora(m.criado_em)}${meu?(m.lida_em?" · lida":" · enviada"):""}</span></div>`;}
 function msgRealtime(){if(S.msgCanal||!sb.channel)return;try{
   S.msgCanal=sb.channel("mensagens-"+S.user.id).on("postgres_changes",{event:"INSERT",schema:"public",table:"mensagens"},async p=>{const m=p.new;if(!m)return;
     if(S.secao==="mensagens"&&S.msgAberta===m.conversa_id&&!document.hidden){
@@ -5286,7 +5286,7 @@ function vMsgAdm(){
   const nome=id=>conv?(id===conv.a?conv.a_nome:id===conv.b?conv.b_nome:"?"):"?";
   const lista=L.length?L.map(c=>`<button class="msg-item ${S.admAberta===c.id?"ativo":""}" data-a="msgadm-abrir" data-v="${c.id}"><span class="msg-item-t"><strong>${esc(c.a_nome||"?")} e ${esc(c.b_nome||"?")}</strong><span class="meta">${esc(c.a_perfil||"")} · ${esc(c.b_perfil||"")} · ${c.n} ${+c.n===1?"mensagem":"mensagens"}</span><span class="msg-prev">${esc(c.ult_txt||"")}</span></span><span class="msg-item-d"><span class="meta">${c.ult_em?msgHora(c.ult_em):""}</span></span></button>`).join(""):`<div class="vazio">Nenhuma conversa.</div>`;
   const fio=conv?`<div class="msg-topo"><button class="link msg-so-mob" data-a="msgadm-voltar">‹ Conversas</button><span><strong>${esc(conv.a_nome||"?")} e ${esc(conv.b_nome||"?")}</strong><span class="meta">Somente leitura. Abrir esta conversa fica registrado.</span></span></div>
-    <div class="msg-fio">${S.admFio==null?`<div class="carregando">Carregando…</div>`:S.admFio.length?S.admFio.map(m=>{const ea=m.autor===conv.a;return `<div class="msg-b ${ea?"ele":"eu"}"><p><strong class="msg-aut">${esc(nome(m.autor))}</strong><br>${esc(m.texto).replace(/\n/g,"<br>")}</p><span>${msgHora(m.criado_em)}${m.lida_em?" · lida":""}</span></div>`;}).join(""):`<div class="vazio">Conversa sem mensagens.</div>`}</div>`
+    <div class="msg-fio">${S.admFio==null?`<div class="carregando">Carregando…</div>`:S.admFio.length?S.admFio.map(m=>{const ea=m.autor===conv.a;return `<div class="msg-b permite-copia ${ea?"ele":"eu"}"><p><strong class="msg-aut">${esc(nome(m.autor))}</strong><br>${esc(m.texto).replace(/\n/g,"<br>")}</p><span>${msgHora(m.criado_em)}${m.lida_em?" · lida":""}</span></div>`;}).join(""):`<div class="vazio">Conversa sem mensagens.</div>`}</div>`
     :`<div class="vazio msg-vazio">Escolha uma conversa para ler.</div>`;
   return `<div class="msg-wrap ${conv?"aberto":""}"><aside class="msg-lado"><div class="msg-topo"><input type="search" id="msgadm_q" placeholder="Buscar por nome ou texto" value="${esc(S.admQ||"")}" aria-label="Buscar conversas"></div><div class="msg-lista">${lista}</div></aside><section class="msg-painel">${fio}</section></div>`;}
 function vMensagens(){
