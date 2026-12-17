@@ -2087,7 +2087,7 @@ document.addEventListener("touchend",ev=>{if(_tx==null||!S.tour)return;const dx=
   if(dx<0&&S.tour.i<T.p.length-1)S.tour.i++;else if(dx>0&&S.tour.i>0)S.tour.i--;else return;paintTour();},{passive:true});
 function paintTour(){let tl=document.getElementById("tourlayer");if(!tl){tl=document.createElement("div");tl.id="tourlayer";document.body.appendChild(tl);}tl.innerHTML=vTour();}
 
-const APP_VER="20261217080206";
+const APP_VER="20261217092532";
 async function sessaoConfere(){
   try{const {data}=await sb.auth.getSession();const id=data&&data.session&&data.session.user&&data.session.user.id;
     if(S.user&&id&&id!==S.user.id){aviso("Você entrou com outro usuário neste navegador. Esta aba vai recarregar; nada foi gravado.");setTimeout(()=>location.reload(),2500);return false;}
@@ -16134,10 +16134,11 @@ const BD_ETAPAS=[["aprovada","Aprovada pelo Marketing"],["sistema","Requisitada 
 function bdEtapaIdx(r){if(r.status==="Entregue")return 5;if(r.envio_forma||r.envio_data)return 4;return {sistema:1,aprovado_sistema:2,nf:3}[r.etapa]||0;}
 function bdEtapasHTML(r,g){if(!(r.status==="Aprovada"||r.status==="Entregue"))return "";const i=bdEtapaIdx(r);
   const prox=i<3?BD_ETAPAS[i+1]:null;
-  return `<ol class="bd-etapas">${BD_ETAPAS.map(([k,t],j)=>`<li class="${j<=i?"ok":""}${j===i+1?" prox":""}"><span>${t}${k==="nf"&&r.nf_saida?` · NF ${esc(r.nf_saida)}`:""}</span></li>`).join("")}</ol>
+  return `<ol class="bd-etapas">${BD_ETAPAS.map(([k,t],j)=>`<li class="${j<=i?"ok":""}${j===i+1?" prox":""}"><span>${t}${k==="nf"&&r.nf_saida?` · NF ${esc(r.nf_saida)}`:""}${k==="sistema"&&r.mega_req?` · MEGA ${esc(r.mega_req)}`:""}</span></li>`).join("")}</ol>
+  ${g?`<form class="bd-etapa-f" id="f-bd-mega" data-id="${r.id}" style="margin:8px 0"><div><label for="bdm_mega_${r.id}">Número da Requisição do MEGA</label><input id="bdm_mega_${r.id}" maxlength="40" value="${esc(r.mega_req||"")}" placeholder="Ex.: 004512"></div><button class="btn sec" type="submit">${r.mega_req?"Atualizar":"Salvar"}</button></form>`:""}
   ${g&&prox&&r.status==="Aprovada"?(prox[0]==="nf"?`<form class="bd-etapa-f" id="f-bd-etapa" data-id="${r.id}" data-et="nf"><label for="bdn_nf">Número da nota fiscal de saída</label><input id="bdn_nf" maxlength="60" required placeholder="Ex.: 123456"><button class="btn sec" type="submit">Registrar a nota fiscal</button></form>`:`<div class="acoes" style="margin:0"><button class="btn sec" data-a="bd-etapa" data-v="${r.id}|${prox[0]}">Marcar: ${prox[1].toLowerCase()}</button></div>`):""}`;}
 const BD_ENVIO_FORMAS=["Retirada no escritório da Barenbrug","Correios","Transportadora","Leva o RTV ou representante","Entrega em mãos pelo Marketing","Junto com o pedido da revenda"];
-const BD_EV_TXT={etapa:"",ajuste:"ajustou a requisição",criada:"fez a requisição",aprovada:"aprovou",recusada:"recusou",entregue:"registrou a entrega",cancelada:"cancelou",envio:"registrou o envio",comentario:""};
+const BD_EV_TXT={etapa:"",mega:"",ajuste:"ajustou a requisição",criada:"fez a requisição",aprovada:"aprovou",recusada:"recusou",entregue:"registrou a entrega",cancelada:"cancelou",envio:"registrou o envio",comentario:""};
 function bdEnvioHTML(r,g){
   const tem=r.envio_forma||r.envio_data;
   const bloco=tem?`<div class="bd-envio"><strong>Envio</strong><span>${esc(r.envio_forma||"Forma a definir")}${r.envio_data?" · despacho em "+mkData(r.envio_data):""}</span>${r.envio_rastreio?`<span class="meta">Rastreio ou referência: ${esc(r.envio_rastreio)}</span>`:""}${r.envio_obs?`<span class="meta">${esc(r.envio_obs)}</span>`:""}</div>`:(r.status==="Aprovada"&&!g?`<div class="bd-envio"><strong>Envio</strong><span class="meta">O Marketing ainda vai informar a data e a forma de envio. Você recebe um aviso quando isso acontecer.</span></div>`:"");
@@ -16454,6 +16455,10 @@ document.addEventListener("submit",async ev=>{
     const {data,error}=await sb.rpc("brinde_requisitar",{p_itens:it,p_motivo:mot,p_destino:dest,p_destinatario:val("bd_para"),p_retirado_por:val("bd_ret"),p_acao:val("bd_acao")?+val("bd_acao"):null,p_uso_tipo:uso,p_uso_data:usod,p_pgd:val("bd_pgd")||null});
     if(error){if(btn)btn.disabled=false;aviso(/acima do disponivel/i.test(error.message||"")?"Algum item não tem mais essa quantidade disponível. Atualize o catálogo.":"Não foi possível enviar a requisição.");return;}
     S.bdCarr={};S.bdAcaoPre=null;S.bdAcaoPreT="";S.bd=null;S.bdReqs=null;S.bdReqF="Todas";S.pag="brindes-reqs";render();carregarBrindes();aviso(`Requisição #${data} enviada ao Marketing.`);return;}
+  if(f.id==="f-bd-mega"){if(!ehMkt())return;const id=+f.dataset.id;const el=document.getElementById("bdm_mega_"+id);if(btn)btn.disabled=true;
+    const {error}=await sb.rpc("brinde_mega",{p_id:id,p_num:el?el.value:""});
+    if(error){if(btn)btn.disabled=false;aviso("Não foi possível salvar o número do MEGA.");return;}
+    S.bdReqs=null;await carregarBrindes();aviso("Número da Requisição do MEGA salvo.");return;}
   if(f.id==="f-bd-etapa"){if(!ehMkt())return;const id=+f.dataset.id;if(btn)btn.disabled=true;
     const {error}=await sb.rpc("brinde_etapa",{p_id:id,p_etapa:"nf",p_nf:val("bdn_nf")});
     if(error){if(btn)btn.disabled=false;aviso("Não foi possível registrar a nota fiscal.");return;}
