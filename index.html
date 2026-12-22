@@ -2094,7 +2094,7 @@ document.addEventListener("touchend",ev=>{if(_tx==null||!S.tour)return;const dx=
   if(dx<0&&S.tour.i<T.p.length-1)S.tour.i++;else if(dx>0&&S.tour.i>0)S.tour.i--;else return;paintTour();},{passive:true});
 function paintTour(){let tl=document.getElementById("tourlayer");if(!tl){tl=document.createElement("div");tl.id="tourlayer";document.body.appendChild(tl);}tl.innerHTML=vTour();}
 
-const APP_VER="20261222162550";
+const APP_VER="20261222162705";
 async function sessaoConfere(){
   try{const {data}=await sb.auth.getSession();const id=data&&data.session&&data.session.user&&data.session.user.id;
     if(S.user&&id&&id!==S.user.id){aviso("Você entrou com outro usuário neste navegador. Esta aba vai recarregar; nada foi gravado.");setTimeout(()=>location.reload(),2500);return false;}
@@ -5814,7 +5814,7 @@ function ngMapaHTML(){const B=(cls,n,t,quem,itens,av)=>`<div class="ng-mp ${cls}
   ${B("rc","1","Envio","Representante",["Formulário em 5 passos: cliente, negociação, produtos, contato e revisão","CPF/CNPJ validado; aviso se o cliente já existe, já comprou ou tem negociação aberta com outro vendedor","Preço travado pela tabela do mês de faturamento; abaixo dela vira pedido de desconto com justificativa","Quantidade em múltiplos da sacaria"],"responsável comercial")}
   ${B("","2","Aprovação","Responsável comercial",["Aprova ou não o desconto (se não aprovar, vale a tabela)","Pode devolver para ajuste, com o motivo","Informa modalidade e valor do frete","Vê quem mais atende o cliente, quando há conflito"],"representante")}
   ${B("crm","3","Registro no CRM","Automático ao aprovar, completado pelo responsável",["Cria a negociação no Funil de Vendas Barenbrug, etapa Qualificação","Só nome, responsável como dono e RC no campo Representante (empresa vinculada se já existir)","Todos os dados vão numa anotação: cliente, produtos, condições, contato","O responsável preenche os campos, os produtos, o contato e cadastra a empresa nova"],"representante")}
-  ${B("rc","4","Proposta ao cliente","Representante",["PDF liberado só depois da aprovação","Cabeçalho com a razão social do RC","Válida por 15 dias a partir da emissão","Sujeita a análise de crédito pela forma de pagamento"],"")}
+  ${B("rc","4","Proposta ao cliente","Representante",["PDF liberado só depois da aprovação","Cabeçalho com a razão social do RC","Válida por 10 dias a partir da emissão","Sujeita a análise de crédito pela forma de pagamento"],"")}
   ${B("fin","5","Análise de crédito (se pedida)","Responsável ou Financeiro",["Pedido dos documentos pela lista da Política de Crédito","RC anexa; só RC, responsável e Financeiro abrem os arquivos","Financeiro: em análise, aprovado, pendência ou não aprovado"],"representante, responsável e Financeiro")}
   ${B("crm","6","Acompanhamento até o pedido","CRM, espelhado no portal",["Etapa atualizada a cada 10 minutos ou pelo botão","Termina em Vendido quando o CRM marca a negociação como vendida, ou encerrada","Histórico e mensagens ficam na negociação"],"representante, a cada mudança de etapa")}
   </div></div></details>`;}
@@ -5887,8 +5887,12 @@ function ngAcoesFin(x){const ab=!["aprovado","reprovado"].includes(x.credito_sta
   return `<section class="bloco"><h2 class="sec">Parecer do Financeiro</h2><form class="form-card" id="f-ng-fin" data-id="${x.id}"><label for="ngfin_obs">Observação (obrigatória para pendência ou não aprovação)</label><textarea id="ngfin_obs" rows="2" maxlength="600"></textarea>
     <div class="acoes" style="flex-wrap:wrap">${x.credito_status!=="em_analise"?`<button class="btn sec" type="submit" name="ok" value="credito_analise">Iniciar análise</button>`:""}<button class="btn" type="submit" name="ok" value="credito_aprovado">Crédito aprovado</button><button class="btn sec" type="submit" name="ok" value="credito_pendencia">Pedir pendência</button><button class="btn sec" type="submit" name="ok" value="credito_reprovado">Não aprovado</button></div></form></section>`;}
 /* ---------- proposta em PDF (só depois da aprovação) ---------- */
+function propValidade(x,em){const MS=["jan","fev","mar","abr","mai","jun","jul","ago","set","out","nov","dez"];const NM=["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];
+  let v=new Date(em.getTime()+10*864e5),mesNome="",ultimo=null;const m=String(x.mes_tab||"").toLowerCase().match(/^([a-zç]{3})\/?(\d{2,4})$/);
+  if(m&&MS.indexOf(m[1])>=0){const mi=MS.indexOf(m[1]);const yy=m[2].length===2?2000+(+m[2]):+m[2];mesNome=NM[mi]+" de "+yy;ultimo=new Date(yy,mi+1,0,23,59);while(ultimo.getDay()===0||ultimo.getDay()===6)ultimo=new Date(ultimo.getTime()-864e5);if(ultimo<v&&ultimo>em)v=ultimo;}
+  return {val:v,mesNome,ultimo};}
 function ngPropDoc(x){const it=Array.isArray(x.itens)?x.itens:[];const rc=x.rc_info||{};const ex=x.cliente_extra||{},ct=x.contato||{};
-  const em=x.proposta_em?new Date(x.proposta_em):new Date();const val=new Date(em.getTime()+15*864e5);const d=t=>t.toLocaleDateString("pt-BR");
+  const em=x.proposta_em?new Date(x.proposta_em):new Date();const PV=propValidade(x,em);const val=PV.val;const d=t=>t.toLocaleDateString("pt-BR");
   const linhas=it.map(i=>{const ef=ngEfetivo(x,i),kg=+i.kg||0,desc=i.tab!=null&&ef<+i.tab?(+i.tab-ef)*kg:0;return {i,ef,kg,desc,sub:ef*kg};});
   const totP=linhas.reduce((s,l)=>s+l.sub,0),fr=x.frete_valor!=null&&!/cif/i.test(String(x.frete||""))?+x.frete_valor:null;
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Proposta ${x.id} · ${esc(x.cliente_nome)}</title><style>
@@ -5908,10 +5912,10 @@ table{width:100%;border-collapse:collapse;margin-top:14px}th{font-size:10px;text
 <h1>Proposta comercial</h1><p style="color:#5a6b74">Nº ${x.id} · Emitida em ${d(em)} · Válida até ${d(val)}</p>
 <div class="cli"><div><p class="r">Cliente</p><strong>${esc(ex.razao||x.cliente_nome)}</strong><br>${esc(docFmt(x.cliente_doc))}<br>${esc([x.cliente_cidade,x.cliente_uf].filter(Boolean).join("/"))}</div><div><p class="r">Contato</p><strong>${esc(ct.nome||"")}</strong><br>${esc([ct.celular,ct.fixo].filter(Boolean).join(" · "))}${ct.email?"<br>"+esc(ct.email):""}</div></div>
 <p>Seguem as condições e a proposta comercial detalhada para sua avaliação:</p>
-<h3>1) Validade da proposta</h3><p>Esta proposta comercial é válida por <strong>15 (quinze) dias corridos</strong> a partir da data de envio.</p>
+<h3>1) Validade da proposta</h3><p>Esta proposta comercial é válida até <strong>${d(val)}</strong>: 10 (dez) dias corridos a partir da emissão${PV.ultimo?", limitados ao último dia útil do mês da tabela de preços":""}.</p>
 <h3>2) Frete</h3>${/cif/i.test(String(x.frete||""))&&!x.frete_conf_em?`<p>Modalidade de frete: CIF solicitado, a confirmar pela Barenbrug. Caso o frete não seja CIF, o valor será informado antes do faturamento.</p>`:/cif/i.test(String(x.frete||""))?`<p>Modalidade de frete: CIF. O frete está incluso no valor da proposta, com entrega no endereço do cliente.</p>`:fr!=null?`<p>Modalidade de frete: ${esc(x.frete||"a combinar")}. Valor estimado do frete: ${ngBRL(fr)}, somado ao total do pedido.</p><p class="it">O valor do frete poderá sofrer alterações conforme condições logísticas no momento do faturamento.</p>`:`<p>Modalidade de frete: ${esc(x.frete||"a combinar")}. O valor do frete será informado antes do faturamento.</p>`}
 <h3>3) Condição de pagamento e crédito</h3><p>Condição de pagamento: <strong>${esc(x.cond_pagamento||"")}</strong>. Entrega/faturamento previsto: ${esc(ngDt(x.data_faturamento))}.</p><p>A efetivação do pedido está sujeita à <strong>análise e aprovação de crédito</strong>, conforme a forma de pagamento e os critérios internos da Barenbrug.</p>
-<h3>4) Disponibilidade e preços</h3><p>Os preços e condições apresentados:</p><ul><li>Estão sujeitos à disponibilidade de estoque no momento do faturamento;</li><li>Podem ser alterados sem aviso prévio conforme condições de mercado e política comercial vigente.</li></ul>
+<h3>4) Disponibilidade e preços</h3>${PV.mesNome?`<p>Os preços consideram a <strong>tabela de ${PV.mesNome}</strong>, mês de faturamento previsto, e valem até o último dia útil desse mês. Se o aceite ou o faturamento acontecer em outro mês, os preços poderão ser atualizados para a tabela vigente, mediante validação da Barenbrug.</p>`:""}<p>Os preços e condições apresentados:</p><ul><li>Estão sujeitos à disponibilidade de estoque no momento do faturamento;</li><li>Podem ser alterados sem aviso prévio conforme condições de mercado e política comercial vigente.</li></ul>
 <h3>5) Aceite e próximos passos</h3><p>Esta proposta não é nota fiscal nem pedido. Após o aceite:</p><ul><li>A Barenbrug envia o pedido para assinatura digital (ClickSign) no e-mail do comprador;</li><li>Com o pedido assinado, o responsável comercial informa o procedimento de pagamento, como link de pagamento ou cartão de crédito;</li><li>A nota fiscal é emitida no faturamento, com volumes, condições e cronograma de entrega definidos no pedido.</li></ul>
 <h3>6) Reserva e fornecimento de produto</h3><p>O envio desta proposta não caracteriza reserva de produto. A disponibilidade e a priorização de atendimento estarão condicionadas ao planejamento comercial e à confirmação do pedido.</p>
 <h3>7) Venda futura</h3><p>Esta proposta não configura compromisso de fornecimento para entrega futura sem o devido faturamento, conforme diretrizes comerciais da empresa.</p>
@@ -5922,14 +5926,14 @@ ${linhas.map(l=>`<tr><td><strong>${esc(l.i.cultivar||l.i.nome)}</strong><br><sma
 ${fr!=null?`<tr><td><strong>Frete estimado</strong><br><small>${esc(x.frete||"")}</small></td><td></td><td></td><td></td><td class="v"><strong>${ngBRL(fr)}</strong></td></tr>`:""}
 </tbody></table>
 <div class="tot"><span>Valor total do pedido</span><strong>${ngBRL(totP+(fr||0))}</strong></div><p class="it" style="margin-top:6px">Este documento é uma proposta comercial. Não é pedido nem nota fiscal: o pedido é assinado depois do aceite, e a nota fiscal é emitida no faturamento.</p>
-<div class="fim"><p>Em caso de dúvidas, nossa equipe está à disposição para esclarecimentos.</p><p>Após a aprovação e assinatura desta proposta, daremos sequência imediata ao processo de faturamento e entrega, conforme condições acordadas.</p><p>Reforçamos que esta proposta possui validade de 15 dias.</p></div>
+<div class="fim"><p>Em caso de dúvidas, nossa equipe está à disposição para esclarecimentos.</p><p>Após a aprovação e assinatura desta proposta, daremos sequência imediata ao processo de faturamento e entrega, conforme condições acordadas.</p><p>Reforçamos que esta proposta é válida até ${d(val)}.</p></div>
 <div class="fx2"></div></body></html>`;}
 async function ngPropWhats(x){
   try{await propLibPDF();}catch(e){aviso("Não foi possível gerar o PDF agora.");return;}
   const nome=("Proposta "+x.id+" "+String(x.cliente_nome||"")).normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^A-Za-z0-9 _-]+/g,"").trim().slice(0,80)+".pdf";
   let blob;try{blob=ngPropGerar(x).output("blob");}catch(e){aviso("Não foi possível gerar o PDF.");return;}
   const c=x.contato||{};const pn=String(c.nome||x.cliente_nome||"").trim().split(" ")[0];
-  const msg=`Olá${pn?", "+pn:""}! Segue a proposta da Barenbrug${x.cliente_nome?" para "+x.cliente_nome:""}, válida por 15 dias. Qualquer dúvida, estou à disposição.`;
+  const msg=`Olá${pn?", "+pn:""}! Segue a proposta da Barenbrug${x.cliente_nome?" para "+x.cliente_nome:""}, válida por 10 dias. Qualquer dúvida, estou à disposição.`;
   const file=new File([blob],nome,{type:"application/pdf"});
   if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],text:msg,title:nome});return;}catch(e){if(e&&e.name==="AbortError")return;}}
   const u=URL.createObjectURL(blob);const l=document.createElement("a");l.href=u;l.download=nome;document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);
@@ -6534,7 +6538,7 @@ function ngPropPDF(x, J, LOGOURL, fmt) {
   const { jsPDF } = J; const doc = new jsPDF({ unit: "mm", format: "a4" });
   const W = 210, M = 14, CW = W - 2 * M; const AZ = [0, 168, 226], PR = [30, 30, 30], CZ = [90, 107, 116], AM = [255, 219, 0];
   const it = Array.isArray(x.itens) ? x.itens : []; const rc = x.rc_info || {}; const ex = x.cliente_extra || {}, ct = x.contato || {};
-  const em = x.proposta_em ? new Date(x.proposta_em) : new Date(); const val = new Date(em.getTime() + 15 * 864e5); const d = t => t.toLocaleDateString("pt-BR");
+  const em = x.proposta_em ? new Date(x.proposta_em) : new Date(); const PV = propValidade(x, em); const val = PV.val; const d = t => t.toLocaleDateString("pt-BR");
   const ef = i => (x.desconto_status !== "aprovado" && i.tab != null && +i.preco < +i.tab) ? +i.tab : +i.preco;
   const linhas = it.map(i => { const p = ef(i), kg = +i.kg || 0, desc = i.tab != null && p < +i.tab ? (+i.tab - p) * kg : 0; return { i, p, kg, desc, sub: p * kg }; });
   const totP = linhas.reduce((s, l) => s + l.sub, 0);
@@ -6587,7 +6591,7 @@ function ngPropPDF(x, J, LOGOURL, fmt) {
   txt("Este documento é uma proposta comercial. Não é pedido nem nota fiscal: o pedido é assinado depois do aceite, e a nota fiscal é emitida no faturamento.", { t: 8.5, c: CZ, i: true, after: 3 });
   // condicoes
   txt("Seguem as condições da proposta comercial:", { after: 1 });
-  sec(1, "Validade da proposta"); txt("Esta proposta comercial é válida por 15 (quinze) dias corridos a partir da data de envio.");
+  sec(1, "Validade da proposta"); txt("Esta proposta comercial é válida até " + d(val) + ": 10 (dez) dias corridos a partir da emissão" + (PV.ultimo ? ", limitados ao último dia útil do mês da tabela de preços." : "."));
   sec(2, "Frete");
   if (cif) txt("Modalidade de frete: CIF. O frete está incluso no valor da proposta, com entrega no endereço do cliente.");
   else if (cifPed) txt("Modalidade de frete: CIF solicitado, a confirmar pela Barenbrug. Caso o frete não seja CIF, o valor será informado antes do faturamento.");
@@ -6595,7 +6599,8 @@ function ngPropPDF(x, J, LOGOURL, fmt) {
   else txt("Modalidade de frete: " + (x.frete || "a combinar") + ". O valor do frete será informado antes do faturamento.");
   sec(3, "Condição de pagamento e crédito"); txt("Condição de pagamento: " + (x.cond_pagamento || "a combinar") + ". Entrega/faturamento previsto: " + fmt.dt(x.data_faturamento) + ".");
   txt("A efetivação do pedido está sujeita à análise e aprovação de crédito, conforme a forma de pagamento e os critérios internos da Barenbrug.");
-  sec(4, "Disponibilidade e preços"); txt("Os preços e condições apresentados:", { after: 0.6 }); bul("Estão sujeitos à disponibilidade de estoque no momento do faturamento;"); bul("Podem ser alterados sem aviso prévio conforme condições de mercado e política comercial vigente.");
+  sec(4, "Disponibilidade e preços"); if (PV.mesNome) txt("Os preços consideram a tabela de " + PV.mesNome + ", mês de faturamento previsto, e valem até o último dia útil desse mês. Se o aceite ou o faturamento acontecer em outro mês, os preços poderão ser atualizados para a tabela vigente, mediante validação da Barenbrug.");
+  txt("Os preços e condições apresentados:", { after: 0.6 }); bul("Estão sujeitos à disponibilidade de estoque no momento do faturamento;"); bul("Podem ser alterados sem aviso prévio conforme condições de mercado e política comercial vigente.");
   sec(5, "Aceite e próximos passos"); txt("Esta proposta não é nota fiscal nem pedido. Após o aceite:", { after: 0.6 });
   bul("A Barenbrug envia o pedido para assinatura digital (ClickSign) no e-mail do comprador;");
   bul("Com o pedido assinado, o responsável comercial informa o procedimento de pagamento, como link de pagamento ou cartão de crédito;");
