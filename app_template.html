@@ -2678,9 +2678,9 @@ function vcSbSoLeitura(real){const bloq={data:null,error:{message:"Modo de visua
     const v=t[k];return typeof v==="function"?v.bind(t):v;}});}
 async function verComoEntrar(id){const r0=await sb.rpc("vc_perfil",{p_alvo:id});const t=Array.isArray(r0.data)?r0.data[0]:r0.data;const error=r0.error;if(error||!t){aviso("Não foi possível abrir a visão desta pessoa.");return;}
   S._real={profile:S.profile,perfil:S.perfil,perfis:S.perfis,nivel:S.nivel,secao:S.secao,pag:S.pag,adminUser:S.adminUser};
-  S.profile={...t,precisa_trocar_senha:false};S.perfil=t.perfil||"RC";aplicaPerfis(t);S._sbVC=sb;sb=vcSbSoLeitura(sb);S.verComo={nome:(t.nome||t.email||"").trim(),perfil:S.perfil};
+  S.profile={...t,precisa_trocar_senha:false};S.perfil=t.perfil||"RC";aplicaPerfis(t);S._sbVC=sb;sb=vcSbSoLeitura(sb);S.verComo={nome:(t.nome||t.email||"").trim(),perfil:S.perfil};S.fila=null;S.filaFim=null;S.loBloq=undefined;S.cart=undefined;S.loOk=false;S.loRows=null;S.loRes=null;
   ["crm","mapa","leadsCache","canais","mk","pj","evtPgd","fin","loOk","msgCont","crmOrig","isMapa","mrc","loRes","loRows","loVistos","rcCadMeu","rcCads","rcCadForm","rcCadBanco","bd","bdReqs"].forEach(k=>{S[k]=k==="mapa"||k==="pj"||k==="mk"||k==="evtPgd"||k==="crmOrig"||k==="isMapa"?undefined:null;});S.secao=null;S.pag="hub";render();window.scrollTo(0,0);}
-function verComoSair(){const R=S._real;if(!R)return;if(S._sbVC){sb=S._sbVC;S._sbVC=null;}S.profile=R.profile;S.perfil=R.perfil;S.perfis=R.perfis;S.nivel=R.nivel;S.verComo=null;S._real=null;
+function verComoSair(){const R=S._real;if(!R)return;if(S._sbVC){sb=S._sbVC;S._sbVC=null;}S.profile=R.profile;S.perfil=R.perfil;S.perfis=R.perfis;S.nivel=R.nivel;S.verComo=null;S._real=null;S.fila=null;S.filaFim=null;S.loBloq=undefined;S.cart=undefined;S.loOk=false;S.loRows=null;S.loRes=null;
   ["crm","leadsCache","canais","fin","loOk","msgCont","mrc","loRes","loRows","loVistos","rcCads","rcCadForm","rcCadBanco","bd","bdReqs"].forEach(k=>S[k]=null);S.rcCadMeu=undefined;["mapa","pj","mk","evtPgd","crmOrig","isMapa"].forEach(k=>S[k]=undefined);S.secao=R.secao||"gestao";S.pag=R.pag||"gestao-home";S.adminUser=R.adminUser;render();window.scrollTo(0,0);}
 const TOPO_SLOGAN="Vendemos inovação por meio da genética forrageira e entregamos ao produtor performance superior e resultado pelo investimento que ele faz.";
 function cabecalho0(){
@@ -3786,6 +3786,7 @@ function vLeadsOut(){
   const F=S.loF,R=S.loRes||{},rows=S.loRows||[];const adm=ehAdmin();
   const cab=`<div><h1 class="titulo">LeadsBaren · Prospecção</h1><p class="sub">Contatos que procuraram a Barenbrug pela estratégia digital, liberados para você prospectar${R.total?`: ${Number(R.total).toLocaleString("pt-BR")} contatos`:""}. Ligue primeiro para quem pediu atendimento.</p></div>${loComo()}`;
   if(!adm&&!R.total){
+    const uidAtual=S.profile&&S.profile.id;if(S.loBloqUid!==uidAtual){S.loBloq=undefined;S.loBloqUid=uidAtual;}
     if(S.loBloq===undefined){S.loBloq=null;sb.rpc("lo_bloqueio").then(({data})=>{S.loBloq=data||{};render();},()=>{S.loBloq={};render();});}
     const lb=S.loBloq;
     if(lb&&lb.provas){const fl=lb.faltam||[];return cab+`<section class="bloco"><h2 class="sec">A Prospecção depende das provas de híbridos</h2><p class="sub" style="margin:0 0 10px">Os contatos para prospectar no seu estado ficam liberados para quem foi aprovado nas provas de Sabiá, Cayana e Carcará da Academia de Híbridos. Assim que você passar nas três, a lista aparece aqui automaticamente.</p>${fl.length?`<p class="meta"><strong>Falta passar na prova de:</strong> ${fl.map(esc).join(", ")}.</p>`:""}<div class="acoes"><button class="btn" data-a="secao" data-v="academia">Ir para a Academia</button></div></section>`;}
@@ -12022,6 +12023,7 @@ async function carregarFila(){
 }
 const filaDias=t=>{if(!t)return "";const d=Math.floor((Date.now()-new Date(t).getTime())/864e5);return d<=0?"hoje":d===1?"há 1 dia":"há "+d+" dias";};
 function vLeadsRC(){
+  {const u=S.profile&&S.profile.id;if(S.filaUid!==u){S.fila=null;S.filaFim=null;S.filaUid=u;}}
   const F=S.fila;
   if(!F){carregarFila().then(render);return `<div class="carregando">Carregando a sua fila…</div>`;}
   if(F.erro)return `<div><h1 class="titulo">LeadsBaren · Sua fila</h1></div><section class="bloco"><div class="vazio">${F.falta?"A fila de leads para RCs abre em breve.":"Não foi possível carregar a fila agora. Tente de novo em instantes."}</div></section>`;
