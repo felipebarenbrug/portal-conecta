@@ -5889,7 +5889,7 @@ function ngAcoesFin(x){const ab=!["aprovado","reprovado"].includes(x.credito_sta
 function ngPropDoc(x){const it=Array.isArray(x.itens)?x.itens:[];const rc=x.rc_info||{};const ex=x.cliente_extra||{},ct=x.contato||{};
   const em=x.proposta_em?new Date(x.proposta_em):new Date();const val=new Date(em.getTime()+15*864e5);const d=t=>t.toLocaleDateString("pt-BR");
   const linhas=it.map(i=>{const ef=ngEfetivo(x,i),kg=+i.kg||0,desc=i.tab!=null&&ef<+i.tab?(+i.tab-ef)*kg:0;return {i,ef,kg,desc,sub:ef*kg};});
-  const totP=linhas.reduce((s,l)=>s+l.sub,0),fr=x.frete_valor!=null?+x.frete_valor:null;
+  const totP=linhas.reduce((s,l)=>s+l.sub,0),fr=x.frete_valor!=null&&!/cif/i.test(String(x.frete||""))?+x.frete_valor:null;
   return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Proposta ${x.id} · ${esc(x.cliente_nome)}</title><style>
 @page{size:A4;margin:14mm}*{box-sizing:border-box}body{font-family:Arial,Helvetica,sans-serif;color:#1e1e1e;font-size:11.5px;margin:0 auto;max-width:820px;padding:0 16px 24px;line-height:1.45}
 .fx{height:6px;background:#FFDB00;margin:0 -16px 18px}.top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px}.top img{height:72px;width:auto}.emp{text-align:right;font-size:11px;color:#444}.emp strong{color:#1e1e1e;font-size:12px}
@@ -5908,7 +5908,7 @@ table{width:100%;border-collapse:collapse;margin-top:14px}th{font-size:10px;text
 <div class="cli"><div><p class="r">Cliente</p><strong>${esc(ex.razao||x.cliente_nome)}</strong><br>${esc(docFmt(x.cliente_doc))}<br>${esc([x.cliente_cidade,x.cliente_uf].filter(Boolean).join("/"))}</div><div><p class="r">Contato</p><strong>${esc(ct.nome||"")}</strong><br>${esc([ct.celular,ct.fixo].filter(Boolean).join(" · "))}${ct.email?"<br>"+esc(ct.email):""}</div></div>
 <p>Seguem as condições e a proposta comercial detalhada para sua avaliação:</p>
 <h3>1) Validade da proposta</h3><p>Esta proposta comercial é válida por <strong>15 (quinze) dias corridos</strong> a partir da data de envio.</p>
-<h3>2) Frete</h3><p>Modalidade de frete: ${esc(x.frete||"a combinar")}</p><p>Valor estimado do frete: ${fr!=null?ngBRL(fr):"a definir"}</p><p class="it">O valor do frete poderá sofrer alterações conforme condições logísticas no momento do faturamento.</p>
+<h3>2) Frete</h3>${/cif/i.test(String(x.frete||""))?`<p>Modalidade de frete: CIF. O frete está incluso no valor da proposta, com entrega no endereço do cliente.</p>`:fr!=null?`<p>Modalidade de frete: ${esc(x.frete||"a combinar")}. Valor estimado do frete: ${ngBRL(fr)}, somado ao total do pedido.</p><p class="it">O valor do frete poderá sofrer alterações conforme condições logísticas no momento do faturamento.</p>`:`<p>Modalidade de frete: ${esc(x.frete||"a combinar")}. O valor do frete será informado antes do faturamento.</p>`}
 <h3>3) Condição de pagamento e crédito</h3><p>Condição de pagamento: <strong>${esc(x.cond_pagamento||"")}</strong>. Entrega/faturamento previsto: ${esc(ngDt(x.data_faturamento))}.</p><p>A efetivação do pedido está sujeita à <strong>análise e aprovação de crédito</strong>, conforme a forma de pagamento e os critérios internos da Barenbrug.</p>
 <h3>4) Disponibilidade e preços</h3><p>Os preços e condições apresentados:</p><ul><li>Estão sujeitos à disponibilidade de estoque no momento do faturamento;</li><li>Podem ser alterados sem aviso prévio conforme condições de mercado e política comercial vigente.</li></ul>
 <h3>5) Formalização do pedido</h3><p>O pedido será considerado válido somente após:</p><ul><li>Aceite formal da proposta;</li><li>Assinatura digital do documento;</li><li>Definição de volumes, condições e cronograma de entrega.</li></ul>
@@ -5924,11 +5924,9 @@ ${fr!=null?`<tr><td><strong>Frete estimado</strong><br><small>${esc(x.frete||"")
 <div class="fim"><p>Em caso de dúvidas, nossa equipe está à disposição para esclarecimentos.</p><p>Após a aprovação e assinatura desta proposta, daremos sequência imediata ao processo de faturamento e entrega, conforme condições acordadas.</p><p>Reforçamos que esta proposta possui validade de 15 dias.</p></div>
 <div class="fx2"></div></body></html>`;}
 async function ngPropWhats(x){
-  const html=ngPropDoc(x);try{await propLib();}catch(e){aviso("Não foi possível gerar o PDF agora.");return;}
-  const css=(html.match(/<style>([\s\S]*?)<\/style>/)||[])[1]||"";const corpo=(html.match(/<body>([\s\S]*?)<\/body>/)||[])[1]||"";
-  const doc=`<div class="ppdf"><style>${propEscopo(css)}.ppdf{display:block;max-width:none;padding:0 0 12px;margin:0;background:#fff;width:186mm}.ppdf .bt{display:none}.ppdf .fx,.ppdf .fx2{margin-left:0;margin-right:0}</style>${corpo.replace('<button class="bt" onclick="window.print()">Salvar em PDF</button>','')}</div>`;
-  const nome=("Proposta "+x.id+" "+String(x.cliente_nome||"")).normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^A-Za-z0-9 _-]+/g,"").trim().slice(0,80)+".pdf";
-  let blob;try{blob=await window.html2pdf().set({margin:[10,12,12,12],filename:nome,image:{type:"jpeg",quality:.96},html2canvas:{scale:2,useCORS:true,backgroundColor:"#ffffff"},jsPDF:{unit:"mm",format:"a4",orientation:"portrait"},pagebreak:{mode:["css","legacy"],avoid:["tr",".tot"]}}).from(doc,"string").outputPdf("blob");}catch(e){aviso("Não foi possível gerar o PDF.");return;}
+  try{await propLibPDF();}catch(e){aviso("Não foi possível gerar o PDF agora.");return;}
+  const nome=("Proposta "+x.id+" "+String(x.cliente_nome||"")).normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^A-Za-z0-9 _-]+/g,"").trim().slice(0,80)+".pdf";
+  let blob;try{blob=ngPropGerar(x).output("blob");}catch(e){aviso("Não foi possível gerar o PDF.");return;}
   const c=x.contato||{};const pn=String(c.nome||x.cliente_nome||"").trim().split(" ")[0];
   const msg=`Olá${pn?", "+pn:""}! Segue a proposta da Barenbrug${x.cliente_nome?" para "+x.cliente_nome:""}, válida por 15 dias. Qualquer dúvida, estou à disposição.`;
   const file=new File([blob],nome,{type:"application/pdf"});
@@ -5940,12 +5938,9 @@ async function ngPropBaixar(x,ver){
   if(!x.proposta_em){const {error}=await sb.rpc("neg_acao",{p_id:x.id,p_acao:"proposta_emitida"});if(error){aviso(error.message||"Não foi possível emitir a proposta.");return;}x.proposta_em=new Date().toISOString();if(S.ng.evs)delete S.ng.evs[x.id];}
   const html=ngPropDoc(x);
   if(ver){const w=window.open("","_blank");if(!w){aviso("Libere a abertura de janelas para ver a proposta.");return;}w.document.open();w.document.write(html);w.document.close();render();return;}
-  try{await propLib();}catch(e){aviso("Não foi possível gerar o PDF agora. Use Ver a proposta e salve pelo navegador.");return;}
-  const css=(html.match(/<style>([\s\S]*?)<\/style>/)||[])[1]||"";const corpo=(html.match(/<body>([\s\S]*?)<\/body>/)||[])[1]||"";
-  const doc=`<div class="ppdf"><style>${propEscopo(css)}.ppdf{display:block;max-width:none;padding:0 0 12px;margin:0;background:#fff;width:186mm}.ppdf .bt{display:none}.ppdf .fx,.ppdf .fx2{margin-left:0;margin-right:0}</style>${corpo.replace('<button class="bt" onclick="window.print()">Salvar em PDF</button>','')}</div>`;
-  const nome=("Proposta "+x.id+" "+String(x.cliente_nome||"")).normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^A-Za-z0-9 _-]+/g,"").trim().slice(0,80)+".pdf";
-  try{await window.html2pdf().set({margin:[10,12,12,12],filename:nome,image:{type:"jpeg",quality:.96},html2canvas:{scale:2,useCORS:true,backgroundColor:"#ffffff"},jsPDF:{unit:"mm",format:"a4",orientation:"portrait"},pagebreak:{mode:["css","legacy"],avoid:["tr",".tot"]}}).from(doc,"string").save();}
-  catch(e){aviso("Não foi possível gerar o PDF. Use Ver a proposta e salve pelo navegador.");}
+  try{await propLibPDF();}catch(e){aviso("Não foi possível gerar o PDF agora. Use Ver a proposta e salve pelo navegador.");return;}
+  const nome=("Proposta "+x.id+" "+String(x.cliente_nome||"")).normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^A-Za-z0-9 _-]+/g,"").trim().slice(0,80)+".pdf";
+  try{ngPropGerar(x).save(nome);}catch(e){aviso("Não foi possível gerar o PDF. Use Ver a proposta e salve pelo navegador.");}
   render();}
 function ngNovoAbrir(){const G=S.ng||(S.ng={});G.ed=ngNovo();G.chk=null;G.chkDoc=null;G.erro=null;G.aberta=null;
   if(S.leadNeg){const ln=S.leadNeg;G.ed.cliente_nome=ln.nome||"";G.ed.cliente_uf=ufDe(ln.uf)||"";G.ed.cliente_cidade=ln.cidade||"";G.ed.contato={nome:ln.nome||"",celular:ln.telefone?ngMascFone(ln.telefone):"",email:ln.email||""};if(G.ed.cliente_uf)carregarCidades(G.ed.cliente_uf).then(()=>render());}}
@@ -6527,6 +6522,86 @@ ${conds.length?`<div class="cond"><strong>Condições gerais</strong><ul>${conds
 }
 function propPDF(x){const html=propDoc(x).replace('<button class="bt" onclick="window.print()">Salvar em PDF</button>','');const w=window.open("","_blank");if(!w){aviso("Libere a abertura de janelas para ver a proposta.");return;}w.document.open();w.document.write(html);w.document.close();}
 const propNomeArq=x=>("Proposta P-"+x.id+" "+String(x.cliente_nome||"")).normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^A-Za-z0-9 _-]+/g,"").trim().slice(0,80)+".pdf";
+function propLibPDF(){if(window.jspdf&&window.jspdf.jsPDF&&window.jspdf.jsPDF.API&&window.jspdf.jsPDF.API.autoTable)return Promise.resolve();if(S._jpdf)return S._jpdf;
+  const ld=u=>new Promise((ok,er)=>{const sc=document.createElement("script");sc.src=u;sc.onload=()=>ok();sc.onerror=()=>er();document.head.append(sc);});
+  S._jpdf=ld("/vendor/jspdf.umd.min.js").then(()=>ld("/vendor/jspdf.plugin.autotable.min.js")).catch(e=>{S._jpdf=null;throw e;});return S._jpdf;}
+function ngPropGerar(x){const J={jsPDF:window.jspdf.jsPDF,autoTable:(d,o)=>d.autoTable(o)};
+  const fmt={brl:ngBRL,num:v=>isNum(v),doc:v=>docFmt(v),dt:v=>v?ngDt(v):"a definir"};return ngPropPDF(x,J,LOGO,fmt);}
+// Proposta comercial em PDF desenhada direto (jsPDF + autotable): texto e tabela de verdade, sem quebrar.
+function ngPropPDF(x, J, LOGOURL, fmt) {
+  const { jsPDF } = J; const doc = new jsPDF({ unit: "mm", format: "a4" });
+  const W = 210, M = 14, CW = W - 2 * M; const AZ = [0, 168, 226], PR = [30, 30, 30], CZ = [90, 107, 116], AM = [255, 219, 0];
+  const it = Array.isArray(x.itens) ? x.itens : []; const rc = x.rc_info || {}; const ex = x.cliente_extra || {}, ct = x.contato || {};
+  const em = x.proposta_em ? new Date(x.proposta_em) : new Date(); const val = new Date(em.getTime() + 15 * 864e5); const d = t => t.toLocaleDateString("pt-BR");
+  const ef = i => (x.desconto_status !== "aprovado" && i.tab != null && +i.preco < +i.tab) ? +i.tab : +i.preco;
+  const linhas = it.map(i => { const p = ef(i), kg = +i.kg || 0, desc = i.tab != null && p < +i.tab ? (+i.tab - p) * kg : 0; return { i, p, kg, desc, sub: p * kg }; });
+  const totP = linhas.reduce((s, l) => s + l.sub, 0);
+  const cif = /cif/i.test(String(x.frete || "")); const fr = x.frete_valor != null && !cif ? +x.frete_valor : null;
+  let y = 0;
+  const faixa = () => { doc.setFillColor(...AM); doc.rect(0, 0, W, 4, "F"); };
+  const rodape = () => { const n = doc.getNumberOfPages(); for (let p = 1; p <= n; p++) { doc.setPage(p); doc.setFillColor(...AM); doc.rect(0, 293, W, 4, "F"); doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(...CZ); doc.text("Proposta nº " + x.id + " · Barenbrug do Brasil · página " + p + " de " + n, W - M, 289, { align: "right" }); } };
+  const precisa = h => { if (y + h > 280) { doc.addPage(); faixa(); y = 14; } };
+  const txt = (s, o = {}) => { doc.setFont("helvetica", o.b ? "bold" : o.i ? "italic" : "normal"); doc.setFontSize(o.t || 9.5); doc.setTextColor(...(o.c || PR));
+    const L = doc.splitTextToSize(String(s), o.w || CW); precisa(L.length * (o.t || 9.5) * 0.42 + 1); doc.text(L, o.x || M, y); y += L.length * (o.t || 9.5) * 0.42 + (o.after ?? 1.2); };
+  const sec = (n, t) => { y += 1.5; txt(n + ") " + t, { b: true, t: 10, after: 0.8 }); };
+  const bul = s => { precisa(5); doc.setFillColor(...PR); doc.circle(M + 1.5, y - 1.2, 0.6, "F"); txt(s, { x: M + 4, w: CW - 4, after: 0.6 }); };
+  // cabecalho
+  faixa(); y = 12;
+  try { if (LOGOURL) doc.addImage(LOGOURL, "JPEG", M, y - 2, 46, 12); } catch (e) {}
+  doc.setFont("helvetica", "bold"); doc.setFontSize(10); doc.setTextColor(...PR); doc.text("Barenbrug do Brasil", W - M, y + 1, { align: "right" });
+  doc.setFont("helvetica", "normal"); doc.setFontSize(9); doc.setTextColor(...CZ); doc.text(["CNPJ 15.574.816/0001-04", "(17) 3321-5999"], W - M, y + 5.5, { align: "right" });
+  y += 16;
+  // representante
+  const rcL = [rc.razao || x.rc_nome || "", [rc.cnpj ? "CNPJ " + rc.cnpj : "", rc.nome, rc.telefone, rc.email].filter(Boolean).join(" · ")];
+  doc.setFillColor(243, 247, 249); doc.rect(M, y, CW, 17, "F"); doc.setFillColor(...AZ); doc.rect(M, y, 1.2, 17, "F");
+  doc.setFont("helvetica", "normal"); doc.setFontSize(7.5); doc.setTextColor(...CZ); doc.text("REPRESENTANTE COMERCIAL BARENBRUG", M + 4, y + 4.5);
+  doc.setFont("helvetica", "bold"); doc.setFontSize(10.5); doc.setTextColor(...PR); doc.text(doc.splitTextToSize(rcL[0], CW - 8)[0], M + 4, y + 9.5);
+  doc.setFont("helvetica", "normal"); doc.setFontSize(8.5); doc.text(doc.splitTextToSize(rcL[1], CW - 8)[0], M + 4, y + 14);
+  y += 24;
+  // titulo
+  doc.setFont("helvetica", "bold"); doc.setFontSize(20); doc.setTextColor(...AZ); doc.text("Proposta comercial", M, y); y += 6;
+  doc.setFont("helvetica", "normal"); doc.setFontSize(9.5); doc.setTextColor(...CZ); doc.text("Nº " + x.id + " · Emitida em " + d(em) + " · Válida até " + d(val), M, y); y += 6;
+  // cliente e contato
+  const cw2 = (CW - 4) / 2; const box = (bx, rot, l1, ls) => { doc.setDrawColor(213, 225, 231); doc.roundedRect(bx, y, cw2, 22, 1.5, 1.5, "S");
+    doc.setFont("helvetica", "normal"); doc.setFontSize(7.5); doc.setTextColor(...CZ); doc.text(rot, bx + 3, y + 5);
+    doc.setFont("helvetica", "bold"); doc.setFontSize(9.5); doc.setTextColor(...PR); doc.text(doc.splitTextToSize(l1 || "", cw2 - 6).slice(0, 1), bx + 3, y + 10);
+    doc.setFont("helvetica", "normal"); doc.setFontSize(8.5); doc.text(ls.filter(Boolean).flatMap(s => doc.splitTextToSize(s, cw2 - 6)).slice(0, 2), bx + 3, y + 14.5); };
+  box(M, "CLIENTE", ex.razao || x.cliente_nome, [fmt.doc(x.cliente_doc), [x.cliente_cidade, x.cliente_uf].filter(Boolean).join("/")]);
+  box(M + cw2 + 4, "CONTATO", ct.nome, [[ct.celular, ct.fixo].filter(Boolean).join(" · "), ct.email]);
+  y += 28;
+  // tabela de produtos (primeiro, como o cliente le)
+  const corpo = linhas.map(l => [{ content: (l.i.cultivar || l.i.nome || "") + "\n" + (l.i.nome || ""), styles: {} }, fmt.num(l.kg) + " kg" + (l.i.saco ? "\n" + fmt.num(l.kg / l.i.saco) + " sacos de " + l.i.saco + " kg" : ""), l.desc > 0 ? fmt.brl(l.desc) : "—", fmt.brl(l.p) + "\npor kg", fmt.brl(l.sub)]);
+  if (fr != null) corpo.push(["Frete estimado\n" + (x.frete || ""), "", "", "", fmt.brl(fr)]);
+  J.autoTable(doc, { startY: y, head: [["Produto", "Quantidade", "Desconto", "Preço", "Subtotal"]], body: corpo, margin: { left: M, right: M, bottom: 18 }, theme: "plain",
+    styles: { font: "helvetica", fontSize: 8.5, textColor: PR, cellPadding: { top: 2.2, bottom: 2.2, left: 2, right: 2 }, lineColor: [229, 237, 241], lineWidth: { bottom: 0.2 } },
+    headStyles: { fontSize: 7.5, textColor: CZ, fontStyle: "bold", lineWidth: { bottom: 0.5 }, lineColor: [213, 225, 231] },
+    columnStyles: { 0: { cellWidth: 74 }, 1: { halign: "right" }, 2: { halign: "right" }, 3: { halign: "right" }, 4: { halign: "right", fontStyle: "bold" } },
+    didParseCell: h => { if (h.section === "head" && h.column.index > 0) h.cell.styles.halign = "right"; },
+    willDrawPage: () => faixa() });
+  y = doc.lastAutoTable.finalY + 3;
+  precisa(12); doc.setFillColor(241, 243, 245); doc.roundedRect(M, y, CW, 10, 1.5, 1.5, "F");
+  doc.setFont("helvetica", "normal"); doc.setFontSize(10.5); doc.setTextColor(...PR); doc.text("Valor total do pedido" + (cif ? " (frete CIF incluso)" : ""), M + 4, y + 6.5);
+  doc.setFont("helvetica", "bold"); doc.setFontSize(12); doc.text(fmt.brl(totP + (fr || 0)), W - M - 4, y + 6.8, { align: "right" }); y += 16;
+  // condicoes
+  txt("Seguem as condições da proposta comercial:", { after: 1 });
+  sec(1, "Validade da proposta"); txt("Esta proposta comercial é válida por 15 (quinze) dias corridos a partir da data de envio.");
+  sec(2, "Frete");
+  if (cif) txt("Modalidade de frete: CIF. O frete está incluso no valor da proposta, com entrega no endereço do cliente.");
+  else if (fr != null) { txt("Modalidade de frete: " + (x.frete || "a combinar") + ". Valor estimado do frete: " + fmt.brl(fr) + ", somado ao total do pedido."); txt("O valor do frete poderá sofrer alterações conforme condições logísticas no momento do faturamento.", { i: true, c: CZ }); }
+  else txt("Modalidade de frete: " + (x.frete || "a combinar") + ". O valor do frete será informado antes do faturamento.");
+  sec(3, "Condição de pagamento e crédito"); txt("Condição de pagamento: " + (x.cond_pagamento || "a combinar") + ". Entrega/faturamento previsto: " + fmt.dt(x.data_faturamento) + ".");
+  txt("A efetivação do pedido está sujeita à análise e aprovação de crédito, conforme a forma de pagamento e os critérios internos da Barenbrug.");
+  sec(4, "Disponibilidade e preços"); txt("Os preços e condições apresentados:", { after: 0.6 }); bul("Estão sujeitos à disponibilidade de estoque no momento do faturamento;"); bul("Podem ser alterados sem aviso prévio conforme condições de mercado e política comercial vigente.");
+  sec(5, "Formalização do pedido"); txt("O pedido será considerado válido somente após:", { after: 0.6 }); bul("Aceite formal da proposta;"); bul("Assinatura digital do documento;"); bul("Definição de volumes, condições e cronograma de entrega.");
+  sec(6, "Reserva e fornecimento de produto"); txt("O envio desta proposta não caracteriza reserva de produto. A disponibilidade e a priorização de atendimento estarão condicionadas ao planejamento comercial e à confirmação do pedido.");
+  sec(7, "Venda futura"); txt("Esta proposta não configura compromisso de fornecimento para entrega futura sem o devido faturamento, conforme diretrizes comerciais da empresa.");
+  sec(8, "Cancelamento de pedidos"); txt("Pedidos formalizados poderão estar sujeitos a condições comerciais específicas em caso de cancelamento, conforme política vigente.");
+  sec(9, "Condições finais"); txt("As condições finais de fornecimento estarão vinculadas à:", { after: 0.6 }); bul("Aprovação de crédito;"); bul("Disponibilidade de produto;"); bul("Políticas comerciais vigentes no momento do faturamento.");
+  y += 3; txt("Em caso de dúvidas, nossa equipe está à disposição para esclarecimentos. Após a aprovação e assinatura desta proposta, daremos sequência imediata ao processo de faturamento e entrega, conforme condições acordadas.", { c: [51, 51, 51] });
+  rodape();
+  return doc;
+}
+
 function propLib(){if(window.html2pdf)return Promise.resolve();if(S._h2p)return S._h2p;S._h2p=new Promise((ok,er)=>{const sc=document.createElement("script");sc.src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js";sc.onload=()=>ok();sc.onerror=()=>{S._h2p=null;er();};document.head.append(sc);});return S._h2p;}
 function propEscopo(css){css=css.replace(/@page\{[^}]*\}/g,"").replace(/@media[^{]*\{([^{}]*\{[^}]*\})*\s*\}/g,"");
   return ".ppdf,.ppdf *{all:revert;box-sizing:border-box}"+css.split("}").map(r=>{const k=r.indexOf("{");if(k<0)return "";const sel=r.slice(0,k).trim(),dec=r.slice(k+1);if(!sel)return "";
