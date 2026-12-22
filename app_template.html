@@ -5320,6 +5320,7 @@ document.addEventListener("click",async ev=>{const b=ev.target.closest&&ev.targe
     if(!(S.msgConv||[]).some(c=>c.id===data)){const c=(S.msgCont||[]).find(x=>x.id===v)||{};S.msgConv=[{id:data,outro:v,nome:c.nome,detalhe:c.detalhe,foto_url:c.foto_url,ult_em:null,ult_txt:"",nao_lidas:0,pode:true},...(S.msgConv||[])];}
     msgAbrirConv(data);return;}
 },true);
+document.addEventListener("input",ev=>{if(ev.target&&ev.target.id==="ng_cli_b"&&S.ng){S.ng.cliB=ev.target.value;const pos=ev.target.selectionStart;render();const i=document.getElementById("ng_cli_b");if(i){i.focus();try{i.setSelectionRange(pos,pos);}catch(e){}}}});
 document.addEventListener("input",ev=>{if(ev.target&&ev.target.id==="msg_q"){S.msgQ=ev.target.value;const pos=ev.target.selectionStart;render();const i=document.getElementById("msg_q");if(i){i.focus();try{i.setSelectionRange(pos,pos);}catch(e){}}}});
 document.addEventListener("keydown",ev=>{if(ev.target&&ev.target.classList&&ev.target.classList.contains("av-msg")&&(ev.key==="Enter"||ev.key===" ")){ev.preventDefault();ev.target.click();return;}if(ev.target&&ev.target.id==="msg_txt"&&ev.key==="Enter"&&!ev.shiftKey&&!ev.isComposing){ev.preventDefault();const f=document.getElementById("f-msg");if(f)f.requestSubmit();}});
 document.addEventListener("submit",async ev=>{const f=ev.target;if(!f||f.id!=="f-msg")return;ev.preventDefault();ev.stopImmediatePropagation();
@@ -5565,6 +5566,26 @@ function ngNovo(){const p=S.profile||{};return {passo:1,tipo_pessoa:"PJ",cliente
 function ngDeNeg(x){const ex=x.cliente_extra||{};return {id:x.id,passo:1,tipo_pessoa:docLimpo(x.cliente_doc).length===11?"PF":"PJ",cliente_doc:docFmt(x.cliente_doc),cliente_nome:x.cliente_nome||"",cliente_uf:x.cliente_uf||"",cliente_cidade:x.cliente_cidade||"",cliente_extra:Object.assign({pais:"Brasil"},ex),
   nome_neg:x.nome_neg||"",qualificacao:x.qualificacao,previsao_fech:x.previsao_fech||"",data_faturamento:x.data_faturamento||"",forma:x.forma||NG_FORMAS[0],cond_pagamento:x.cond_pagamento||"",anotacao:x.anotacao||"",cliente_novo_rc:ex.novo_rc||"",contato:Object.assign({},x.contato||{}),
   itens:(x.itens||[]).map(i=>({pid:i.pid,kg:i.kg,preco:i.pedido!=null?i.pedido:i.preco})),desconto_motivo:x.desconto_motivo||""};}
+/* ---------- Meus clientes: clientes que o RC já cadastrou em negociações do portal, para recompra sem redigitar ---------- */
+function ngMeusClientes(){const G=S.ng||{};const me=S.user&&S.user.id;const M={};
+  (G.lista||[]).filter(x=>x.autor===me&&x.cliente_doc&&x.status!=="Cancelada").forEach(x=>{const d=docLimpo(x.cliente_doc);const q=M[d];
+    if(!q)M[d]={doc:d,neg:x,n:1,ult:x.criado_em||x.atualizado_em||"",vend:x.crm_sit==="V"?1:0};else{q.n++;if(x.crm_sit==="V")q.vend++;const sc=n=>((n.contato||{}).nome?1:0)+((n.cliente_extra||{}).cep?1:0);if(String(x.criado_em||"")>String(q.ult||"")){q.ult=x.criado_em;if(sc(x)>=sc(q.neg))q.neg=x;}else if(sc(x)>sc(q.neg))q.neg=x;}});
+  return Object.values(M).sort((a,b)=>String(b.ult).localeCompare(String(a.ult)));}
+function ngNovoDeCliente(x){const b=ngDeNeg(x);const E=ngNovo();["tipo_pessoa","cliente_doc","cliente_nome","cliente_uf","cliente_cidade","cliente_extra","contato","forma","cond_pagamento"].forEach(k=>E[k]=b[k]);
+  E.cliente_extra=Object.assign({},b.cliente_extra);E.contato=Object.assign({},b.contato);delete E.id;E.passo=1;return E;}
+function ngClienteAbrir(id){const G=S.ng||(S.ng={});const x=(G.lista||[]).find(n=>String(n.id)===String(id));if(!x)return;
+  G.ed=ngNovoDeCliente(x);G.chk=null;G.chkDoc=null;G.erro=null;G.aberta=null;G.vis="portal";if(G.ed.cliente_uf)carregarCidades(G.ed.cliente_uf).then(()=>render());setTimeout(ngChecarDoc,0);}
+function vNgClientes(){const L=ngMeusClientes();const G=S.ng||{};const bq=finNorm(G.cliB||"");
+  const F=L.filter(c=>!bq||finNorm([c.neg.cliente_nome,c.neg.cliente_cidade,c.neg.cliente_uf,c.doc,(c.neg.contato||{}).nome].join(" ")).includes(bq));
+  const dt=d=>d?String(d).slice(0,10).split("-").reverse().join("/"):"—";
+  return cartSeg("clientes")+`<div><h1 class="titulo">Meus clientes</h1><p class="sub">Clientes que você já cadastrou em negociações pelo portal. Para uma recompra, abra uma nova negociação a partir do cliente: CPF ou CNPJ, endereço e contato já vêm preenchidos. Confira se algo mudou antes de enviar.</p></div>
+  ${L.length>6?`<div class="filtros" style="margin:0 0 10px"><input id="ng_cli_b" type="search" placeholder="Buscar por nome, cidade, CPF/CNPJ ou contato" value="${esc(G.cliB||"")}" aria-label="Buscar cliente" style="flex:1;min-width:200px"></div>`:""}
+  ${!L.length?`<div class="vazio">Você ainda não cadastrou nenhum cliente pelo portal. Ao enviar a primeira negociação, o cliente aparece aqui para as próximas compras.</div>`
+   :!F.length?`<div class="vazio">Nenhum cliente encontrado com essa busca.</div>`
+   :`<div class="lista">${F.map(c=>{const x=c.neg;const ct=x.contato||{};return `<div class="linha"><div style="min-width:0"><strong>${esc(x.cliente_nome||"Cliente")}</strong>
+      <span class="meta">${esc([[x.cliente_cidade,x.cliente_uf].filter(Boolean).join("/"),docFmt(c.doc)].filter(Boolean).join(" · "))}</span>
+      <span class="meta">${ct.nome?"Contato: "+esc(ct.nome)+(ct.celular?" · "+esc(ct.celular):"")+" · ":""}${c.n} ${c.n===1?"negociação":"negociações"}${c.vend?" · "+c.vend+(c.vend===1?" vendida":" vendidas"):""} · última em ${dt(c.ult)}</span></div>
+      <div class="acoes"><button class="btn" data-a="ng-cli-nova" data-v="${x.id}">Nova negociação</button><button class="btn sec" data-a="ng-cart-abrir" data-v="${x.id}">Ver a última</button></div></div>`;}).join("")}</div>`}`;}
 function ngSet(path,val){const E=S.ng.ed;const k=path.split(".");let o=E;for(let i=0;i<k.length-1;i++){const kk=/^\d+$/.test(k[i])?+k[i]:k[i];if(o[kk]==null)o[kk]={};o=o[kk];}o[/^\d+$/.test(k[k.length-1])?+k[k.length-1]:k[k.length-1]]=val;ngRascSalvar();}
 function ngProd(pid){return ((S.ng&&S.ng.prods)||[]).find(p=>p.id===pid);}
 function ngCalc(E){const its=(E.itens||[]).map(i=>{const P=ngProd(i.pid);const t=P?ngTab(P.cod,E.data_faturamento):null;const kg=ngNum(i.kg);const pr=ngNum(i.preco)||(t?t.preco:0);
@@ -5582,7 +5603,8 @@ function ngChkHTML(){const c=S.ng.chk;if(!c)return "";if(!c.valido)return `<div 
   return `<div class="${c.abertas_outros?"aviso-est":"nota-admin"}" role="status">${L.map(t=>`<p style="margin:0 0 4px">${t}</p>`).join("")}</div>`;}
 function ngPasso1(E){const ex=E.cliente_extra||{};const pj=E.tipo_pessoa!=="PF";const novo=!(S.ng.chk&&S.ng.chk.crm);const cid=S.cidadesCache[E.cliente_uf];
   const cidSel=Array.isArray(cid)?ngInput("cliente_cidade","Cidade",E.cliente_cidade,{req:1,sel:`<option value="">Escolha</option>${cid.map(c=>`<option ${c===E.cliente_cidade?"selected":""}>${esc(c)}</option>`).join("")}`}):ngInput("cliente_cidade","Cidade",E.cliente_cidade,{req:1,max:60,dica:E.cliente_uf?(cid==="__LOADING__"?"Carregando as cidades…":""):"Escolha a UF primeiro"});
-  return `<div class="ng-seg" role="radiogroup" aria-label="Tipo de pessoa"><button type="button" class="chip" data-a="ng-tp" data-v="PJ" aria-pressed="${pj}">Pessoa Jurídica</button><button type="button" class="chip" data-a="ng-tp" data-v="PF" aria-pressed="${!pj}">Pessoa Física</button></div>
+  const _mc=!E.id&&!E.cliente_doc?ngMeusClientes():[];
+  return `${_mc.length?`<div class="form-card" style="margin:0 0 12px;padding:10px 12px"><label for="ng_cli_sel"><strong>Cliente que você já cadastrou?</strong> Escolha e os dados vêm preenchidos.</label><div class="filtros" style="margin-top:6px"><select id="ng_cli_sel" style="flex:1;min-width:200px"><option value="">Escolha um cliente</option>${_mc.map(c=>`<option value="${c.neg.id}">${esc((c.neg.cliente_nome||"Cliente")+" · "+[c.neg.cliente_cidade,c.neg.cliente_uf].filter(Boolean).join("/"))}</option>`).join("")}</select><button type="button" class="btn sec" data-a="ng-cli-usar">Usar este cliente</button></div></div>`:""}<div class="ng-seg" role="radiogroup" aria-label="Tipo de pessoa"><button type="button" class="chip" data-a="ng-tp" data-v="PJ" aria-pressed="${pj}">Pessoa Jurídica</button><button type="button" class="chip" data-a="ng-tp" data-v="PF" aria-pressed="${!pj}">Pessoa Física</button></div>
     ${ngInput("cliente_doc",pj?"CNPJ":"CPF",E.cliente_doc,{req:1,im:"numeric",masc:pj?"cnpj":"cpf",max:18,ph:pj?"00.000.000/0000-00":"000.000.000-00",dica:"O portal confere os números e avisa se o cliente já existe na Barenbrug."})}
     <div id="ng-chk">${ngChkHTML()}</div>
     ${ngInput("cliente_nome","Nome da empresa ou fazenda",E.cliente_nome,{req:1,max:120})}
@@ -5665,6 +5687,7 @@ function vNegs(modo){const G=S.ng||(S.ng={});
       <section class="bloco"><h2 class="sec">Em aberto (${ab.length})</h2>${ab.length?`<div class="ng-lista">${ab.map(x=>ngCartao(x,true)).join("")}</div>`:`<div class="vazio">Nenhuma análise em aberto.</div>`}</section>
       ${F.length>ab.length?`<section class="bloco"><h2 class="sec">Concluídas</h2><div class="ng-lista">${F.filter(x=>!ab.includes(x)).slice(0,60).map(x=>ngCartao(x,true)).join("")}</div></section>`:""}`;}
   if(!G.ed&&(G.vis||"carteira")==="carteira")return vCarteiraRC();
+  if(!G.ed&&G.vis==="clientes"&&ngPodeEnviar())return vNgClientes();
   const gest=ngGestor();const aba=G.aba||(gest&&dosRCs.length?"rcs":"minhas");
   const decidir=dosRCs.filter(x=>x.status==="Enviado");
   return `${S.leadNeg?`<div class="aviso-est" role="note"><strong>Negociação do lead ${esc(S.leadNeg.nome||"do LeadsBaren")}</strong><p>Ao enviar, a negociação vai para o seu responsável comercial e o lead fica como "${S.leadNeg.st==="Vendido"?"Vendido":"Em negociação"}". <button type="button" class="link" data-a="lead-neg-cancela">Voltar para o lead</button></p></div>`:""}${G.ed?"":cartSeg("portal")}<div><h1 class="titulo">Negociações</h1><p class="sub">${gest?"Negociações enviadas pelos representantes: confira preço, desconto e frete e registre na Barenbrug. O RC acompanha cada etapa por aqui.":"Envie suas negociações para o seu responsável comercial e acompanhe cada etapa: aprovação, registro na Barenbrug, crédito e pedido. A proposta para o cliente sai depois da aprovação."}</p></div>
@@ -5675,7 +5698,7 @@ function vNegs(modo){const G=S.ng||(S.ng={});
     <p class="meta"><button type="button" class="link" data-a="ng-sync">Atualizar as etapas agora</button></p>`}`;}
 /* ===== Carteira de negociações (mini CRM de visão): cada um vê as suas, a partir do CRM e do portal ===== */
 const CART_ST={A:["Em andamento","azul"],V:["Vendida","verde"],port:["Aguardando o responsável","amarelo"],aj:["Devolvida para ajuste","amarelo"],P:["Perdida ou cancelada","cinza"]};
-function cartSeg(at){return `<div class="ng-seg" role="tablist" style="margin:0 0 12px"><button class="chip" role="tab" data-a="ng-cart-vis" data-v="carteira" aria-pressed="${at==="carteira"}">Minha carteira</button><button class="chip" role="tab" data-a="ng-cart-vis" data-v="portal" aria-pressed="${at==="portal"}">Enviar e acompanhar pelo portal</button></div>`;}
+function cartSeg(at){return `<div class="ng-seg" role="tablist" style="margin:0 0 12px"><button class="chip" role="tab" data-a="ng-cart-vis" data-v="carteira" aria-pressed="${at==="carteira"}">Minha carteira</button><button class="chip" role="tab" data-a="ng-cart-vis" data-v="portal" aria-pressed="${at==="portal"}">Enviar e acompanhar pelo portal</button>${ngPodeEnviar()?`<button class="chip" role="tab" data-a="ng-cart-vis" data-v="clientes" aria-pressed="${at==="clientes"}">Meus clientes</button>`:""}</div>`;}
 async function carregarCarteira(){const C=S.cart||(S.cart={});if(C.busy)return;C.busy=true;
   try{const {data,error}=await sb.from("crm_mapa").select("did,dono,resp,rep,nome,st,uf,cidade,kg_h,kg_c,rs,fat,cults,forma,pag,cat").neq("rep","").limit(2000);C.crm=error?[]:(data||[]);C.erro=!!error;}catch(e){C.crm=[];C.erro=true;}
   C.busy=false;render();}
@@ -5887,6 +5910,8 @@ document.addEventListener("change",async ev=>{const t=ev.target;if(!t||!t.datase
 document.addEventListener("click",async ev=>{const b=ev.target.closest&&ev.target.closest("[data-a^='ng-']");if(!b)return;const a=b.dataset.a,v=b.dataset.v;const G=S.ng||(S.ng={});ev.preventDefault();ev.stopPropagation();
   const E=G.ed;const re=()=>{const w=window.scrollY;render();window.scrollTo(0,w);};const topo=()=>{render();const f=document.querySelector(".ng-wiz");if(f)f.scrollIntoView({block:"start"});};
   if(a==="ng-nova"){ngNovoAbrir();topo();return;}
+  if(a==="ng-cli-nova"){ngClienteAbrir(v);topo();return;}
+  if(a==="ng-cli-usar"){const sel=document.getElementById("ng_cli_sel");if(sel&&sel.value){ngClienteAbrir(sel.value);re();}return;}
   if(a==="ng-rasc"){G.ed=ngRascLer()||ngNovo();G.chk=null;G.chkDoc=null;G.erro=null;if(G.ed.cliente_uf)carregarCidades(G.ed.cliente_uf).then(re);topo();setTimeout(ngChecarDoc,0);return;}
   if(a==="ng-fechar"){G.ed=null;G.erro=null;re();return;}
   if(a==="ng-tp"&&E){E.tipo_pessoa=v;E.cliente_doc="";G.chk=null;G.chkDoc=null;ngRascSalvar();re();return;}
