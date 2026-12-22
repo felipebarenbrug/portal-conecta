@@ -3783,7 +3783,11 @@ function vLeadsOut(){
   if(!S.loOk){carregarLeadOut();return `<div class="carregando">Carregando a prospecção…</div>`;}
   const F=S.loF,R=S.loRes||{},rows=S.loRows||[];const adm=ehAdmin();
   const cab=`<div><h1 class="titulo">LeadsBaren · Prospecção</h1><p class="sub">Contatos que procuraram a Barenbrug pela estratégia digital, liberados para você prospectar${R.total?`: ${Number(R.total).toLocaleString("pt-BR")} contatos`:""}. Ligue primeiro para quem pediu atendimento.</p></div>${loComo()}`;
-  if(!adm&&!R.total)return cab+`<section class="bloco"><div class="vazio">A prospecção ainda não foi liberada para você. O Marketing libera por estado e perfil de lead.</div></section>`;
+  if(!adm&&!R.total){
+    if(S.loBloq===undefined){S.loBloq=null;sb.rpc("lo_bloqueio").then(({data})=>{S.loBloq=data||{};render();},()=>{S.loBloq={};render();});}
+    const lb=S.loBloq;
+    if(lb&&lb.provas){const fl=lb.faltam||[];return cab+`<section class="bloco"><h2 class="sec">A Prospecção depende das provas de híbridos</h2><p class="sub" style="margin:0 0 10px">Os contatos para prospectar no seu estado ficam liberados para quem foi aprovado nas provas de Sabiá, Cayana e Carcará da Academia de Híbridos. Assim que você passar nas três, a lista aparece aqui automaticamente.</p>${fl.length?`<p class="meta"><strong>Falta passar na prova de:</strong> ${fl.map(esc).join(", ")}.</p>`:""}<div class="acoes"><button class="btn" data-a="secao" data-v="academia">Ir para a Academia</button></div></section>`;}
+    return cab+`<section class="bloco"><div class="vazio">A prospecção ainda não foi liberada para você. O Marketing libera por estado e perfil de lead.</div></section>`;}
   const sel=(id,ops,v,todos)=>`<select id="${id}" data-lof="${id.slice(3)}"><option value="">${todos}</option>${ops.map(o=>`<option ${v===o?"selected":""}>${esc(o)}</option>`).join("")}</select>`;
   const dia=t=>t?new Date(t).toLocaleDateString("pt-BR"):"";
   const tel=t=>{const d=String(t||"").replace(/\D/g,"");return d?`<a class="link permite-copia" href="https://wa.me/${d.length<=11?"55"+d:d}" target="_blank" rel="noopener">${esc(t)}</a>`:"não informado";};
