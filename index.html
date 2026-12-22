@@ -481,6 +481,12 @@ a.noticia:hover .nt-tit,a.noticia:focus-visible .nt-tit{text-decoration:underlin
 .fila-cont{display:flex;gap:12px;align-items:baseline;background:var(--azul-escuro);color:var(--branco);border-radius:10px;padding:14px 18px}
 .fila-cont strong{font-size:34px;line-height:1}
 .fila-atual,.fila-prox{background:var(--branco);border-radius:10px;padding:16px;display:grid;gap:6px;box-shadow:inset 0 0 0 2px var(--amarelo)}
+.kb{display:flex;gap:12px;overflow-x:auto;padding:4px 2px 12px;align-items:flex-start;-webkit-overflow-scrolling:touch}
+.kb-col{flex:0 0 270px;background:var(--fundo,#f2f4f7);border-radius:10px;padding:10px;display:grid;gap:8px;max-height:75vh;overflow-y:auto}
+.kb-col h3{font-size:14px;margin:0;display:flex;justify-content:space-between;gap:6px}.kb-col .kb-tot{font-size:12px;color:var(--cinza,#5b6670)}
+.kb-card{background:var(--branco,#fff);border-radius:8px;padding:10px;display:grid;gap:4px;box-shadow:0 1px 2px rgba(0,0,0,.08);font-size:13px}
+.kb-card strong{font-size:14px}.kb-card .meta{font-size:12px}.kb-pend{background:rgba(255,219,0,.25);border-radius:6px;padding:4px 6px;font-size:12px}
+.kb-q{display:inline-block;border-radius:10px;padding:1px 8px;font-size:11px;font-weight:700;background:#e8f6fc;color:#00618a}.kb-q.q4,.kb-q.q5{background:#00a8e2;color:#fff}.kb-q.q1,.kb-q.q2{background:#eef0f2;color:#5b6670}
 .fila-atual h2{font-size:22px;margin:0}.fila-prox h3{font-size:18px;margin:0}
 .fila-atual .l1,.fila-prox .l1{display:flex;justify-content:space-between;gap:8px;align-items:center}
 .fila-atual .rot,.fila-prox .rot{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--apagado);font-weight:700}
@@ -2088,7 +2094,7 @@ document.addEventListener("touchend",ev=>{if(_tx==null||!S.tour)return;const dx=
   if(dx<0&&S.tour.i<T.p.length-1)S.tour.i++;else if(dx>0&&S.tour.i>0)S.tour.i--;else return;paintTour();},{passive:true});
 function paintTour(){let tl=document.getElementById("tourlayer");if(!tl){tl=document.createElement("div");tl.id="tourlayer";document.body.appendChild(tl);}tl.innerHTML=vTour();}
 
-const APP_VER="20261222132734";
+const APP_VER="20261222133232";
 async function sessaoConfere(){
   try{const {data}=await sb.auth.getSession();const id=data&&data.session&&data.session.user&&data.session.user.id;
     if(S.user&&id&&id!==S.user.id){aviso("Você entrou com outro usuário neste navegador. Esta aba vai recarregar; nada foi gravado.");setTimeout(()=>location.reload(),2500);return false;}
@@ -5708,20 +5714,51 @@ const CART_ST={lead:["Lead em atendimento","amarelo"],A:["Em andamento","azul"],
 function cartSeg(at){return `<div class="ng-seg" role="tablist" style="margin:0 0 12px"><button class="chip" role="tab" data-a="ng-cart-vis" data-v="carteira" aria-pressed="${at==="carteira"}">Minha carteira</button><button class="chip" role="tab" data-a="ng-cart-vis" data-v="portal" aria-pressed="${at==="portal"}">Enviar e acompanhar pelo portal</button>${ngPodeEnviar()?`<button class="chip" role="tab" data-a="ng-cart-vis" data-v="clientes" aria-pressed="${at==="clientes"}">Meus clientes</button>`:""}</div>`;}
 async function carregarCarteira(){const C=S.cart||(S.cart={});if(C.busy)return;C.busy=true;
   if(temPerfil("RC")&&!S.fila){try{await carregarFila();}catch(_){}}
+  try{await Promise.race([sb.functions.invoke("rc-kanban",{body:{acao:"ler"}}),new Promise(r=>setTimeout(r,9000))]);}catch(_){}
   try{const {data,error}=await sb.from("crm_mapa").select("did,dono,resp,rep,nome,st,uf,cidade,kg_h,kg_c,rs,fat,cults,forma,pag,cat").neq("rep","").limit(2000);C.crm=error?[]:(data||[]);C.erro=!!error;}catch(e){C.crm=[];C.erro=true;}
+  try{const {data}=await sb.from("crm_kanban").select("did,stg,rt,prev");C.kb={};(data||[]).forEach(x=>{C.kb[x.did]=x;});}catch(e){C.kb={};}
+  try{const {data}=await sb.from("rc_atualizacoes").select("*").order("criado_em",{ascending:false}).limit(400);C.atu=data||[];}catch(e){C.atu=[];}
   C.busy=false;render();}
 const cartHib=c=>/sabi|cayana|carcar/i.test(String(c||""));
 function cartLinhas(){const C=S.cart||{},G=S.ng||{};const souRC=temPerfil("RC")&&!ngGestor(),meu=S.profile&&S.profile.rc_crm;
   /* o RC vê só as dele; no "ver como" do responsável comercial, filtra pela pessoa que está sendo vista */
   const crm=(C.crm||[]).filter(x=>!souRC||!meu||repCanon(x.rep)===repCanon(meu)),ids=new Set(crm.map(x=>x.did));
   const oidDt=d=>{const t=parseInt(String(d||"").slice(0,8),16);return t>1e9?new Date(t*1000).toISOString():"";};
-  const L=crm.map(x=>({fonte:"crm",cri:oidDt(x.did),id:x.did,rc:x.rep,resp:x.resp||x.dono,cliente:x.nome,local:[x.cidade,x.uf].filter(Boolean).join("/"),cults:Object.entries(x.cults||{}).filter(([,k])=>+k>0),rs:+x.rs||0,kg:(+x.kg_h||0)+(+x.kg_c||0),kgH:+x.kg_h||0,kgC:+x.kg_c||0,st:x.st==="V"?"V":"A",fat:x.fat,forma:x.forma||x.cat||"",portal:(G.lista||[]).some(n=>n.crm_deal_id===x.did)}));
+  const L=crm.map(x=>({fonte:"crm",stg:((C.kb||{})[x.did]||{}).stg||null,rt:((C.kb||{})[x.did]||{}).rt||null,cri:oidDt(x.did),id:x.did,rc:x.rep,resp:x.resp||x.dono,cliente:x.nome,local:[x.cidade,x.uf].filter(Boolean).join("/"),cults:Object.entries(x.cults||{}).filter(([,k])=>+k>0),rs:+x.rs||0,kg:(+x.kg_h||0)+(+x.kg_c||0),kgH:+x.kg_h||0,kgC:+x.kg_c||0,st:x.st==="V"?"V":"A",fat:x.fat,forma:x.forma||x.cat||"",portal:(G.lista||[]).some(n=>n.crm_deal_id===x.did)}));
   (G.lista||[]).filter(n=>!(n.crm_deal_id&&ids.has(n.crm_deal_id))&&(!souRC||n.autor===(S.profile&&S.profile.id))).forEach(n=>{const it=Array.isArray(n.itens)?n.itens:[];const cu={};it.forEach(i=>{const P=ngProd(i.pid);const nm=P?(P.com||P.nome):(i.nome||"Produto");cu[nm]=(cu[nm]||0)+(+i.kg||0);});
     const st=n.status==="Cancelada"||n.crm_sit==="P"?"P":n.crm_sit==="V"?"V":n.status==="Devolvido"?"aj":n.status==="No CRM"?"A":"port";
-    L.push({fonte:"portal",cri:n.criado_em||"",id:n.id,rc:n.rc_nome,resp:n.comercial,cliente:n.cliente_nome||n.nome_neg,local:[n.cliente_cidade,n.cliente_uf].filter(Boolean).join("/"),cults:Object.entries(cu),rs:+n.valor_total||it.reduce((t,i)=>t+ngEfetivo(n,i)*(+i.kg||0),0),kg:it.reduce((t,i)=>t+(+i.kg||0),0),kgH:Object.entries(cu).filter(([c])=>cartHib(c)).reduce((t,[,k])=>t+k,0),kgC:Object.entries(cu).filter(([c])=>!cartHib(c)).reduce((t,[,k])=>t+k,0),st,fat:n.data_faturamento,forma:n.forma||"",portal:true});});
+    L.push({fonte:"portal",stg:KB_ETAPAS.find(e=>e[1]===n.crm_etapa||(n.crm_etapa&&e[1].startsWith(String(n.crm_etapa).slice(0,12))))?.[0]||null,rt:n.qualificacao||null,cri:n.criado_em||"",id:n.id,rc:n.rc_nome,resp:n.comercial,cliente:n.cliente_nome||n.nome_neg,local:[n.cliente_cidade,n.cliente_uf].filter(Boolean).join("/"),cults:Object.entries(cu),rs:+n.valor_total||it.reduce((t,i)=>t+ngEfetivo(n,i)*(+i.kg||0),0),kg:it.reduce((t,i)=>t+(+i.kg||0),0),kgH:Object.entries(cu).filter(([c])=>cartHib(c)).reduce((t,[,k])=>t+k,0),kgC:Object.entries(cu).filter(([c])=>!cartHib(c)).reduce((t,[,k])=>t+k,0),st,fat:n.data_faturamento,forma:n.forma||"",portal:true});});
   const fa=S.fila&&S.fila.atual;if(fa&&fa.mql_rc&&souRC)L.push({fonte:"lead",cri:fa.pego_em||fa.entrou_em||"",id:"lead-"+fa.id,rc:S.profile.nome||"",resp:fa.rc_dono||"",cliente:fa.nome||"Produtor",local:[fa.cidade,fa.uf].filter(Boolean).join("/"),cults:[],rs:0,kg:0,kgH:0,kgC:0,st:"lead",fat:null,forma:[fa.cultura?"Interesse: "+fa.cultura:"",fa.etapa_rc||"Aguardando o 1º contato"].filter(Boolean).join(" · "),portal:false});
   return L;}
 function cartVol(h,c){const f=v=>v>=1000?(v/1000).toLocaleString("pt-BR",{maximumFractionDigits:1})+" t":Math.round(v).toLocaleString("pt-BR")+" kg";return `<div class="cart-vol"><span><b>${f(h)}</b> híbridos</span><span><b>${f(c)}</b> convencionais</span></div>`;}
+const KB_ETAPAS=[["61eea2f980f7d4001007111c","Forecast"],["61eea2f980f7d4001007111d","Prospecção"],["61eea2f980f7d4001007111e","Qualificação"],["61eea2fa80f7d4001007111f","Influenciadores & Proposta de Valor"],["61eea2fa80f7d40010071120","Negociação e Fechamento"],["680fb93dd9499c0023b70617","Cadastro de novo cliente"],["680fb98fb37343001453834e","Análise de Crédito"]];
+const KB_QUAL={1:["Muito Frio",.05],2:["Frio",.15],3:["Neutro",.35],4:["Quente",.70],5:["Muito Quente",.90]};
+function kbCol(x){if(x.st==="lead")return "lead";if(x.st==="port"||x.st==="aj")return "port";if(x.st==="V")return "V";if(x.st==="P")return null;return KB_ETAPAS.some(e=>e[0]===x.stg)?x.stg:"sem";}
+function kbPend(x){const C=S.cart||{};return (C.atu||[]).filter(a=>!a.feito_em&&((x.fonte==="crm"&&a.did===x.id)||(x.fonte==="portal"&&a.neg_id===x.id)));}
+function vKanban(L,souRC){const C=S.cart||{};const fk=v=>v>=1000?(v/1000).toLocaleString("pt-BR",{maximumFractionDigits:1})+" t":Math.round(v).toLocaleString("pt-BR")+" kg";
+  const cols=[["lead","Lead em atendimento"],["port","Aguardando o responsável"],...KB_ETAPAS,["sem","Etapa ainda não lida"],["V","Vendidas"]];
+  const pond=x=>x.st==="V"?x.rs:x.rs*((KB_QUAL[x.rt]||[0,0])[1]);
+  const ab=L.filter(x=>x.st!=="V"&&x.st!=="P"&&x.st!=="lead");
+  const card=x=>{const q=KB_QUAL[x.rt];const pe=kbPend(x);const k=x.fonte+":"+x.id;const ed=C.ed===k;
+    return `<div class="kb-card"><strong>${esc(x.cliente||"—")}</strong><span class="meta">${esc(x.local||"")}${!souRC&&x.rc?" · RC "+esc(x.rc):""}</span>
+      ${x.cults.length?`<span class="meta">${x.cults.map(([c,kg])=>esc(c)+(kg?" "+(+kg).toLocaleString("pt-BR")+" kg":"")).join(" · ")}</span>`:x.forma?`<span class="meta">${esc(x.forma)}</span>`:""}
+      <span>${x.rs?"<strong>"+fmtK0(x.rs)+"</strong>":""}${q&&x.st!=="V"?` <span class="kb-q q${x.rt}">${q[0]} · ${Math.round(q[1]*100)}%</span>`:""}</span>
+      <span class="meta">${x.resp?"Responsável: "+esc(x.resp):""}${x.fat?" · fatura "+ngDt(x.fat):""}</span>
+      ${pe.length?`<div class="kb-pend">${pe.length===1?"1 atualização sua":pe.length+" atualizações"} aguardando ${esc(x.resp||"o responsável")} lançar no CRM${souRC?"":`: “${esc(pe[0].texto.slice(0,120))}” <button class="link" data-a="ng-kb-feito" data-v="${pe[0].id}">Atualizei no CRM</button>`}</div>`:""}
+      ${souRC&&x.st!=="V"&&x.st!=="lead"&&x.st!=="P"?(ed?kbForm(x,k):`<button class="link" data-a="ng-kb-ed" data-v="${esc(k)}" style="justify-self:start">Atualizar negociação</button>`):""}
+      ${x.fonte==="portal"?`<button class="link" data-a="ng-cart-abrir" data-v="${x.id}" style="justify-self:start">abrir o que foi enviado</button>`:""}</div>`;};
+  const pendTodas=(C.atu||[]).filter(a=>!a.feito_em);
+  return `${!souRC&&pendTodas.length?`<section class="bloco"><h2 class="sec">Atualizações dos RCs para lançar no CRM (${pendTodas.length})</h2><p class="meta" style="margin:0 0 8px">O RC atualiza aqui, a anotação já está na negociação do CRM e o responsável atualiza etapa, qualificação e data no CRM. Depois, marque como feito.</p><div class="lista">${pendTodas.slice(0,30).map(a=>`<div class="neg"><div class="l1"><span><strong>${esc(a.cliente||"Negociação")}</strong> · ${esc(a.autor_nome||"")}</span><span class="meta">${fmtDataHora(a.criado_em)}</span></div><span class="meta">${[a.etapa?"Etapa sugerida: "+esc(a.etapa):"",a.rt?"Qualificação: "+esc(KB_QUAL[a.rt][0]):"",a.prev?"Previsão: "+ngDt(a.prev):"",a.resp?"Responsável: "+esc(a.resp):""].filter(Boolean).join(" · ")}</span><span>${esc(a.texto)}</span>${a.did?`<a class="link" href="https://crm.rdstation.com/app/deals/${esc(a.did)}" target="_blank" rel="noopener">abrir no CRM</a> · `:""}<button class="link" data-a="ng-kb-feito" data-v="${a.id}">Atualizei no CRM</button></div>`).join("")}</div></section>`:""}
+  <div class="metrics"><div class="metric"><span>Em aberto ponderado</span><strong>${fmtK0(ab.reduce((t,x)=>t+pond(x),0))}</strong><span class="meta">pela qualificação · ${ab.length} negociações</span></div></div>
+  <p class="meta" style="margin:0 0 8px">${souRC?"Para mudar etapa, qualificação ou data, use <strong>Atualizar negociação</strong>: o seu responsável recebe o aviso e atualiza o CRM.":"Qualificação do CRM: Muito Frio 5%, Frio 15%, Neutro 35%, Quente 70%, Muito Quente 90%."}</p>
+  <div class="kb">${cols.map(([k,t])=>{const cs=L.filter(x=>kbCol(x)===k);if(!cs.length&&(k==="lead"||k==="sem"||k==="port"))return "";const tot=cs.reduce((a,x)=>a+x.rs,0),pd=cs.reduce((a,x)=>a+pond(x),0),kg=cs.reduce((a,x)=>a+x.kg,0);const most=k==="V"?cs.slice(0,15):cs;
+    return `<div class="kb-col"><h3><span>${esc(t)}</span><span>${cs.length}</span></h3><span class="kb-tot">${fmtK0(tot)} · ${fk(kg)}${k!=="V"&&k!=="lead"?" · ponderado "+fmtK0(pd):""}</span>${most.map(card).join("")}${cs.length>most.length?`<span class="meta">e mais ${cs.length-most.length} vendidas (veja na lista)</span>`:""}</div>`;}).join("")}</div>`;}
+function kbForm(x,k){return `<form class="form-card" id="f-kb-atu" data-k="${esc(k)}" style="margin:4px 0 0;padding:10px">
+  <div><label for="kb_et">Etapa sugerida</label><select id="kb_et"><option value="">Sem mudança</option>${KB_ETAPAS.map(e=>`<option ${e[0]===x.stg?"":""}>${esc(e[1])}</option>`).join("")}</select></div>
+  <div><label for="kb_q">Qualificação</label><select id="kb_q"><option value="">Sem mudança</option>${[1,2,3,4,5].map(n=>`<option value="${n}" ${x.rt===n?"selected":""}>${KB_QUAL[n][0]} (${Math.round(KB_QUAL[n][1]*100)}%)</option>`).join("")}</select></div>
+  <div><label for="kb_pv">Previsão de faturamento</label><input type="date" id="kb_pv" value="${esc(x.fat||"")}"></div>
+  <div><label for="kb_tx">O que aconteceu *</label><textarea id="kb_tx" required minlength="5" placeholder="Ex.: visitei o cliente, confirmou 500 kg de Cayana para janeiro."></textarea></div>
+  <div class="acoes"><button class="btn" type="submit">Enviar ao responsável</button><button class="btn sec" type="button" data-a="ng-kb-ed" data-v="">Cancelar</button></div></form>`;}
 function vCarteiraRC(){const G=S.ng||(S.ng={}),C=S.cart||(S.cart={});
   if(C.crm===undefined){if(!C.busy)carregarCarteira();return cartSeg("carteira")+`<div class="carregando">Carregando a sua carteira…</div>`;}
   const souRC=temPerfil("RC")&&!ngGestor();
@@ -5747,7 +5784,8 @@ function vCarteiraRC(){const G=S.ng||(S.ng={}),C=S.cart||(S.cart={});
     <div class="metric" style="box-shadow:inset 0 0 0 2px var(--amarelo,#ffdb00)"><span>Vendidas</span><strong>${fmtK0(sm(grp.Vendidas))}</strong><span class="meta">${n(grp.Vendidas)} negociações · ${fk(kg(grp.Vendidas))}</span>${cartVol(kH(grp.Vendidas),kC(grp.Vendidas))}</div>
     <div class="metric"><span>Clientes</span><strong>${new Set(base.map(x=>finNorm(x.cliente))).size}</strong><span class="meta">na carteira</span></div>
   </div>
-  <div class="filtros" role="group" aria-label="Status">${Object.keys(grp).map(k=>`<button class="chip" data-a="ng-cart-f" data-v="${k}" aria-pressed="${k===fs}">${k}${k!=="Todas"&&n(grp[k])?" · "+n(grp[k]):""}</button>`).join("")}</div>
+  <div class="filtros" role="group" aria-label="Visualização"><button class="chip" data-a="ng-kb-modo" data-v="kanban" aria-pressed="${(C.modo||"kanban")==="kanban"}">Kanban</button><button class="chip" data-a="ng-kb-modo" data-v="lista" aria-pressed="${C.modo==="lista"}">Lista</button></div>
+  ${(C.modo||"kanban")==="kanban"?vKanban(base.filter(PER[per]||PER.todas),souRC):`<div class="filtros" role="group" aria-label="Status">${Object.keys(grp).map(k=>`<button class="chip" data-a="ng-cart-f" data-v="${k}" aria-pressed="${k===fs}">${k}${k!=="Todas"&&n(grp[k])?" · "+n(grp[k]):""}</button>`).join("")}</div>
   <div class="mk-barra"><input type="search" id="cart_b" placeholder="Buscar cliente ou cidade" value="${esc(C.b||"")}" aria-label="Buscar">
     <select id="cart_cu" aria-label="Cultivar">${["Todos",...cus].map(t=>`<option ${t===fc?"selected":""}>${esc(t)}</option>`).join("")}</select>
     ${vRC?`<select id="cart_rc" aria-label="Representante">${["Todos",...rcs].map(t=>`<option ${t===fr?"selected":""}>${esc(t)}</option>`).join("")}</select>`:""}</div>
@@ -5756,7 +5794,7 @@ function vCarteiraRC(){const G=S.ng||(S.ng={}),C=S.cart||(S.cart={});
   ${L.length?`<div class="tab"><table class="fin-t cart-t"><thead><tr><th>Cliente</th>${vRC||!souRC?"<th>RC</th>":""}<th>Cultivares</th><th class="val">Valor</th><th>Status</th><th>Inserida em</th><th>Faturamento</th></tr></thead><tbody>
   ${L.slice(0,500).map(x=>`<tr${dias(x)<=2?' style="background:rgba(255,219,0,.12)"':""}><td><strong>${esc(x.cliente||"—")}</strong>${x.local?`<br><span class="meta">${esc(x.local)}</span>`:""}${x.forma?`<br><span class="meta">${esc(x.forma)}</span>`:""}</td>${vRC||!souRC?`<td>${esc(x.rc||"—")}${x.resp?`<br><span class="meta">${esc(x.resp)}</span>`:""}</td>`:""}<td>${x.cults.map(([c,k])=>`${esc(c)} <span class="meta">${(+k).toLocaleString("pt-BR")} kg</span>`).join("<br>")||"—"}</td><td class="val"><strong>${fmtK0(x.rs)}</strong></td><td>${stTag(CART_ST[x.st][0],CART_ST[x.st][1])}${x.portal?`<br><span class="meta">${x.fonte==="portal"?`<button class="link" data-a="ng-cart-abrir" data-v="${x.id}">enviada pelo portal · abrir</button>`:"enviada pelo portal"}</span>`:""}</td><td>${criTxt(x)}</td><td>${x.fat?ngDt(x.fat):"—"}</td></tr>`).join("")}
   <tr style="font-weight:700"><td>Total (${L.length})</td>${vRC||!souRC?"<td></td>":""}<td>${fk(L.reduce((t,x)=>t+x.kg,0))}<br><span class="meta">híbridos ${fk(L.reduce((t,x)=>t+(x.kgH||0),0))} · convencionais ${fk(L.reduce((t,x)=>t+(x.kgC||0),0))}</span></td><td class="val">${fmtK0(L.reduce((t,x)=>t+x.rs,0))}</td><td></td><td></td><td></td></tr></tbody></table></div>`:`<div class="vazio">${T.length?"Nenhuma negociação com esses filtros.":"Ainda não há negociações com você como representante nesta safra."}</div>`}
-  <p class="precos-nota">Em andamento e Vendidas vêm do CRM da Barenbrug (safra 26/27, com você no campo Representante). Aguardando o responsável são as negociações enviadas pelo portal que ainda não foram registradas no CRM. Perdidas aparecem quando a negociação foi enviada pelo portal. Valores dos pedidos, sem frete.</p>`;}
+  `}<p class="precos-nota">Em andamento e Vendidas vêm do CRM da Barenbrug (safra 26/27, com você no campo Representante). Aguardando o responsável são as negociações enviadas pelo portal que ainda não foram registradas no CRM. Perdidas aparecem quando a negociação foi enviada pelo portal. Valores dos pedidos, sem frete.</p>`;}
 /* mapa do fluxo: só administradores e comercial (o RC não vê) */
 function ngMapaHTML(){const B=(cls,n,t,quem,itens,av)=>`<div class="ng-mp ${cls}"><span class="quem">${n} · ${quem}</span><h4>${t}</h4><ul>${itens.map(i=>`<li>${i}</li>`).join("")}</ul>${av?`<span class="av">Aviso: ${av}</span>`:""}</div>`;
   return `<details class="ng-det" style="margin:0 0 12px"><summary>Mapa do fluxo da negociação (o que acontece em cada etapa)</summary>
@@ -5944,6 +5982,9 @@ document.addEventListener("click",async ev=>{const b=ev.target.closest&&ev.targe
   if(a==="ng-aba"){G.aba=v;re();return;}
   if(a==="ng-cart-vis"){G.vis=v;if(v==="carteira")S.cart=undefined;re();return;}
   if(a==="ng-cart-f"){(S.cart||(S.cart={})).f=v;re();return;}
+  if(a==="ng-kb-modo"){(S.cart||(S.cart={})).modo=v;re();return;}
+  if(a==="ng-kb-ed"){(S.cart||(S.cart={})).ed=v||null;re();return;}
+  if(a==="ng-kb-feito"){const C=S.cart||{};b.disabled=true;const {error}=await sb.rpc("rc_atu_feito",{p_id:+v});if(error){b.disabled=false;aviso("Não foi possível marcar.");return;}(C.atu||[]).forEach(x=>{if(x.id===+v)x.feito_em=new Date().toISOString();});re();aviso("Marcado como atualizado no CRM.");return;}
   if(a==="ng-cart-per"){(S.cart||(S.cart={})).per=v;re();return;}
   if(a==="ng-cart-nova"){G.vis="portal";ngNovoAbrir();topo();return;}
   if(a==="ng-cart-abrir"){G.vis="portal";G.aberta=+v||v;G.ed=null;render();window.scrollTo(0,0);return;}
@@ -18164,6 +18205,13 @@ document.addEventListener("submit",async ev=>{
       const r=(S.loRows||[]).find(x=>x.id===id);if(r){Object.assign(r,{status:"Virou negociação",atendido_por:S.profile.nome||"",atendido_em:new Date().toISOString(),meu:true,crm_deal_id:data.deal_id,crm_deal_em:new Date().toISOString(),crm_deal_por:S.profile.nome||""});}
       S.loNeg=null;render();loCarregaNotas(id);aviso("Negociação criada no CRM, etapa Prospecção, em nome de "+(data.dono||"você")+".");}
     catch(e){N.fase="pronto";aviso("Não foi possível criar a negociação no CRM.");render();}return;}
+  if(f.id==="f-kb-atu"){const C=S.cart||{};const [fo,id]=String(f.dataset.k||"").split(":");const tx=f.querySelector("#kb_tx").value.trim();if(tx.length<5){aviso("Conte o que aconteceu.");return;}
+    const body={acao:"atualizar",etapa:f.querySelector("#kb_et").value,rt:+f.querySelector("#kb_q").value||null,prev:f.querySelector("#kb_pv").value||null,texto:tx};if(fo==="crm")body.did=id;else body.neg_id=+id;
+    const btn=f.querySelector("button[type=submit]");btn.disabled=true;
+    const r=await sb.functions.invoke("rc-kanban",{body});
+    if(r.error){btn.disabled=false;let m="Não foi possível enviar. Tente de novo.";try{const bd=await r.error.context.json();if(bd&&/nao e sua/.test(bd.error||""))m="Esta negociação não está no seu nome no CRM.";}catch(_){}aviso(m);return;}
+    C.atu=C.atu||[];C.atu.unshift({id:r.data.id,did:fo==="crm"?id:null,neg_id:fo==="portal"?+id:null,texto:tx,etapa:body.etapa||null,rt:body.rt,prev:body.prev,resp:r.data.resp,criado_em:new Date().toISOString(),feito_em:null,autor_nome:S.profile.nome});C.ed=null;
+    const w=window.scrollY;render();window.scrollTo(0,w);aviso("Enviado. "+(r.data.resp?r.data.resp+" recebeu o aviso":"O responsável recebeu o aviso")+" e atualiza o CRM.");return;}
   if(f.id==="f-fila-and"||f.id==="f-fila-mqlneg"){const at=S.fila&&S.fila.atual;if(!at)return;const neg=f.id==="f-fila-mqlneg";
     const et=neg?"":f.querySelector("#fa_et").value,obs=f.querySelector(neg?"#fn_obs":"#fa_obs").value.trim();
     if(!neg&&!et){aviso("Escolha o que aconteceu.");return;}if(neg&&obs.length<5){aviso("Conte o que foi combinado.");return;}
