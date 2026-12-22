@@ -2088,7 +2088,7 @@ document.addEventListener("touchend",ev=>{if(_tx==null||!S.tour)return;const dx=
   if(dx<0&&S.tour.i<T.p.length-1)S.tour.i++;else if(dx>0&&S.tour.i>0)S.tour.i--;else return;paintTour();},{passive:true});
 function paintTour(){let tl=document.getElementById("tourlayer");if(!tl){tl=document.createElement("div");tl.id="tourlayer";document.body.appendChild(tl);}tl.innerHTML=vTour();}
 
-const APP_VER="20261222112137";
+const APP_VER="20261222132336";
 async function sessaoConfere(){
   try{const {data}=await sb.auth.getSession();const id=data&&data.session&&data.session.user&&data.session.user.id;
     if(S.user&&id&&id!==S.user.id){aviso("Você entrou com outro usuário neste navegador. Esta aba vai recarregar; nada foi gravado.");setTimeout(()=>location.reload(),2500);return false;}
@@ -5704,9 +5704,10 @@ function vNegs(modo){const G=S.ng||(S.ng={});
       :`<section class="bloco"><h2 class="sec">Minhas negociações</h2>${ngKanban(minhas,false)}</section>`}
     <p class="meta"><button type="button" class="link" data-a="ng-sync">Atualizar as etapas agora</button></p>`}`;}
 /* ===== Carteira de negociações (mini CRM de visão): cada um vê as suas, a partir do CRM e do portal ===== */
-const CART_ST={A:["Em andamento","azul"],V:["Vendida","verde"],port:["Aguardando o responsável","amarelo"],aj:["Devolvida para ajuste","amarelo"],P:["Perdida ou cancelada","cinza"]};
+const CART_ST={lead:["Lead em atendimento","amarelo"],A:["Em andamento","azul"],V:["Vendida","verde"],port:["Aguardando o responsável","amarelo"],aj:["Devolvida para ajuste","amarelo"],P:["Perdida ou cancelada","cinza"]};
 function cartSeg(at){return `<div class="ng-seg" role="tablist" style="margin:0 0 12px"><button class="chip" role="tab" data-a="ng-cart-vis" data-v="carteira" aria-pressed="${at==="carteira"}">Minha carteira</button><button class="chip" role="tab" data-a="ng-cart-vis" data-v="portal" aria-pressed="${at==="portal"}">Enviar e acompanhar pelo portal</button>${ngPodeEnviar()?`<button class="chip" role="tab" data-a="ng-cart-vis" data-v="clientes" aria-pressed="${at==="clientes"}">Meus clientes</button>`:""}</div>`;}
 async function carregarCarteira(){const C=S.cart||(S.cart={});if(C.busy)return;C.busy=true;
+  if(temPerfil("RC")&&!S.fila){try{await carregarFila();}catch(_){}}
   try{const {data,error}=await sb.from("crm_mapa").select("did,dono,resp,rep,nome,st,uf,cidade,kg_h,kg_c,rs,fat,cults,forma,pag,cat").neq("rep","").limit(2000);C.crm=error?[]:(data||[]);C.erro=!!error;}catch(e){C.crm=[];C.erro=true;}
   C.busy=false;render();}
 const cartHib=c=>/sabi|cayana|carcar/i.test(String(c||""));
@@ -5718,6 +5719,7 @@ function cartLinhas(){const C=S.cart||{},G=S.ng||{};const souRC=temPerfil("RC")&
   (G.lista||[]).filter(n=>!(n.crm_deal_id&&ids.has(n.crm_deal_id))&&(!souRC||n.autor===(S.profile&&S.profile.id))).forEach(n=>{const it=Array.isArray(n.itens)?n.itens:[];const cu={};it.forEach(i=>{const P=ngProd(i.pid);const nm=P?(P.com||P.nome):(i.nome||"Produto");cu[nm]=(cu[nm]||0)+(+i.kg||0);});
     const st=n.status==="Cancelada"||n.crm_sit==="P"?"P":n.crm_sit==="V"?"V":n.status==="Devolvido"?"aj":n.status==="No CRM"?"A":"port";
     L.push({fonte:"portal",cri:n.criado_em||"",id:n.id,rc:n.rc_nome,resp:n.comercial,cliente:n.cliente_nome||n.nome_neg,local:[n.cliente_cidade,n.cliente_uf].filter(Boolean).join("/"),cults:Object.entries(cu),rs:+n.valor_total||it.reduce((t,i)=>t+ngEfetivo(n,i)*(+i.kg||0),0),kg:it.reduce((t,i)=>t+(+i.kg||0),0),kgH:Object.entries(cu).filter(([c])=>cartHib(c)).reduce((t,[,k])=>t+k,0),kgC:Object.entries(cu).filter(([c])=>!cartHib(c)).reduce((t,[,k])=>t+k,0),st,fat:n.data_faturamento,forma:n.forma||"",portal:true});});
+  const fa=S.fila&&S.fila.atual;if(fa&&fa.mql_rc&&souRC)L.push({fonte:"lead",cri:fa.pego_em||fa.entrou_em||"",id:"lead-"+fa.id,rc:S.profile.nome||"",resp:fa.rc_dono||"",cliente:fa.nome||"Produtor",local:[fa.cidade,fa.uf].filter(Boolean).join("/"),cults:[],rs:0,kg:0,kgH:0,kgC:0,st:"lead",fat:null,forma:[fa.cultura?"Interesse: "+fa.cultura:"",fa.etapa_rc||"Aguardando o 1º contato"].filter(Boolean).join(" · "),portal:false});
   return L;}
 function cartVol(h,c){const f=v=>v>=1000?(v/1000).toLocaleString("pt-BR",{maximumFractionDigits:1})+" t":Math.round(v).toLocaleString("pt-BR")+" kg";return `<div class="cart-vol"><span><b>${f(h)}</b> híbridos</span><span><b>${f(c)}</b> convencionais</span></div>`;}
 function vCarteiraRC(){const G=S.ng||(S.ng={}),C=S.cart||(S.cart={});
@@ -5726,7 +5728,7 @@ function vCarteiraRC(){const G=S.ng||(S.ng={}),C=S.cart||(S.cart={});
   if(souRC&&!(S.profile&&S.profile.rc_crm))return cartSeg("carteira")+`<div><h1 class="titulo">Minha carteira</h1></div><section class="bloco"><p class="sub" style="margin:0">Seu acesso ainda não está vinculado ao seu cadastro de representante no CRM. Peça ao Marketing para fazer o vínculo e as suas negociações aparecem aqui.</p></section>`;
   const T=cartLinhas(),fs=C.f||"Todas",fr=C.rc||"Todos",fc=C.cu||"Todos",bq=finNorm(C.b||"");
   const rcs=[...new Set(T.map(x=>x.rc).filter(Boolean))].sort();const cus=[...new Set(T.flatMap(x=>x.cults.map(c=>c[0])))].sort();
-  const grp={Todas:()=>true,"Em andamento":x=>x.st==="A","Aguardando o responsável":x=>x.st==="port"||x.st==="aj",Vendidas:x=>x.st==="V","Perdidas ou canceladas":x=>x.st==="P"};
+  const grp={Todas:()=>true,"Em andamento":x=>x.st==="A"||x.st==="lead","Aguardando o responsável":x=>x.st==="port"||x.st==="aj",Vendidas:x=>x.st==="V","Perdidas ou canceladas":x=>x.st==="P"};
   const base=T.filter(x=>(fr==="Todos"||x.rc===fr)&&(fc==="Todos"||x.cults.some(c=>c[0]===fc))&&(!bq||finNorm([x.cliente,x.local,x.rc,x.resp].join(" ")).includes(bq)));
   const ord=C.ord||"rec",per=C.per||"todas",agora=Date.now(),dias=x=>x.cri?(agora-new Date(x.cri).getTime())/864e5:1e9;
   const ORD={rec:(a,b)=>String(b.cri||"").localeCompare(String(a.cri||"")),fat:(a,b)=>String(b.fat||"").localeCompare(String(a.fat||"")),st:(a,b)=>({port:0,aj:0,A:1,V:2,P:3}[a.st]-{port:0,aj:0,A:1,V:2,P:3}[b.st])||String(b.cri||"").localeCompare(String(a.cri||"")),val:(a,b)=>b.rs-a.rs};
@@ -8748,7 +8750,7 @@ function subnavRC(){
   if(ehAdmin()||temPerfil("Comercial Barenbrug")||temPerfil("Marketing"))ger.push(["rc-cobertura","Cobertura dos RCs"]);
   if(veRcEventos())ger.push(["rc-eventos","Eventos dos RCs"]);
   const G=[["O programa",[["rc-apresentacao","Apresentação"],["rc-tutorial","Tutorial do portal"],["rc-curso","Curso de integração"],["rc-faq","Perguntas frequentes"]]],
-    ["Vender",[["rc-pedido","Negociações"],["rc-calc","Calculadora"]]],
+    ["Negociações",[["rc-pedido","Minhas Negociações"],["rc-calc","Calculadora"]]],
     ["Desempenho",des],
     ["Gestão dos RCs",rcExterno()?[]:ger],
     ["Sua opinião",cnVeAba("conecta_rc")?[["rc-nps","Avaliar o programa"]]:[]]];
@@ -11964,7 +11966,8 @@ function vIntConcorrentes(){
 const FILA_MOTIVOS=["Não consegui contato","Número errado ou inexistente","Sem interesse no momento","Já comprou de outro fornecedor","Preço","Fora da minha região","Outro"];
 async function carregarFila(){
   if(S.filaBusy)return new Promise(()=>{});S.filaBusy=true;
-  try{const {data,error}=await sb.rpc("rc_fila");
+  try{try{await Promise.race([sb.functions.invoke("mql-fila",{body:{acao:"sync"}}),new Promise(r=>setTimeout(r,8000))]);}catch(_){}
+    const {data,error}=await sb.rpc("rc_fila");
     if(error){S.fila={erro:true,falta:RANK_FALTA(error)};}
     else if(data&&typeof data==="object"&&"na_fila" in data)S.fila=data;else S.fila={erro:true,falta:true};
   }catch(e){S.fila={erro:true};}
@@ -11975,38 +11978,52 @@ function vLeadsRC(){
   const F=S.fila;
   if(!F){carregarFila().then(render);return `<div class="carregando">Carregando a sua fila…</div>`;}
   if(F.erro)return `<div><h1 class="titulo">LeadsBaren · Sua fila</h1></div><section class="bloco"><div class="vazio">${F.falta?"A fila de leads para RCs abre em breve.":"Não foi possível carregar a fila agora. Tente de novo em instantes."}</div></section>`;
+  if(F.apto===false){const fl=(F.faltam||[]);return `<div><h1 class="titulo">LeadsBaren · Sua fila</h1></div><section class="bloco"><h2 class="sec">Libere os leads da Barenbrug</h2><p class="sub" style="margin:0 0 10px">Os produtores que pedem atendimento à Barenbrug no seu estado ficam abertos para os representantes que concluíram a Academia de Híbridos. Quem pegar primeiro atende.</p>${fl.length?`<p class="meta"><strong>Falta passar na prova de:</strong> ${fl.map(esc).join(", ")}.</p>`:""}<div class="acoes"><button class="btn" data-a="secao" data-v="academia">Ir para a Academia</button></div></section>`;}
   const a=F.atual,p=F.proximo,n=Number(F.na_fila)||0,ufs=(F.ufs||[]).join(", ");
+  const resta=t=>{const m=Math.round((new Date(t).getTime()-Date.now())/6e4);if(m<=0)return "prazo vencido";const h=Math.floor(m/60),mm=m%60;return "faltam "+(h?h+" h ":"")+(h<10&&mm?mm+" min":"").trim();};
   const tel=t=>{const d=String(t||"").replace(/\D/g,"");return d?`<a class="link permite-copia" href="https://wa.me/${d.length<=11?"55"+d:d}" target="_blank" rel="noopener">${esc(t)}</a>`:"não informado";};
   let atual="";
   if(a){
     const ct=(S.leadVistos||{})[a.id];const h=a.prazo?Math.round((new Date(a.prazo).getTime()-Date.now())/36e5):null;
     const fim=S.filaFim||null;
-    atual=`<section class="fila-atual"><div class="l1"><span class="rot">Seu lead em atendimento</span>${h!=null?`<span class="selo ${h<=12?"selo-pend":""}">${h>0?"faltam "+h+" h":"prazo vencido"}</span>`:""}</div>
+    const mq=!!a.mql_rc;
+    atual=`<section class="fila-atual"><div class="l1"><span class="rot">Seu lead em atendimento</span>${a.prazo?`<span class="selo ${h!=null&&h<=12?"selo-pend":""}">${resta(a.prazo)}${mq&&!a.primeiro_contato_em?" para o 1º contato":""}</span>`:""}</div>
       <h2>${esc(a.nome||"Produtor")}</h2>
-      ${a.situacao==="aberto"?`<p class="aviso-bloq" style="margin:4px 0">Pedido recente: o Inside Sales da Barenbrug ainda está tentando falar com este produtor. Ao ligar, pergunte se ele já foi atendido para não duplicar o contato.</p>`:""}
+      ${mq?`<p class="aviso-bloq" style="margin:4px 0"><strong>Lead novo, pego por você.</strong> No CRM ele já está com você no campo Representante e com ${esc(a.rc_dono||"a sua assessora")} como responsável. ${a.primeiro_contato_em?`Último registro: ${esc(a.etapa_rc||"")}.`:`Registre o primeiro contato em até ${esc(String(F.prazo_mql||4))} horas úteis (seg a sex, 8h às 18h). Sem registro, o lead volta para a fila.`}</p>`:a.situacao==="aberto"?`<p class="aviso-bloq" style="margin:4px 0">Pedido recente: o Inside Sales da Barenbrug ainda está tentando falar com este produtor. Ao ligar, pergunte se ele já foi atendido para não duplicar o contato.</p>`:""}
       <p class="meta">${esc(a.cidade||"cidade não informada")}${a.uf?" · "+esc(a.uf):""} · pediu atendimento ${filaDias(a.entrou_em)}</p>
       <p class="meta"><strong>Interesse:</strong> ${esc(a.cultura||"não informado")}${a.volume?" · <strong>Área:</strong> "+esc(a.volume):""}${a.perfil?" · <strong>Perfil:</strong> "+esc(a.perfil):""}</p>
       ${a.campanha?`<p class="meta"><strong>Origem:</strong> ${esc(a.campanha)}</p>`:""}
       <p class="meta"><strong>Telefone / WhatsApp:</strong> ${ct?(ct.telefone===undefined?"carregando…":tel(ct.telefone)):`<button class="link" data-a="lead-ver" data-v="${a.id}">mostrar contato</button>`}${ct&&ct.email?" · <strong>E-mail:</strong> "+esc(ct.email):""}</p>
-      <div class="fila-acoes">
+      ${mq?`<div class="fila-acoes">
+        <button class="btn sec" data-a="fila-and">Registrar contato</button>
+        <button class="btn" data-a="fila-mqlneg">Virou negociação</button>
+        <button class="btn sec" data-a="fila-ss">Sem sucesso</button>
+      </div>
+      ${fim==="and"?`<form class="form-card" id="f-fila-and" style="margin-top:10px"><div><label for="fa_et">O que aconteceu *</label><select id="fa_et" required><option value="">Selecione…</option><option value="c2">Liguei e não atendeu (2º contato)</option><option value="c3">Tentei de novo e não atendeu (3º contato)</option><option value="conversa">Falei com o produtor (em conversa)</option></select></div>
+        <div><label for="fa_obs">Anotação</label><textarea id="fa_obs" placeholder="Ex.: mandei WhatsApp, vai me retornar à tarde."></textarea></div>
+        <div class="acoes"><button class="btn" type="submit">Registrar no CRM</button><button class="btn sec" type="button" data-a="fila-cancela">Cancelar</button></div></form>`:""}
+      ${fim==="neg"?`<form class="form-card" id="f-fila-mqlneg" style="margin-top:10px"><p class="meta" style="margin:0">O lead vira negociação: no CRM o MQL é dado como ganho e o próprio CRM cria a negociação no Funil de Vendas, etapa Qualificação, com ${esc(a.rc_dono||"a sua assessora")} como responsável e você como representante. Você fica livre para pegar o próximo.</p>
+        <div><label for="fn_obs">O que foi combinado *</label><textarea id="fn_obs" required minlength="5" placeholder="Ex.: 300 kg de Sabiá para plantar em outubro, pediu cotação com frete para Sorriso."></textarea></div>
+        <div class="acoes"><button class="btn" type="submit">Confirmar: virou negociação</button><button class="btn sec" type="button" data-a="fila-cancela">Cancelar</button></div></form>`:""}`:`<div class="fila-acoes">
         <button class="btn" data-a="fila-neg" data-v="Virou negociação">Em negociação</button>
         <button class="btn sec" data-a="fila-neg" data-v="Vendido">Vendido</button>
         <button class="btn sec" data-a="fila-ss">Sem sucesso</button>
-      </div>
-      ${fim==="ss"?`<form class="form-card" id="f-fila-ss" style="margin-top:10px"><div><label for="fs_mot">Motivo *</label><select id="fs_mot" required><option value="">Selecione…</option>${FILA_MOTIVOS.map(m=>`<option>${m}</option>`).join("")}</select><span class="meta">"Não consegui contato" devolve o lead para a fila em 3 dias, para outra tentativa.</span></div>
+      </div>`}
+      ${fim==="ss"?`<form class="form-card" id="f-fila-ss" style="margin-top:10px"><div><label for="fs_mot">Motivo *</label><select id="fs_mot" required><option value="">Selecione…</option>${FILA_MOTIVOS.map(m=>`<option>${m}</option>`).join("")}</select><span class="meta">${mq?"O lead segue no CRM com "+esc(a.rc_dono||"a sua assessora")+", que decide o destino.":"\"Não consegui contato\" devolve o lead para a fila em 3 dias, para outra tentativa."}</span></div>
         <div><label for="fs_obs">O que aconteceu *</label><textarea id="fs_obs" required minlength="5" placeholder="Ex.: liguei 3 vezes, caixa postal."></textarea></div>
         <div class="acoes"><button class="btn" type="submit">Encerrar e liberar o próximo</button><button class="btn sec" type="button" data-a="fila-cancela">Cancelar</button></div></form>`:""}
-      <p class="meta" style="margin-top:8px">Em negociação e Vendido abrem o registro da negociação, que vai para o seu responsável comercial lançar no CRM. O lead só é encerrado depois que a negociação é enviada.</p>
+      ${mq?"":`<p class="meta" style="margin-top:8px">Em negociação e Vendido abrem o registro da negociação, que vai para o seu responsável comercial lançar no CRM. O lead só é encerrado depois que a negociação é enviada.</p>`}
     </section>`;
   }
-  const prox=p?`<section class="fila-prox${a?" travado":""}"><div class="l1"><span class="rot">Próximo lead da fila</span><span class="selo">${esc(p.uf||"")}</span></div>
+  const prox=p?`<section class="fila-prox${a?" travado":""}"><div class="l1"><span class="rot">${p.mql?"Lead novo: quem pegar primeiro atende":"Próximo lead da fila"}</span><span class="selo${p.mql?" selo-pend":""}">${esc(p.uf||"")}</span></div>
       <h3>${esc(p.cidade||"Cidade não informada")}${p.uf?" · "+esc(p.uf):""}</h3>
       <p class="meta"><strong>Interesse:</strong> ${esc(p.cultura||"não informado")}${p.volume?" · <strong>Área:</strong> "+esc(p.volume):""} · pediu atendimento ${filaDias(p.entrou_em)}</p>
-      ${a?`<p class="fila-trava">Finalize o lead atual para liberar este. Nome e contato aparecem quando você pegar.</p>`:`<button class="btn" data-a="fila-pegar">Pegar este lead</button><p class="meta">Ao pegar, você tem ${Number(F.prazo_horas)||48} horas para dar um destino. Sem destino, o lead volta para a fila.</p>`}
+      ${a?`<p class="fila-trava">Finalize o lead atual para liberar este. Nome e contato aparecem quando você pegar.</p>`:`<button class="btn" data-a="fila-pegar">Pegar este lead</button><p class="meta">${p.mql?`Este pedido acabou de chegar e está aberto também para o Inside Sales. Ao pegar, você tem ${esc(String(F.prazo_mql||4))} horas úteis para registrar o primeiro contato; sem registro, ele volta para a fila.`:`Ao pegar, você tem ${Number(F.prazo_horas)||48} horas para dar um destino. Sem destino, o lead volta para a fila.`}</p>`}
     </section>`:`<section class="bloco"><div class="vazio">Nenhum lead esperando na sua região agora.${a?"":" Assim que entrar um, ele aparece aqui."}</div></section>`;
   const meus=(F.meus||[]).slice(0,20);
   return `<div><h1 class="titulo">LeadsBaren · Sua fila</h1><p class="sub">Produtores que pediram atendimento à Barenbrug na sua região${ufs?" ("+esc(ufs)+")":""}. Um lead por vez: finalize o atual para pegar o próximo.</p></div>
   <div class="fila-cont"><strong>${n}</strong><span>${n===1?"produtor esperando":"produtores esperando"} atendimento na sua região</span></div>
+  ${F.mql_apto===false&&!F.mql_teste&&(F.faltam||[]).length?`<div class="aviso-bloq"><strong>Leads novos do CRM:</strong> os pedidos que acabaram de chegar ficam abertos para quem concluiu as provas da Academia de Híbridos, e quem pegar primeiro atende. Falta passar em: ${(F.faltam||[]).map(esc).join(", ")}. <button class="link" data-a="secao" data-v="academia">Ir para a Academia</button></div>`:""}
   <div class="aviso-bloq"><strong>Antes de ligar, leia.</strong> Este produtor entrou em contato direto pelo site da Barenbrug e pode já estar em conversa com alguém da Barenbrug: pergunte e respeite a conversa em andamento. O que rege o atendimento é a política de preço da Barenbrug.</div>
   ${atual}${prox}
   ${meus.length?`<section class="bloco"><h2 class="sec">Meus leads finalizados</h2><div class="lista">${meus.map(m=>`<div class="neg"><div class="l1"><span>${esc(m.nome||"Produtor")}</span><span class="selo">${esc(m.evento==="Virou negociação"?"Em negociação":m.evento)}</span></div><span class="meta">${esc(m.cidade||"")}${m.uf?" · "+esc(m.uf):""} · ${fmtDataHora(m.quando)}${m.motivo?" · "+esc(m.motivo):""}</span></div>`).join("")}</div></section>`:""}`;
@@ -17112,7 +17129,7 @@ function vEmDev(k){const D=EM_DEV[k];if(!D)return "";
 const GUIA_PERFIL={
  "RC":{t:"RC de campo",serve:"O portal é o seu apoio de campo: treinar os híbridos, montar a proposta, enviar a negociação e acompanhar o seu resultado no Conecta RC.",
   rotina:["Antes da visita: veja as Condições Comerciais e use a Calculadora de rentabilidade com os números da fazenda.","Na conversa: Onde posicionar, Objeções do produtor e Casos de sucesso da região do cliente.","Depois da visita: envie a negociação no Conecta RC e confira nas Condições Comerciais o que o pedido precisa para o crédito.","Toda semana: Ranking de vendas e LeadsBaren do seu estado."],
-  comece:[["conecta-rc","rc-curso","Curso de integração do Conecta RC"],["academia","trilha","Cursos da Academia"],["conecta-rc","rc-pedido","Negociações"]],
+  comece:[["conecta-rc","rc-curso","Curso de integração do Conecta RC"],["academia","trilha","Cursos da Academia"],["conecta-rc","rc-pedido","Minhas Negociações"]],
   secs:["academia","conecta-rc","tabela-precos","enxoval","leads","mural","duvidas","mercado"]},
  "Franqueado Nutron":{t:"Franqueado Nutron",serve:"O portal reúne o treinamento dos híbridos, as condições comerciais e os materiais com a marca para você vender Barenbrug na sua franquia.",
   rotina:["Antes da visita: Condições Comerciais e Calculadora de rentabilidade.","Na conversa: Onde posicionar, Objeções do produtor e Casos de sucesso.","Para divulgar: Enxoval de Marketing, com artes e folders prontos."],
@@ -17280,7 +17297,7 @@ function render(){window.__appIgual=false;renderApp();detRestaurar();if(window._
 const COMERCIAIS_EXTRA=["Mayane Costa"];
 const ABAS_REG={"academia":[["trilha","Cursos"],["manejo","Guia de manejo"],["guias","Guias técnicos"],["yj","Yellow Jacket"],["posicionar","Onde posicionar"],["objecoes","Objeções do produtor"],["suporte","Capacidade de suporte"],["ranking","Ranking"],["faq","Perguntas e respostas"],["base","Base de conhecimento"],["apostilas","Apostilas de vendas"],["casos","Casos de sucesso"],["comunicar","Comunicação e encantamento"],["cert","Certificado"]],
   "inside-sales":IS_GRUPOS.flatMap(g=>g[1]).filter(([k])=>k!=="is-ger"),
-  "conecta-rc":[["rc-apresentacao","Apresentação"],["rc-tutorial","Tutorial do portal"],["rc-meus","Meus RCs"],["rc-curso","Curso de integração"],["rc-pedido","Negociações"],["rc-faq","Perguntas frequentes"],["rc-calc","Calculadora"],["rc-ranking","Ranking de vendas"],["rc-cobertura","Cobertura dos RCs"],["rc-mapa","Mapa de vendas"]],
+  "conecta-rc":[["rc-apresentacao","Apresentação"],["rc-tutorial","Tutorial do portal"],["rc-meus","Meus RCs"],["rc-curso","Curso de integração"],["rc-pedido","Minhas Negociações"],["rc-faq","Perguntas frequentes"],["rc-calc","Calculadora"],["rc-ranking","Ranking de vendas"],["rc-cobertura","Cobertura dos RCs"],["rc-mapa","Mapa de vendas"]],
   "conecta-revendas":[["rv-apresentacao","Apresentação"],["rv-curso","Curso"],["rv-faq","Perguntas frequentes"],["rv-meucanal","Meu canal"],["rv-pecas","Peças do canal"],["rv-cal","Calendário"],["rv-reembolso","Reembolso"]],
   "leads":[["leads-inbound","Cotações (inbound)"],["leads-outbound","Prospecção (outbound)"]],
   "mercado":[["mercado-noticias","Notícias"],["mercado-boi","Arroba do boi"],["mercado-clima","Clima"]],
@@ -17557,11 +17574,14 @@ document.addEventListener("click",async ev=>{
     const {data,error}=await sb.from("vitrines").update({anexos:A}).eq("id",x.id).select().maybeSingle();if(error||!data){aviso("Os arquivos subiram, mas a lista não foi gravada. Tente de novo.");}else{S.vit=S.vit.map(q=>q.id===x.id?data:q);if(ok)aviso(ok+(ok===1?" arquivo anexado.":" arquivos anexados."));}render();return;}
   if(a==="vit-rem-arq"){const x=(S.vit||[]).find(q=>q.id===S.vitSel);if(!x)return;const A=(x.anexos||[]).filter(q=>q.path!==v);const {data,error}=await sb.from("vitrines").update({anexos:A}).eq("id",x.id).select().maybeSingle();if(error||!data){aviso("Não foi possível remover.");return;}try{await sb.storage.from("vitrines").remove([v]);}catch(e){}S.vit=S.vit.map(q=>q.id===x.id?data:q);render();return;}
   if(a==="secao"&&v==="financeiro"){if(!ehFin())return;S.secao=v;S.pag="fin-resumo";S.fin=null;render();window.scrollTo(0,0);return;}
-  if(a==="fila-pegar"){b.disabled=true;b.textContent="Pegando…";const {data,error}=await sb.rpc("rc_pegar");
-    if(error){aviso(/finalize/i.test(String(error.message||""))?"Finalize o lead atual antes de pegar outro.":/vazia/i.test(String(error.message||""))?"A fila ficou vazia agora.":"Não foi possível pegar o lead. Tente de novo.");}
-    else if(data&&data.id){S.leadVistos=S.leadVistos||{};S.leadVistos[data.id]={telefone:data.telefone||null,email:data.email||null};aviso("Lead é seu. Você tem "+((S.fila&&S.fila.prazo_horas)||48)+" horas para dar um destino.");}
+  if(a==="fila-pegar"){b.disabled=true;b.textContent="Pegando…";let data=null,em="";
+    try{const r=await sb.functions.invoke("mql-fila",{body:{acao:"pegar"}});if(r.error){try{const bd=await r.error.context.json();em=String((bd&&bd.error)||"");}catch(_){em="erro";}}else data=r.data&&r.data.lead;}catch(e){em="erro";}
+    if(em){aviso(/finalize/i.test(em)?"Finalize o lead atual antes de pegar outro.":/vazia/i.test(em)?"Esse lead já foi atendido por outra pessoa e a fila ficou vazia.":/provas/i.test(em)?"Conclua as provas da Academia para pegar leads.":/CRM/.test(em)?em.replace("nao","não").replace("atualizacao","atualização"):"Não foi possível pegar o lead. Tente de novo.");}
+    else if(data&&data.id){S.leadVistos=S.leadVistos||{};S.leadVistos[data.id]={telefone:data.telefone||null,email:data.email||null};aviso(data.mql_rc?"Lead é seu, e no CRM você já é o representante. Registre o primeiro contato em até "+((S.fila&&S.fila.prazo_mql)||4)+" horas úteis.":"Lead é seu. Você tem "+((S.fila&&S.fila.prazo_horas)||48)+" horas para dar um destino.");}
     S.fila=null;S.filaFim=null;render();window.scrollTo(0,0);return;}
   if(a==="fila-ss"){S.filaFim="ss";render();return;}
+  if(a==="fila-and"){S.filaFim="and";render();return;}
+  if(a==="fila-mqlneg"){S.filaFim="neg";render();return;}
   if(a==="fila-cancela"){S.filaFim=null;render();return;}
   if(a==="fila-neg"){const at=S.fila&&S.fila.atual;if(!at)return;const ct=(S.leadVistos||{})[at.id]||{};
     S.leadNeg={id:at.id,st:v,nome:at.nome||"",cidade:at.cidade||"",uf:at.uf||"",telefone:ct.telefone||"",email:ct.email||""};
@@ -18144,10 +18164,17 @@ document.addEventListener("submit",async ev=>{
       const r=(S.loRows||[]).find(x=>x.id===id);if(r){Object.assign(r,{status:"Virou negociação",atendido_por:S.profile.nome||"",atendido_em:new Date().toISOString(),meu:true,crm_deal_id:data.deal_id,crm_deal_em:new Date().toISOString(),crm_deal_por:S.profile.nome||""});}
       S.loNeg=null;render();loCarregaNotas(id);aviso("Negociação criada no CRM, etapa Prospecção, em nome de "+(data.dono||"você")+".");}
     catch(e){N.fase="pronto";aviso("Não foi possível criar a negociação no CRM.");render();}return;}
+  if(f.id==="f-fila-and"||f.id==="f-fila-mqlneg"){const at=S.fila&&S.fila.atual;if(!at)return;const neg=f.id==="f-fila-mqlneg";
+    const et=neg?"":f.querySelector("#fa_et").value,obs=f.querySelector(neg?"#fn_obs":"#fa_obs").value.trim();
+    if(!neg&&!et){aviso("Escolha o que aconteceu.");return;}if(neg&&obs.length<5){aviso("Conte o que foi combinado.");return;}
+    const btn=f.querySelector("button[type=submit]");btn.disabled=true;
+    const r=await sb.functions.invoke("mql-fila",{body:neg?{acao:"finalizar",id:at.id,status:"Virou negociação",obs}:{acao:"andamento",id:at.id,etapa:et,obs}});
+    if(r.error){btn.disabled=false;let m="Não foi possível registrar no CRM. Tente de novo.";try{const bd=await r.error.context.json();if(bd&&/prazo|com voce/i.test(bd.error||""))m="Este lead não está mais com você (o prazo pode ter vencido).";}catch(_){}aviso(m);return;}
+    S.fila=null;S.filaFim=null;S.cart=null;render();aviso(neg?"Virou negociação. No CRM o MQL foi dado como ganho e a negociação segue para o Funil de Vendas. O próximo lead está liberado.":"Contato registrado no CRM.");return;}
   if(f.id==="f-fila-ss"){const at=S.fila&&S.fila.atual;if(!at)return;const mot=f.querySelector("#fs_mot").value,obs=f.querySelector("#fs_obs").value.trim();
     if(!mot||obs.length<5){aviso("Informe o motivo e o que aconteceu.");return;}
     const btn=f.querySelector("button[type=submit]");btn.disabled=true;
-    const {error}=await sb.rpc("rc_lead_finalizar",{p_id:at.id,p_status:"Sem sucesso",p_motivo:mot,p_obs:obs,p_neg:null});
+    const {error}=at.mql_rc?await sb.functions.invoke("mql-fila",{body:{acao:"finalizar",id:at.id,status:"Sem sucesso",motivo:mot,obs}}):await sb.rpc("rc_lead_finalizar",{p_id:at.id,p_status:"Sem sucesso",p_motivo:mot,p_obs:obs,p_neg:null});
     if(error){btn.disabled=false;aviso("Não foi possível encerrar. Tente de novo.");return;}
     S.fila=null;S.filaFim=null;render();aviso("Lead encerrado. O próximo da fila está liberado.");return;}
   if(f.id==="f-finprem"){
