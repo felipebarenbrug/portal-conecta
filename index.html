@@ -2094,7 +2094,7 @@ document.addEventListener("touchend",ev=>{if(_tx==null||!S.tour)return;const dx=
   if(dx<0&&S.tour.i<T.p.length-1)S.tour.i++;else if(dx>0&&S.tour.i>0)S.tour.i--;else return;paintTour();},{passive:true});
 function paintTour(){let tl=document.getElementById("tourlayer");if(!tl){tl=document.createElement("div");tl.id="tourlayer";document.body.appendChild(tl);}tl.innerHTML=vTour();}
 
-const APP_VER="20261222173746";
+const APP_VER="20261222174501";
 async function sessaoConfere(){
   try{const {data}=await sb.auth.getSession();const id=data&&data.session&&data.session.user&&data.session.user.id;
     if(S.user&&id&&id!==S.user.id){aviso("Você entrou com outro usuário neste navegador. Esta aba vai recarregar; nada foi gravado.");setTimeout(()=>location.reload(),2500);return false;}
@@ -5041,7 +5041,8 @@ ${sec("p-regras","Regras gerais","O que vale para todo o processo.",li([
   "<strong>Piloto:</strong> os leads novos do CRM (corrida) estão ligados só para os RCs da Laura. Os RCs do Hygor (MG) seguem com a Prospecção liberada e entram na corrida depois do piloto.",
   "<strong>Vínculo com o CRM:</strong> o campo Representante do CRM usa o nome da empresa do RC (ex.: Tarcísio = 14010 - TSA REPRESENTACOES AGRICOLAS LTDA). O portal acha pelo vínculo do cadastro ou pela razão social.",
   "<strong>Empresa do cliente:</strong> o portal nunca cria empresa no CRM. Se o CPF/CNPJ já existe, liga a negociação a ela; se é cliente novo, deixa na anotação \"CLIENTE NOVO: cadastrar a empresa no CRM\" com todos os dados.",
-  "<strong>Lead com Representante em Definição de Closer é do RC:</strong> ninguém do Inside Sales reatribui no CRM."]))}
+  "<strong>Lead com Representante em Definição de Closer é do RC:</strong> ninguém do Inside Sales reatribui no CRM.",
+  "<strong>Origem da negociação:</strong> cada cartão em Minhas Negociações mostra se veio da <strong>carteira própria</strong> do RC ou do <strong>LeadsBaren</strong> (Cotação, Lead do CRM ou Prospecção). O portal identifica sozinho; a Laura e os administradores podem corrigir em \"mudar origem\". Há filtro por origem e um quadro \"Origem das negociações por RC\"."]))}
 
 ${sec("p-lead","1. Lead novo do CRM (a corrida)","Pedido de atendimento que acabou de chegar. Fica aberto para o Inside Sales e para os RCs aptos do estado ao mesmo tempo: quem pegar primeiro atende.",
   passo(1,"O lead chega",
@@ -5832,6 +5833,7 @@ async function carregarCarteira(){const C=S.cart||(S.cart={});if(C.busy)return;C
   try{await Promise.race([sb.functions.invoke("rc-kanban",{body:{acao:"ler"}}),new Promise(r=>setTimeout(r,9000))]);}catch(_){}
   try{const {data,error}=await sb.from("crm_mapa").select("did,dono,resp,rep,nome,st,uf,cidade,kg_h,kg_c,rs,fat,cults,forma,pag,cat").neq("rep","").limit(2000);C.crm=error?[]:(data||[]);C.erro=!!error;}catch(e){C.crm=[];C.erro=true;}
   try{const {data}=await sb.from("crm_kanban").select("did,stg,rt,prev");C.kb={};(data||[]).forEach(x=>{C.kb[x.did]=x;});}catch(e){C.kb={};}
+  try{const {data}=await sb.rpc("neg_origens");C.orig={};(data||[]).forEach(r=>{C.orig[r.chave]={o:r.origem,m:!!r.manual};});}catch(e){C.orig={};}
   try{const {data}=await sb.from("rc_atualizacoes").select("*").order("criado_em",{ascending:false}).limit(400);C.atu=data||[];}catch(e){C.atu=[];}
   C.busy=false;render();}
 const cartHib=c=>/sabi|cayana|carcar/i.test(String(c||""));
@@ -5850,14 +5852,28 @@ const KB_ETAPAS=[["61eea2f980f7d4001007111c","Forecast"],["61eea2f980f7d40010071
 const KB_QUAL={1:["Muito Frio",.05],2:["Frio",.15],3:["Neutro",.35],4:["Quente",.70],5:["Muito Quente",.90]};
 function kbCol(x){if(x.st==="lead")return "lead";if(x.st==="port"||x.st==="aj")return "port";if(x.st==="V")return "V";if(x.st==="P")return null;return KB_ETAPAS.some(e=>e[0]===x.stg)?x.stg:"sem";}
 function kbPend(x){const C=S.cart||{};return (C.atu||[]).filter(a=>!a.feito_em&&((x.fonte==="crm"&&a.did===x.id)||(x.fonte==="portal"&&a.neg_id===x.id)));}
-function vKanban(L,souRC){const C=S.cart||{};const fk=v=>v>=1000?(v/1000).toLocaleString("pt-BR",{maximumFractionDigits:1})+" t":Math.round(v).toLocaleString("pt-BR")+" kg";
+const KB_ORIG={carteira:"Carteira própria",cotacao:"LeadsBaren · Cotação",mql:"LeadsBaren · Lead do CRM",prospeccao:"LeadsBaren · Prospecção"};
+function kbOrig(x){const O=(S.cart||{}).orig||{};if(x.fonte==="lead")return {o:"mql",m:false,k:null};const k=x.fonte==="portal"?"neg:"+x.id:x.id;let r=O[k];
+  if(!r&&x.fonte==="crm"){const n=((S.ng||{}).lista||[]).find(n=>n.crm_deal_id===x.id);if(n)r=O["neg:"+n.id];}
+  return {o:r?r.o:"carteira",m:!!(r&&r.m),k};}
+function kbOrigTag(x,souRC){const r=kbOrig(x);const lb=r.o!=="carteira";
+  return `<span style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span style="font-size:.72rem;font-weight:700;letter-spacing:.02em;padding:2px 8px;border-radius:10px;${lb?"background:#ffdb00;color:#1e1e1e":"background:#e3f4fb;color:#00557a"}">${KB_ORIG[r.o]||r.o}${r.m?" (ajustado)":""}</span>${!souRC&&r.k?`<details style="font-size:.75rem"><summary class="link" style="cursor:pointer">mudar origem</summary><span style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px">${Object.keys(KB_ORIG).filter(o=>o!==r.o).map(o=>`<button class="chip" data-a="ng-kb-orig" data-v="${esc(r.k)}|${o}">${KB_ORIG[o]}</button>`).join("")}</span></details>`:""}</span>`;}
+function kbOrigResumo(L,souRC){const lb=x=>kbOrig(x).o!=="carteira";const ab=L.filter(x=>x.st!=="P");
+  const c=(f)=>{const l=ab.filter(f);return {n:l.length,v:l.filter(x=>x.st==="V").length};};
+  const cp=c(x=>!lb(x)),ll=c(lb);
+  let html=`<div class="metrics"><div class="metric"><span>Carteira própria</span><strong>${cp.n}</strong><span class="meta">negociações · ${cp.v} vendidas</span></div><div class="metric"><span>Vindas do LeadsBaren</span><strong>${ll.n}</strong><span class="meta">negociações · ${ll.v} vendidas</span></div></div>`;
+  if(!souRC){const R={};ab.forEach(x=>{const n=x.rc||"Sem RC";const q=R[n]||(R[n]={cp:0,lb:0,cpv:0,lbv:0});if(lb(x)){q.lb++;if(x.st==="V")q.lbv++;}else{q.cp++;if(x.st==="V")q.cpv++;}});
+    const rows=Object.entries(R).sort((a,b)=>(b[1].cp+b[1].lb)-(a[1].cp+a[1].lb));
+    if(rows.length)html+=`<details class="bloco" style="margin:8px 0"><summary><strong>Origem das negociações por RC</strong> <span class="meta">carteira própria x LeadsBaren</span></summary><div style="overflow-x:auto"><table class="tab"><thead><tr><th>RC</th><th>Carteira própria</th><th>LeadsBaren</th><th>% carteira própria</th></tr></thead><tbody>${rows.map(([n,q])=>`<tr><td>${esc(n)}</td><td>${q.cp} <span class="meta">(${q.cpv} vend.)</span></td><td>${q.lb} <span class="meta">(${q.lbv} vend.)</span></td><td>${q.cp+q.lb?Math.round(q.cp*100/(q.cp+q.lb))+"%":"—"}</td></tr>`).join("")}</tbody></table></div></details>`;}
+  return html;}
+function vKanban(L,souRC){const C=S.cart||{};const L0=L;const FO=C.forig||"";L=L.filter(x=>!FO||(FO==="lb"?kbOrig(x).o!=="carteira":kbOrig(x).o==="carteira"));const fk=v=>v>=1000?(v/1000).toLocaleString("pt-BR",{maximumFractionDigits:1})+" t":Math.round(v).toLocaleString("pt-BR")+" kg";
   const cols=souRC?[["lead","Lead em atendimento"],["port","Aguardando o responsável"],["q","Qualificação"],["61eea2fa80f7d40010071120","Negociação e Fechamento"],["680fb93dd9499c0023b70617","Cadastro de novo cliente"],["680fb98fb37343001453834e","Análise de Crédito"],["sem","Atualizando com o CRM"],["V","Vendidas"]]
     :[["lead","Lead em atendimento"],["port","Aguardando o responsável"],...KB_ETAPAS,["sem","Atualizando com o CRM"],["V","Vendidas"]];
   const colDe=x=>{const c=kbCol(x);if(!souRC)return c;if(["61eea2f980f7d4001007111c","61eea2f980f7d4001007111d","61eea2f980f7d4001007111e"].includes(c))return "q";if(c==="61eea2fa80f7d4001007111f")return "61eea2fa80f7d40010071120";return c;};
   const pond=x=>x.st==="V"?x.rs:x.rs*((KB_QUAL[x.rt]||[0,0])[1]);
   const ab=L.filter(x=>x.st!=="V"&&x.st!=="P"&&x.st!=="lead");
   const card=x=>{const q=KB_QUAL[x.rt];const pe=kbPend(x);const k=x.fonte+":"+x.id;const ed=C.ed===k;
-    return `<div class="kb-card"><strong>${esc(x.cliente||"—")}</strong><span class="meta">${esc(x.local||"")}${!souRC&&x.rc?" · RC "+esc(x.rc):""}</span>
+    return `<div class="kb-card"><strong>${esc(x.cliente||"—")}</strong>${kbOrigTag(x,souRC)}<span class="meta">${esc(x.local||"")}${!souRC&&x.rc?" · RC "+esc(x.rc):""}</span>
       ${x.cults.length?`<span class="meta">${x.cults.map(([c,kg])=>esc(c)+(kg?" "+(+kg).toLocaleString("pt-BR")+" kg":"")).join(" · ")}</span>`:x.forma?`<span class="meta">${esc(x.forma)}</span>`:""}
       <span>${x.rs?"<strong>"+fmtK0(x.rs)+"</strong>":""}${q&&x.st!=="V"?` <span class="kb-q q${x.rt}">${q[0]} · ${Math.round(q[1]*100)}%</span>`:""}</span>
       <span class="meta">${x.resp?"Responsável: "+esc(x.resp):""}${x.fat?" · fatura "+ngDt(x.fat):""}</span>
@@ -5867,6 +5883,8 @@ function vKanban(L,souRC){const C=S.cart||{};const fk=v=>v>=1000?(v/1000).toLoca
   const pendTodas=(C.atu||[]).filter(a=>!a.feito_em);
   const decid=souRC?[]:((S.ng||{}).lista||[]).filter(n=>n.status==="Enviado"&&n.autor!==(S.profile&&S.profile.id));
   return `${decid.length?`<section class="bloco" style="box-shadow:inset 0 0 0 2px var(--amarelo,#ffdb00)"><h2 class="sec">Negociações dos RCs para você decidir (${decid.length})</h2><p class="meta" style="margin:0 0 8px">Enviadas pelo portal e ainda fora do CRM. Confira preço, desconto e frete e clique em "Registrar na Barenbrug": é isso que cria a negociação no CRM.</p><div class="lista">${decid.slice(0,20).map(n=>`<div class="neg"><div class="l1"><span><strong>${esc(n.cliente_nome||n.nome_neg||"Negociação")}</strong> · ${esc(n.rc_nome||"")}</span><span class="meta">${fmtDataHora(n.criado_em)}</span></div><span class="meta">${n.desconto_status==="pendente"?"Pediu desconto: decidir antes de registrar · ":""}${esc([n.cliente_cidade,n.cliente_uf].filter(Boolean).join("/"))}</span><button class="link" data-a="ng-cart-abrir" data-v="${n.id}" style="justify-self:start"><strong>Abrir para decidir</strong></button></div>`).join("")}</div></section>`:""}${!souRC&&pendTodas.length?`<section class="bloco"><h2 class="sec">Atualizações dos RCs para lançar no CRM (${pendTodas.length})</h2><p class="meta" style="margin:0 0 8px">O RC atualiza aqui, a anotação já está na negociação do CRM e o responsável atualiza etapa, qualificação e data no CRM. Depois, marque como feito.</p><div class="lista">${pendTodas.slice(0,30).map(a=>`<div class="neg"><div class="l1"><span><strong>${esc(a.cliente||"Negociação")}</strong> · ${esc(a.autor_nome||"")}</span><span class="meta">${fmtDataHora(a.criado_em)}</span></div><span class="meta">${[a.etapa?"Etapa sugerida: "+esc(a.etapa):"",a.rt?"Qualificação: "+esc(KB_QUAL[a.rt][0]):"",a.prev?"Previsão: "+ngDt(a.prev):"",a.resp?"Responsável: "+esc(a.resp):""].filter(Boolean).join(" · ")}</span><span>${esc(a.texto)}</span>${a.did?`<a class="link" href="https://crm.rdstation.com/app/deals/${esc(a.did)}" target="_blank" rel="noopener">abrir no CRM</a> · `:""}<button class="link" data-a="ng-kb-feito" data-v="${a.id}">Atualizei no CRM</button></div>`).join("")}</div></section>`:""}
+  <div class="filtros" role="group" aria-label="Origem da negociação"><button class="chip" data-a="ng-kb-forig" data-v="" aria-pressed="${!FO}">Todas as origens</button><button class="chip" data-a="ng-kb-forig" data-v="carteira" aria-pressed="${FO==="carteira"}">Carteira própria</button><button class="chip" data-a="ng-kb-forig" data-v="lb" aria-pressed="${FO==="lb"}">Vindas do LeadsBaren</button></div>
+  ${kbOrigResumo(L0,souRC)}
   <div class="metrics"><div class="metric"><span>Em aberto ponderado</span><strong>${fmtK0(ab.reduce((t,x)=>t+pond(x),0))}</strong><span class="meta">pela qualificação · ${ab.length} negociações</span></div></div>
   <p class="meta" style="margin:0 0 8px">${souRC?"Para mudar etapa, qualificação ou data, use <strong>Atualizar negociação</strong>: o seu responsável recebe o aviso e atualiza o CRM.":"Qualificação do CRM: Muito Frio 5%, Frio 15%, Neutro 35%, Quente 70%, Muito Quente 90%."}</p>
   <div class="kb">${cols.map(([k,t])=>{const cs=L.filter(x=>colDe(x)===k);if(!cs.length&&(k==="lead"||k==="sem"||k==="port"))return "";const tot=cs.reduce((a,x)=>a+x.rs,0),pd=cs.reduce((a,x)=>a+pond(x),0),kg=cs.reduce((a,x)=>a+x.kg,0);const most=k==="V"?cs.slice(0,15):cs;
@@ -6106,6 +6124,8 @@ document.addEventListener("click",async ev=>{const b=ev.target.closest&&ev.targe
   if(a==="ng-kb-vend-cancela"){S.kbVend=null;G.ed=null;G.vis="carteira";S.cart=undefined;render();return;}
   if(a==="ng-cif-ok"){b.disabled=true;await ngAcao(+v,"frete","CIF",{valor:null},"Frete CIF aprovado. O RC foi avisado e a proposta já sai com o frete incluso.");return;}
   if(a==="ng-kb-modo"){(S.cart||(S.cart={})).modo=v;re();return;}
+  if(a==="ng-kb-forig"){(S.cart||(S.cart={})).forig=v||"";re();return;}
+  if(a==="ng-kb-orig"){const i=v.lastIndexOf("|");const k=v.slice(0,i),o=v.slice(i+1);const {error}=await sb.rpc("neg_origem_definir",{p_chave:k,p_origem:o});if(error){aviso("Não foi possível mudar a origem.");return;}const C=S.cart||(S.cart={});(C.orig||(C.orig={}))[k]={o,m:true};re();aviso("Origem atualizada: "+KB_ORIG[o]+".");return;}
   if(a==="ng-kb-ed"){(S.cart||(S.cart={})).ed=v||null;re();return;}
   if(a==="ng-kb-feito"){const C=S.cart||{};b.disabled=true;const {error}=await sb.rpc("rc_atu_feito",{p_id:+v});if(error){b.disabled=false;aviso("Não foi possível marcar.");return;}(C.atu||[]).forEach(x=>{if(x.id===+v)x.feito_em=new Date().toISOString();});re();aviso("Marcado como atualizado no CRM.");return;}
   if(a==="ng-cart-per"){(S.cart||(S.cart={})).per=v;re();return;}
