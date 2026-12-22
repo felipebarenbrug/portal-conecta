@@ -5358,6 +5358,7 @@ function avatar(id,nome,tam){const d=dirDe(id);const n=String((d&&d.nome)||nome|
 async function carregarFeed(){
   await Promise.all([carregarPosts(),carregarDuvidas(),carregarMsgs(),
     (async()=>{if(S.demo)return;try{const {data}=await sb.rpc("sou_embaixador");S.souEmb=!!data;}catch(e){S.souEmb=false;}})(),
+    (async()=>{if(S.demo||!ngGestor())return;try{const {data}=await sb.rpc("minhas_pendencias_rc");S.rcPendHome=data||{negs:[],atus:[]};}catch(e){S.rcPendHome=null;}})(),
     (async()=>{if(S.demo||!ehAdmin())return;try{const {data}=await sb.from("acoes_pgd").select("id,canal_id,tipo,categoria,cidade,valor_igdb,verba,criado_em,canais(nome)").eq("status","Em Análise").order("criado_em");S.pgdHome=data||[];}catch(e){}})(),
     (async()=>{if(S.demo||!ehMkt())return;try{const {data}=await sb.from("mkt_acoes").select("id,titulo,solicitante_nome,criado_em,verba_pedida,inicio").eq("status","Solicitada").not("agrupador","is",true).order("criado_em");S.mkSolHome=data||[];}catch(e){}})(),
     (async()=>{if(S.demo||!gerePessoas())return;try{const {data}=await sb.from("solicitacoes_acesso").select("*").eq("status","Pendente").order("criado_em",{ascending:true});S.solic=data||[];}catch(e){}})(),(async()=>{try{const {data}=await sb.rpc("diretorio");S.dir=Object.fromEntries((data||[]).map(x=>[x.id,x]));}catch(e){S.dir=S.dir||{};}if(!S.dir)S.dir={};})()]);
@@ -7835,6 +7836,13 @@ function vPendenciasHome(){
   if(ehMkt()&&(S.mkSolHome||[]).length){const L=S.mkSolHome;
     out.push(`<details class="bloco cx pend-home" data-pk="95084" ${pendAberto("95084")?"open":""}><summary class="pend-top"><strong>Solicitações de ação de marketing (${L.length})</strong><span class="pend-acts"><button class="btn" data-a="mk-ir-solic">Analisar</button></span></summary>
       <div class="lista">${L.slice(0,5).map(x=>`<button class="linha" data-a="mk-sol-abrir" data-v="${x.id}" style="text-align:left;width:100%"><div><strong>${esc(x.titulo)}</strong><span class="meta">${esc(x.solicitante_nome||"")} · ${fmtDataHora(x.criado_em)}${x.inicio?" · evento em "+mkData(x.inicio):""} · ${fmtK0(x.verba_pedida)} pedidos</span></div><span class="meta">Abrir</span></button>`).join("")}</div></details>`);}
+  {const R=S.rcPendHome||{};const N=R.negs||[],A=R.atus||[];
+    if(N.length)out.push(`<details class="bloco cx pend-home" data-pk="61207" ${pendAberto("61207")?"open":""}><summary class="pend-top"><strong>Negociações dos RCs aguardando sua aprovação (${N.length})</strong><span class="pend-acts"></span></summary>
+      <p class="meta" style="margin:0">Enviadas pelos RCs no portal e ainda fora do CRM. Confira preço, desconto e frete e clique em "Registrar na Barenbrug" para criar a negociação no CRM.</p>
+      <div class="lista">${N.slice(0,8).map(x=>`<div class="linha"><div style="min-width:0"><strong>${esc(x.cliente_nome||x.nome_neg||"Negociação")}</strong><span class="meta">${esc(x.rc_nome||"")} · ${esc([x.cliente_cidade,x.cliente_uf].filter(Boolean).join("/"))} · ${fmtK0(x.valor_total)} · enviada em ${fmtDataHora(x.criado_em)}${x.desconto_status==="pendente"?" · <strong>pediu desconto</strong>":""}</span></div><button class="btn sec" data-a="rcpend-ir" data-v="${x.id}">Abrir para decidir</button></div>`).join("")}</div></details>`);
+    if(A.length)out.push(`<details class="bloco cx pend-home" data-pk="61208" ${pendAberto("61208")?"open":""}><summary class="pend-top"><strong>Atualizações dos RCs para lançar no CRM (${A.length})</strong><span class="pend-acts"><button class="btn" data-a="rcpend-ir" data-v="">Ver todas</button></span></summary>
+      <p class="meta" style="margin:0">O RC atualizou a negociação no portal e a anotação já está no CRM. Atualize etapa, qualificação ou data no CRM e marque como feito.</p>
+      <div class="lista">${A.slice(0,6).map(x=>`<div class="linha"><div style="min-width:0"><strong>${esc(x.cliente||"Negociação")}</strong><span class="meta">${esc(x.autor_nome||"")} · ${fmtDataHora(x.criado_em)}${x.etapa?" · "+esc(x.etapa):""}</span><span class="meta">${esc(String(x.texto||"").slice(0,140))}</span></div>${x.did?`<a class="btn sec" href="https://crm.rdstation.com/app/deals/${esc(x.did)}" target="_blank" rel="noopener">Abrir no CRM</a>`:""}</div>`).join("")}</div></details>`);}
   if(ehAdmin()&&(S.pgdHome||[]).length){const L=S.pgdHome,por={};L.forEach(x=>{const k=x.canal_id;(por[k]=por[k]||{nome:(x.canais&&x.canais.nome)||"Canal",n:0,v:0,ult:x.criado_em}).n++;por[k].v+=Number(x.valor_igdb)||0;if(x.criado_em>por[k].ult)por[k].ult=x.criado_em;});
     out.push(`<details class="bloco cx pend-home" data-pk="35441" ${pendAberto("35441")?"open":""}><summary class="pend-top"><strong>Ações de PGD aguardando validação (${L.length})</strong><span class="pend-acts"></span></summary>
       <p class="meta" style="margin:0">Lançadas pelas revendas no Conecta Revendas. Abra o canal para aprovar, pedir ajuste ou recusar cada ação.</p>
@@ -17688,6 +17696,8 @@ if(a==="secao"){if(!secaoLiberada(v)){aviso("Conclua os cursos obrigatórios par
   if(a==="pv-reenviar"){pvEnviar(false);return;}
   if(a==="ir-prova"){document.getElementById("sec-prova")?.scrollIntoView({behavior:"smooth",block:"start"});return;}
   if(a==="rv-abrir"){S.rvEtapa=+v;irPag("rv-etapa");}
+  if(a==="rcpend-ir"){const is=temPerfil("Inside Sales")||!!(S.profile&&S.profile.gerente_is);S.secao=is?"inside-sales":"conecta-rc";S.pag=is?"is-rcneg":"rc-pedido";S.ng=S.ng||{};S.ng.ed=null;
+    if(v){S.ng.vis="portal";S.ng.aberta=+v;if(!S.ng.lista)await ngCarregar();}else{S.ng.vis="carteira";S.cart=undefined;}render();window.scrollTo(0,0);return;}
   if(a==="pgd-ir"){S.secao="conecta-revendas";if(!S.canais)await carregarCanais();S.canalSel=v;S.acaoSel=null;S.editCanal=false;S.novaAcao=false;irPag("rv-canal");window.scrollTo(0,0);return;}
   if(a==="vercanal"){S.canalSel=v;S.acaoSel=null;S.editCanal=false;S.novaAcao=false;S.novoContato=false;S.novaFilial=false;S.novoEstoque=false;S.novoPreco=false;irPag("rv-canal");}
   if(a==="contato-novo"){S.novoContato=v==="1";render();return;}
