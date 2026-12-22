@@ -4595,7 +4595,7 @@ function vISFuncoes(){const A=TM_ASV;
   <p class="meta" style="margin:10px 0 0">Resumo do contrato modelo de vendedor autônomo da safra 26/27. Percentuais de comissão e valor da ajuda de custo ficam só no contrato. Em caso de dúvida, vale o texto assinado.</p></section>`;}
 
 const IS_GRUPOS=[
-  ["Comece aqui",[["is-fluxo","Como a negociação acontece"],["is-func","Funções das assessoras"],["is-playbook","Playbook"]]],
+  ["Comece aqui",[["is-fluxo","Como a negociação acontece"],["is-processo-rc","Processo dos RCs (piloto)"],["is-func","Funções das assessoras"],["is-playbook","Playbook"]]],
   ["1 · Atrair",[["is-cac","Retorno da mídia"]]],
   ["2 · Para quem",[["is-icp","ICP e personas"]]],
   ["3 · Qualificar e negociar",[["is-neg","Negociações"],["is-rcneg","Negociações dos RCs"],["is-obj","Objeções"],["is-csat","Satisfação do atendimento"]]],
@@ -4639,7 +4639,7 @@ function navGrupos(G,nome,cur){
   return `${topo}<nav class="nav ng" aria-label="${esc(nome)}">${g1}</nav>${fim}${sub}</div>`;
 }
 function subnavIS(){
-  const grupos=veTimeIS()?IS_GRUPOS.map(([g,ab])=>[g,ab.filter(([k])=>k!=="is-ger"||ehFin())]):[["",[["is-painel","Meu painel"],["is-rcneg","Negociações dos RCs"],["is-desafio","Desafio 10 t"],["is-fluxo","Como a negociação acontece"],["is-playbook","Playbook"],["is-formacao","Formação do time"]]]];
+  const grupos=veTimeIS()?IS_GRUPOS.map(([g,ab])=>[g,ab.filter(([k])=>(k!=="is-ger"||ehFin())&&(k!=="is-processo-rc"||veProcRC()))]):[["",[["is-painel","Meu painel"],["is-rcneg","Negociações dos RCs"],...(veProcRC()?[["is-processo-rc","Processo dos RCs (piloto)"]]:[]),["is-desafio","Desafio 10 t"],["is-fluxo","Como a negociação acontece"],["is-playbook","Playbook"],["is-formacao","Formação do time"]]]];
   return navGrupos(grupos,"Inside Sales",k=>S.pag===k);
 }
 const IS_PAPEL={vendedora:"Vendedora",rampagem:"Rampagem",supervisao:"Supervisão e carteira",carteira_rc:"Carteira com RC",fora_cobranca:"Fora da cobrança",fora_meta:"À parte, fora da meta",outros:"Fila de qualificação",time:"Time"};
@@ -5014,6 +5014,113 @@ function vISPlaybook(){
   ${S.demo?"":vProvaExtra("playbook_is").replace("sobre as regras do programa","sobre o Playbook").replace("Assista aos vídeos antes.","Leia o Playbook antes.")}
   <p class="meta">Fonte do estudo de velocidade: <a class="link" href="https://hbr.org/2011/03/the-short-life-of-online-sales-leads" target="_blank" rel="noopener">The Short Life of Online Sales Leads, Harvard Business Review, 2011</a>.</p>`;
 }
+/* ===== Processo dos RCs (piloto): documentacao do fluxo LeadsBaren + Negociacoes, para administradores e a gestora do Inside Sales ===== */
+const veProcRC=()=>!S.demo&&(ehAdmin()||(temPerfil("Inside Sales")&&S.nivel==="Gestor"));
+function vProcessoRC(){
+  const passo=(n,t,rc,crm,laura)=>`<div class="proc-p"><div class="proc-n">${n}</div><div class="proc-c"><h3>${t}</h3>
+    ${rc?`<div class="proc-l"><span class="proc-r proc-rc">O RC vê e faz</span><div>${rc}</div></div>`:""}
+    ${crm?`<div class="proc-l"><span class="proc-r proc-crm">No CRM</span><div>${crm}</div></div>`:""}
+    ${laura?`<div class="proc-l"><span class="proc-r proc-lau">A Laura faz</span><div>${laura}</div></div>`:""}</div></div>`;
+  const sec=(id,t,sub,corpo)=>`<section class="bloco" id="${id}"><h2 class="sec">${t}</h2>${sub?`<p class="sub" style="margin:0 0 12px">${sub}</p>`:""}${corpo}</section>`;
+  const li=a=>`<ul class="proc-ul">${a.map(x=>`<li>${x}</li>`).join("")}</ul>`;
+  return `<style>
+.proc-p{display:grid;grid-template-columns:34px 1fr;gap:12px;padding:12px 0;border-top:1px solid var(--linha,#e5e5e5)}.proc-p:first-of-type{border-top:0}
+.proc-n{width:30px;height:30px;border-radius:50%;background:var(--azul,#00a8e2);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800}
+.proc-c h3{margin:2px 0 8px;font-size:16px}.proc-l{display:grid;grid-template-columns:120px 1fr;gap:10px;margin:6px 0;align-items:start}
+.proc-r{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;border-radius:6px;padding:3px 6px;text-align:center}
+.proc-rc{background:#e8f6fc;color:#00618a}.proc-crm{background:#eef0f2;color:#3d4a52}.proc-lau{background:#fff4b3;color:#5a4a00}
+.proc-ul{margin:4px 0 0 18px;padding:0;display:grid;gap:4px}.proc-idx{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 0}
+@media(max-width:640px){.proc-l{grid-template-columns:1fr}.proc-r{justify-self:start}}</style>
+<div><h1 class="titulo">Processo dos RCs (piloto)</h1><p class="sub">Como funciona o LeadsBaren e as Negociações dos RCs, etapa por etapa: o que o RC vê, o que muda no CRM e o que a Laura faz. Piloto com os RCs do Inside Sales (responsável: Laura). Visível só para administradores e para a gestora do Inside Sales.</p>
+<div class="proc-idx"><a class="chip" href="#p-regras">Regras</a><a class="chip" href="#p-lead">1. Lead novo</a><a class="chip" href="#p-kanban">2. Minhas Negociações</a><a class="chip" href="#p-portal">3. Negociação enviada pelo portal</a><a class="chip" href="#p-proposta">4. Proposta</a><a class="chip" href="#p-onde">Onde a Laura olha</a><a class="chip" href="#p-pend">Pendências</a></div></div>
+
+${sec("p-regras","Regras gerais","O que vale para todo o processo.",li([
+  "<strong>O RC nunca mexe no CRM.</strong> Tudo o que ele faz no portal vira anotação na negociação e aviso para a Laura. Quem move etapa, qualificação e data no CRM é sempre o responsável.",
+  "<strong>Quem recebe leads:</strong> só o RC aprovado nas três provas da Academia de Híbridos (Sabiá, Cayana e Carcará). Hoje: Tarcísio (MT), Antonio Machado (GO) e Jose Igor (RN). Quem não passou vê, em Cotações e em Prospecção, o aviso do que falta e o botão para a Academia. Ao passar, libera sozinho.",
+  "<strong>Estado:</strong> o RC recebe os leads do estado da empresa dele (cadastro do RC). A Prospecção vem configurada nesse estado.",
+  "<strong>Piloto:</strong> os leads novos do CRM (corrida) estão ligados só para os RCs da Laura. Os RCs do Hygor (MG) seguem com a Prospecção liberada e entram na corrida depois do piloto.",
+  "<strong>Vínculo com o CRM:</strong> o campo Representante do CRM usa o nome da empresa do RC (ex.: Tarcísio = 14010 - TSA REPRESENTACOES AGRICOLAS LTDA). O portal acha pelo vínculo do cadastro ou pela razão social.",
+  "<strong>Empresa do cliente:</strong> o portal nunca cria empresa no CRM. Se o CPF/CNPJ já existe, liga a negociação a ela; se é cliente novo, deixa na anotação \"CLIENTE NOVO: cadastrar a empresa no CRM\" com todos os dados.",
+  "<strong>Lead com Representante em Definição de Closer é do RC:</strong> ninguém do Inside Sales reatribui no CRM."]))}
+
+${sec("p-lead","1. Lead novo do CRM (a corrida)","Pedido de atendimento que acabou de chegar. Fica aberto para o Inside Sales e para os RCs aptos do estado ao mesmo tempo: quem pegar primeiro atende.",
+  passo(1,"O lead chega",
+    "",
+    "Funil <strong>MQLs</strong>, etapa <strong>Novas oportunidades</strong>, responsável <strong>Pré-Vendas</strong>. É o lead livre.",
+    "Nada. As meninas podem se atribuir normalmente, como hoje.")+
+  passo(2,"O lead aparece para o RC",
+    "Em <strong>LeadsBaren › Cotações</strong>: cartão \"Lead novo: quem pegar primeiro atende\" com cidade, estado, interesse e área. Nome e telefone ficam escondidos até pegar. Recebe aviso no portal, push e e-mail.",
+    "Nada muda. O portal lê o CRM a cada 15 minutos (seg a sex, 7h às 18h45) e também quando o RC abre a fila.",
+    "")+
+  passo(3,"O RC clica em \"Pegar este lead\"",
+    "O lead vira \"Seu lead em atendimento\", com nome, telefone e o prazo. Ele só pega um lead por vez.",
+    "O portal confere o CRM <strong>na hora</strong>. Se ainda está livre: etapa <strong>Definição de Closer</strong>, responsável <strong>Laura</strong>, campo <strong>Representante</strong> com o RC e anotação \"lead pego pelo representante\". Se uma das meninas já pegou: o RC vê \"esse lead já foi atendido\" e nada muda no CRM.",
+    "O lead sai da fila das meninas e aparece como dela no CRM. Acompanhar.")+
+  passo(4,"O RC registra o contato (prazo de 4 horas úteis)",
+    "Botão <strong>Registrar contato</strong>: \"Liguei e não atendeu\", \"Tentei de novo\" ou \"Falei com o produtor\", com anotação. O primeiro registro tem de sair em <strong>4 horas úteis</strong> (seg a sex, 8h às 18h); depois disso ele tem 48 horas para dar um destino.",
+    "Etapa muda para <strong>2º contato</strong>, <strong>3º contato</strong> ou <strong>Em conversa</strong>, com anotação do RC. Se o prazo vencer sem registro, o lead volta para Pré-Vendas em Novas oportunidades, o Representante é limpo e a corrida recomeça.",
+    "Ler as anotações e apoiar o RC.")+
+  passo(5,"Virou negociação",
+    "Botão <strong>Virou negociação</strong> e conta o que foi combinado. Fica livre para pegar o próximo. A negociação aparece em Minhas Negociações.",
+    "O MQL é marcado como <strong>ganho</strong> (conta na conversão MQL para SQL). A automação do CRM cria a cópia no <strong>Funil de Vendas Barenbrug</strong>, etapa <strong>Qualificação</strong>, com a Laura responsável e o RC no Representante.",
+    "Conduzir a negociação no Funil de Vendas. Daqui em diante vale o fluxo 2.")+
+  passo(6,"Sem sucesso",
+    "Botão <strong>Sem sucesso</strong> com o motivo. Fica livre para o próximo.",
+    "Anotação com o motivo. Em \"Não consegui contato\", a etapa vai para <strong>4º contato</strong>. O lead continua com a Laura.",
+    "Decidir o destino no CRM (perder, reabordar ou repassar)."))}
+
+${sec("p-kanban","2. Minhas Negociações (kanban do RC)","Conecta RC › Negociações › Minhas Negociações. O RC vê só as dele; a Laura e os administradores veem todas, com todas as etapas do CRM.",
+  passo(1,"O que o RC vê",
+    "Colunas: Lead em atendimento · Aguardando o responsável · Qualificação · Negociação e Fechamento · Cadastro de novo cliente · Análise de Crédito · Atualizando com o CRM · Vendidas. Cada cartão mostra cliente, valor, qualificação (Muito Frio 5% a Muito Quente 90%) e o total ponderado.",
+    "A etapa e a qualificação são lidas do CRM (completo a cada 30 minutos; negociação nova é lida na hora). \"Atualizando com o CRM\" é a negociação nova cuja etapa ainda está chegando.",
+    "")+
+  passo(2,"O RC atualiza a negociação",
+    "Link <strong>Atualizar negociação</strong>: sugere etapa, qualificação e previsão de faturamento e escreve o que aconteceu.",
+    "Entra uma <strong>anotação</strong> \"ATUALIZAÇÃO DO REPRESENTANTE…\". Nada mais muda.",
+    "Recebe notificação. Confere, atualiza etapa/qualificação/data no CRM e clica <strong>Atualizei no CRM</strong> (some do cartão do RC).")+
+  passo(3,"O RC marca como vendido",
+    "Link <strong>Marcar como vendido</strong>: abre o formulário da negociação já ligado ao CRM. Cliente novo: preenche CNPJ/CPF, endereço e contato. Cliente que já compra dele: escolhe em <strong>Meus clientes</strong>. Depois produtos, preço, faturamento, pagamento e frete.",
+    "A mesma negociação vai para <strong>Negociação e Fechamento</strong> (não cria outra), com anotação \"VENDIDO PELO REPRESENTANTE…\" trazendo todos os dados do cliente e do pedido.",
+    "Recebe notificação. Confere a anotação e leva no CRM para <strong>Cadastro de novo cliente</strong>, <strong>Análise de Crédito</strong> ou <strong>Pedido Finalizado</strong>. Depois clica Atualizei no CRM.")+
+  passo(4,"Vendida",
+    "O cartão vai para Vendidas e entra no Ranking e no Mapa de vendas.",
+    "A Laura marca como ganha no CRM, como hoje. O portal lê o Funil de Vendas às 6h, 12h e 16h.",
+    "Marcar como ganha quando o pedido estiver finalizado."))}
+
+${sec("p-portal","3. Negociação enviada pelo portal (Nova negociação)","Quando o RC cadastra uma negociação do zero no portal (cliente dele, fora do LeadsBaren).",
+  passo(1,"O RC envia",
+    "Preenche cliente, produtos, preço, faturamento, pagamento e frete. Pode pedir desconto (com motivo) e frete CIF. A negociação fica em <strong>Aguardando o responsável</strong>.",
+    "Nada ainda: ela <strong>não está no CRM</strong>.",
+    "Aparece no Início, em \"Negociações dos RCs aguardando sua aprovação\", e no topo de Inside Sales › Negociações dos RCs.")+
+  passo(2,"A Laura decide",
+    "Acompanha as etapas e mensagens pelo portal.",
+    "",
+    "Clica <strong>Abrir para decidir</strong>: aprova ou recusa o desconto; se o RC pediu <strong>CIF</strong>, clica <strong>Aprovar frete CIF</strong> ou muda para FOB com o valor estimado; pode devolver para ajuste ou mandar mensagem.")+
+  passo(3,"Registrar na Barenbrug",
+    "Vê \"No CRM\" e a negociação passa a aparecer no kanban na etapa do CRM.",
+    "Cria a negociação no Funil de Vendas, etapa <strong>Qualificação</strong>, com o responsável e o RC no Representante, ligada à empresa se o cliente já existe. Anotação com todos os dados.",
+    "Clica <strong>Registrar na Barenbrug</strong> (pede a verificação em duas etapas). Daí em diante, igual ao fluxo 2."))}
+
+${sec("p-proposta","4. Proposta em PDF","Liberada depois da aprovação do responsável. O RC ou a Laura baixam ou enviam por WhatsApp.",li([
+  "<strong>Validade:</strong> 10 dias corridos, nunca depois do último dia útil do mês da tabela de preços.",
+  "<strong>Preço:</strong> usa a tabela do mês de faturamento previsto. Se o aceite ou o faturamento cair em outro mês, o preço pode ser atualizado para a tabela vigente, com validação da Barenbrug.",
+  "<strong>Frete:</strong> CIF aprovado sai como \"frete CIF incluso\"; CIF ainda não aprovado sai como \"a confirmar pela Barenbrug\"; FOB com valor entra como linha na tabela e soma no total. A regra interna de CIF acima de 15 t não está travada no sistema: a decisão é do responsável.",
+  "<strong>Não é nota fiscal nem pedido.</strong> Após o aceite, a Barenbrug envia o pedido para assinatura no ClickSign (e-mail do comprador) e o responsável informa o pagamento (link de pagamento ou cartão). A nota sai no faturamento.",
+  "<strong>Cancelamento:</strong> depois do pedido assinado, multa de 10% sobre o valor do pedido."]))}
+
+${sec("p-onde","Onde a Laura olha","Para não precisar caçar nas abas.",li([
+  "<strong>Início do portal:</strong> \"Negociações dos RCs aguardando sua aprovação\" e \"Atualizações dos RCs para lançar no CRM\", só com o que é dela.",
+  "<strong>Inside Sales › Negociações dos RCs:</strong> no topo, o bloco \"para você decidir\"; abaixo, a carteira em kanban com todas as negociações dos RCs e a lista de atualizações para lançar.",
+  "<strong>Notificações (sino e push):</strong> RC atualizou, RC marcou como vendido.",
+  "<strong>CRM:</strong> as anotações do portal começam com \"PORTAL CONECTA\", \"ATUALIZACAO DO REPRESENTANTE\" ou \"VENDIDO PELO REPRESENTANTE\"."]))}
+
+${sec("p-pend","Pendências e combinados",'',li([
+  "Incluir no campo Representante do CRM: Frederick, Reginaldo, Silvio e Gustavo Gomes (hoje não estão na lista).",
+  "Confirmar na política comercial o percentual da multa de cancelamento (10%).",
+  "Depois do piloto: abrir a corrida de leads novos para os RCs do Hygor (MG).",
+  "Repescagem: os leads perdidos por falta de contato no Inside Sales continuam na fila de Cotações dos RCs aptos (ex.: Kmsm, com o Tarcísio). Para o CRM eles seguem perdidos; se virarem negociação, o RC registra pelo portal.",
+  "Negociação com nome começando por \"TESTE PORTAL\" nunca avisa os RCs: serve para treinar sem incomodar ninguém."]))}`;}
+
 /* ===== Inside Sales: formação do time (cursos, podcasts e leituras) ===== */
 const IS_FORM=[
  ["Comece pelo que é nosso",[
@@ -8901,6 +9008,7 @@ function subnavRC(){
   const des=[];if(vePainelRC()){des.push(["rc-ranking","Ranking de vendas"]);des.push(["rc-mapa",(ehAdmin()||temPerfil("Comercial Barenbrug"))?"Mapa de vendas":"Meu mapa de vendas"]);}
   if(ehAdmin()||temPerfil("Comercial Barenbrug")||temPerfil("Marketing"))ger.push(["rc-cobertura","Cobertura dos RCs"]);
   if(veRcEventos())ger.push(["rc-eventos","Eventos dos RCs"]);
+  if(veProcRC())ger.push(["rc-processo","Processo dos RCs (piloto)"]);
   const G=[["O programa",[["rc-apresentacao","Apresentação"],["rc-tutorial","Tutorial do portal"],["rc-curso","Curso de integração"],["rc-calc","Calculadora"],["rc-faq","Perguntas frequentes"]]],
     ["Negociações",[["rc-pedido","Minhas Negociações"]]],
     ["Desempenho",des],
@@ -17535,7 +17643,7 @@ function renderApp(){
     if(soCSRC()){if(!["rc-cand","rc-cadastros","rc-perfis","rc-perfil","rc-guia","rc-meus","rc-ranking","rc-mapa","rc-cobertura","rc-apresentacao","rc-tutorial","rc-faq"].includes(S.pag)||(S.pag==="rc-apresentacao"&&!S._csRcIni))S.pag="rc-cadastros";S._csRcIni=1;}
     if((S.pag==="rc-perfis"||S.pag==="rc-perfil")&&!vePerfisRC())S.pag="rc-apresentacao";
     if(S.pag==="rc-eventos"&&!veRcEventos())S.pag="rc-apresentacao";
-    const corpo={"rc-eventos":vRCEventos,"rc-perfis":vRCPerfis,"rc-perfil":vRCPerfil,"rc-cadastros":vRCCadastros,"rc-apresentacao":vRCApresentacao,"rc-tutorial":vRCTutorial,"rc-curso":vRCCurso,"rc-etapa":vRCEtapa,precos:vPrecos,"rc-ranking":vRCRanking,"rc-meus":vRCMeus,"rc-mapa":vRCMapa,"rc-cobertura":vRCCobertura,"rc-calc":vRCCalc,"rc-credito":vRCCredito,"rc-faq":vRCFaq,"rc-solo":()=>veEmBreve()?vEmDev("solo"):vRCApresentacao(),"rc-guia":vRCGuia,"rc-cand":vRCCand,"rc-pedido":vNegs,"rc-proposta":vNegs,"rc-nps":()=>vCnNps("conecta_rc")}[S.pag]||vRCApresentacao;
+    const corpo={"rc-processo":()=>veProcRC()?vProcessoRC():`<div class="vazio">Sem acesso.</div>`,"rc-eventos":vRCEventos,"rc-perfis":vRCPerfis,"rc-perfil":vRCPerfil,"rc-cadastros":vRCCadastros,"rc-apresentacao":vRCApresentacao,"rc-tutorial":vRCTutorial,"rc-curso":vRCCurso,"rc-etapa":vRCEtapa,precos:vPrecos,"rc-ranking":vRCRanking,"rc-meus":vRCMeus,"rc-mapa":vRCMapa,"rc-cobertura":vRCCobertura,"rc-calc":vRCCalc,"rc-credito":vRCCredito,"rc-faq":vRCFaq,"rc-solo":()=>veEmBreve()?vEmDev("solo"):vRCApresentacao(),"rc-guia":vRCGuia,"rc-cand":vRCCand,"rc-pedido":vNegs,"rc-proposta":vNegs,"rc-nps":()=>vCnNps("conecta_rc")}[S.pag]||vRCApresentacao;
     if(S.pag==="rc-nps"&&!cnVeAba("conecta_rc"))S.pag="rc-apresentacao";
     app.innerHTML=cabecalho()+subnavRC()+`<main${["rc-cand","rc-cadastros","rc-perfis","rc-perfil","rc-pedido","rc-proposta"].includes(S.pag)?' class="largo"':""}>${cnAviso("conecta_rc")}${corpo()}</main>`;
     if(S.pag==="rc-mapa"&&!RC_DEALS_CACHE){carregarRCMapa().then(render);}
@@ -17594,6 +17702,7 @@ function renderApp(){
     if(S.pag==="is-desafio"){app.innerHTML=cabecalho()+subnavIS()+`<main class="largo">${isPropHTML(S.pag)}${vISDesafio()}</main>`;return;}
     if(S.pag==="is-perfil-time"){if(!veTimeIS()&&S.isp!=null)S.pag="is-painel";else{app.innerHTML=cabecalho()+subnavIS()+`<main class="largo">${isPropHTML(S.pag)}${vISPerfilTime()}</main>`;return;}}
     if(S.pag==="is-formacao"){app.innerHTML=cabecalho()+subnavIS()+`<main class="largo">${isPropHTML(S.pag)}${vISFormacao()}</main>`;return;}
+    if(S.pag==="is-processo-rc"){app.innerHTML=cabecalho()+subnavIS()+`<main class="largo">${veProcRC()?vProcessoRC():`<div class="vazio">Sem acesso.</div>`}</main>`;return;}
     if(S.pag==="is-playbook"){app.innerHTML=cabecalho()+subnavIS()+`<main class="largo">${isPropHTML(S.pag)}${vISPlaybook()}</main>`;return;}
     if(S.pag==="is-fluxo"){app.innerHTML=cabecalho()+subnavIS()+`<main class="largo">${isPropHTML(S.pag)}${vISFluxo()}</main>`;return;}
     if(S.pag==="is-reg"||S.pag==="is-imp"||S.pag==="is-hist"){app.innerHTML=cabecalho()+subnavIS()+`<main class="largo">${isPropHTML(S.pag)}${veTimeIS()?tobBar():""}${S.pag==="is-hist"?vISHist():S.pag==="is-reg"?vISReg():vISImp()}</main>`;if(S.isp==null&&!S.ispBusy){S.ispBusy=true;carregarISP().then(()=>{S.ispBusy=false;render();});}return;}
