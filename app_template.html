@@ -2134,6 +2134,13 @@ document.addEventListener("change",async ev=>{const t=ev.target;if(!t||!t.datase
       if(!c){sem.push(f.name);continue;}aviso(`Enviando ${f.name}…`);if(await cctrEnviar(c.id,f))ok++;}
     t.value="";t.disabled=false;render();aviso(`${ok} contrato(s) enviado(s).`+(sem.length?` Sem canal identificado: ${sem.join(", ")}`:""));return;}
 });
+document.addEventListener("submit",async ev=>{const f=ev.target;if(!f||f.id!=="f-termo")return;ev.preventDefault();const ok=f.querySelector("#trm_ok");if(!ok||!ok.checked){aviso("Marque que leu e concorda com o termo.");return;}const bt=f.querySelector("button[type=submit]");if(bt){bt.disabled=true;bt.textContent="Registrando…";}
+  const {error}=await sb.rpc("termo_aceitar",{p_id:+f.dataset.id});if(error){aviso(error.message||"Não foi possível registrar o aceite.");if(bt){bt.disabled=false;bt.textContent="Aceitar o termo";}return;}aviso("Aceite registrado. Obrigado!");S.termos=undefined;render();});
+document.addEventListener("change",async ev=>{const t=ev.target;if(!t||!t.dataset||!t.dataset.termoUp)return;const f=t.files&&t.files[0];if(!f)return;if(!/pdf$/i.test(f.type)&&!/\.pdf$/i.test(f.name)){aviso("Envie o PDF assinado.");return;}if(f.size>20e6){aviso("Arquivo acima de 20 MB.");return;}
+  const T=(S.termos||[]).find(x=>x.id===+t.dataset.termoUp);if(!T)return;const path=T.user_id+"/termo-"+T.id+"-"+Date.now()+".pdf";aviso("Enviando o PDF…");
+  const up=await sb.storage.from("termos").upload(path,f,{contentType:"application/pdf",upsert:false});if(up.error){aviso("Não foi possível enviar o arquivo.");return;}
+  const {error}=await sb.rpc("termo_arquivo",{p_id:T.id,p_path:path,p_nome:f.name});if(error){await sb.storage.from("termos").remove([path]);aviso("Não foi possível registrar o arquivo.");return;}
+  if(T.arquivo_path){try{await sb.storage.from("termos").remove([T.arquivo_path]);}catch(_){}}aviso("Termo assinado registrado.");S.termos=undefined;render();});
 document.addEventListener("change",ev=>{if(ev.target&&ev.target.id==="lo_eq_uf"){S.loEqUF=ev.target.value;render();}});
 document.addEventListener("change",ev=>{if(ev.target&&ev.target.id==="ng_novo"){const x=document.getElementById("ng_extra");if(x)x.hidden=!ev.target.checked;}if(ev.target&&ev.target.id==="mkt_pasta"&&ev.target.files&&ev.target.files.length){if(!ehAdmin())return;ev.target.disabled=true;importarPastaMkt(ev.target.files);}});
 async function boot(){
@@ -8679,6 +8686,29 @@ async function rcCadSalvar(enviar){const o=S.rcCadForm||{};const ficha=rcCadFich
 const soCSRC=()=>!S.demo&&temPerfil("Customer Service")&&!ehAdmin()&&!temPerfil("Comercial Barenbrug")&&!temPerfil("RC")&&!temPerfil("Franqueado Nutron");
 /* ===== Eventos dos RCs: ações de marketing com RC envolvido (antes misturadas no quadro interno do Marketing) ===== */
 const veRcEventos=()=>!S.demo&&(ehMkt()||ehAdmin()||temPerfil("Comercial Barenbrug"));
+/* ===== Termos de apoio dos RCs: aceite no portal (data e hora) e PDF assinado no Clicksign ===== */
+async function termosCarregar(){if(S._trmBusy)return;S._trmBusy=1;try{const {data}=await sb.from("rc_termos").select("*").order("id",{ascending:false});S.termos=data||[];}catch(e){S.termos=[];}S._trmBusy=0;render();}
+const trmDH=d=>d?new Date(d).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"}):"";
+function trmTexto(t){const A=Array.isArray(t.acoes)?t.acoes:[];
+  const tab=`<div class="tab"><table class="sim-t"><thead><tr><th>Nº</th><th>Ação</th><th>Local</th><th>Período</th></tr></thead><tbody>${A.map((a,i)=>`<tr><td>${i+1}</td><td>${esc(a.titulo||"")}</td><td>${esc(a.local||"")}</td><td>${esc(a.periodo||"")}</td></tr>`).join("")}</tbody></table></div>`;
+  return String(t.texto||"").split(/\n\s*\n/).map(b=>{b=b.trim();if(!b)return "";if(b==="[[ACOES]]")return tab;if(/^\d+\.\s/.test(b)&&b.length<60)return `<h3 class="sec" style="font-size:15px;margin:14px 0 4px">${esc(b)}</h3>`;
+    if(/^[a-z]\)\s/.test(b))return `<p style="margin:4px 0 4px 18px">${esc(b)}</p>`;return `<p style="margin:6px 0">${esc(b)}</p>`;}).join("");}
+function trmStatus(t){return t.aceite_em?stTag("Aceito no portal em "+trmDH(t.aceite_em),"verde"):t.publicado?stTag("Aguardando o aceite do RC","amarelo"):stTag("Ainda não liberado para o RC","cinza");}
+function trmCard(t,mkt){const nome=mkt?((S.mkPessoas||[]).find(p=>p.id===t.user_id)||{}).nome||"RC":"";
+  const val=t.valor_limite?"R$ "+Number(t.valor_limite).toLocaleString("pt-BR",{minimumFractionDigits:2}):"";
+  return `<section class="bloco" style="border-left:4px solid var(--amarelo,#ffdb00)"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><div style="min-width:0"><h2 class="sec" style="margin:0">${esc(t.titulo)}${t.safra?" · safra "+esc(t.safra):""}</h2>
+    <span class="meta">${mkt?esc(nome)+" · ":""}${val?"Limite global de "+val+" para "+(t.acoes||[]).length+" ações":""}</span><div class="bd-tags" style="margin-top:6px">${trmStatus(t)}${t.arquivo_path?stTag("Assinado no Clicksign","verde"):""}</div></div></div>
+    ${t.aceite_em?`<p class="meta" style="margin:8px 0 0">Aceite registrado por ${esc(t.aceite_nome||"")} em ${trmDH(t.aceite_em)}${mkt&&t.aceite_ip?" · IP "+esc(t.aceite_ip):""}.</p>`:""}
+    ${t.arquivo_path?`<p class="meta" style="margin:4px 0 0">Termo assinado: ${esc(t.arquivo_nome||"PDF")}${t.arquivo_em?" · enviado em "+trmDH(t.arquivo_em)+(t.arquivo_por?" por "+esc(t.arquivo_por):""):""}</p>`:""}
+    <details style="margin-top:8px" ${!mkt&&!t.aceite_em?"open":""}><summary><strong>Ler o termo completo</strong></summary><div style="margin-top:8px;max-width:820px">${trmTexto(t)}</div></details>
+    ${!mkt&&!t.aceite_em?`<form class="form-card" id="f-termo" data-id="${t.id}" style="margin-top:10px"><label style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" id="trm_ok" required style="width:auto;margin-top:3px"> <span>Li o termo, concordo com as condições e com o limite global de ${val||"apoio"} para todas as ações listadas, e me comprometo a prestar contas com notas fiscais e fotos.</span></label><div class="acoes"><button class="btn" type="submit">Aceitar o termo</button></div><p class="meta" style="margin:6px 0 0">O portal registra o seu nome, a data e o horário do aceite. A via assinada no Clicksign fica disponível aqui depois.</p></form>`:""}
+    <div class="acoes" style="margin-top:10px">${t.arquivo_path?`<button class="btn sec" data-a="termo-baixar" data-v="${t.id}">Baixar o termo assinado</button>`:""}
+      ${mkt&&!t.publicado?`<button class="btn" data-a="termo-liberar" data-v="${t.id}">Liberar para o RC aceitar</button>`:""}
+      ${mkt?`<label class="btn sec" style="cursor:pointer">${t.arquivo_path?"Trocar o PDF assinado":"Enviar o PDF assinado (Clicksign)"}<input type="file" accept="application/pdf" data-termo-up="${t.id}" hidden></label>`:""}</div></section>`;}
+function vTermosRC(){if(S.demo||ehMkt())return "";if(S.termos===undefined){S.termos=null;termosCarregar();return "";}const L=(S.termos||[]);if(!L.length)return "";
+  return `<div style="margin-bottom:12px"><h2 class="sec">Seus termos com a Barenbrug</h2>${L.map(t=>trmCard(t,false)).join("")}</div>`;}
+function vTermosMkt(){if(S.demo||!ehMkt())return "";if(S.termos===undefined){S.termos=null;termosCarregar();return "";}const L=(S.termos||[]);if(!L.length)return "";
+  return `<div style="margin:10px 0 14px"><h2 class="sec">Termos de apoio dos RCs</h2><p class="sub" style="margin:0 0 8px">O RC lê e aceita no portal (fica registrado nome, data e horário). Depois da assinatura no Clicksign, envie aqui o PDF assinado: o RC também consegue baixar.</p>${L.map(t=>trmCard(t,true)).join("")}</div>`;}
 function vRCEventos(){
   if(!S.mk){if(!S._rceBusy){S._rceBusy=1;carregarMkt().then(()=>{S._rceBusy=0;render();}).catch(()=>{S._rceBusy=0;});}return `<div class="carregando">Carregando os eventos…</div>`;}
   const g=ehMkt();const X=S.mk.filter(a=>mkEhRC(a)&&!a.agrupador&&a.status!=="Cancelada");
@@ -8690,8 +8720,9 @@ function vRCEventos(){
   const tot=X.filter(a=>a.status!=="Recusada");
   const st=a=>a.status==="Solicitada"?stTag("Aguardando o Marketing","amarelo"):a.status==="Em análise"?stTag("Em análise","azul"):a.status==="Pausada"?stTag("Pausada","cinza"):a.status==="Recusada"?stTag("Recusada","vermelho"):a.status==="Concluída"?stTag("Realizado","verde"):stTag("Aprovado · "+a.status,"verde");
   const lin=a=>`<div class="linha mk-linha"><div style="min-width:0"><button class="link" data-a="mk-abrir" data-v="${a.id}" style="text-align:left"><strong>${esc(a.titulo)}</strong></button><span class="meta">${esc([a.inicio?mkData(a.inicio)+(a.fim&&a.fim!==a.inicio?" a "+mkData(a.fim):""):"sem data",a.local||"",a.tipo||""].filter(Boolean).join(" · "))}</span><span class="bd-tags">${st(a)}${g?stTag(mkFin(a),MK_FIN_COR[mkFin(a)]||"cinza"):""}</span></div>${g?`<div style="text-align:right"><strong class="val">${fmtK0(a.status==="Solicitada"?ped(a):mkCusto(a))}</strong><span class="meta" style="display:block">${a.status==="Solicitada"?"pedido":"verba"}</span></div>`:""}</div>`;
+  const _trm=vTermosMkt();
   return `<div><h1 class="titulo">Eventos dos RCs</h1><p class="sub">Dias de campo, feiras, dias de negócio e outras ações que os RCs pedem ao Marketing. Ficam aqui, separados do quadro interno do Marketing. A verba de cada evento segue a mesma regra das outras ações e conta na Gestão das ações: só consome a verba depois de aprovado (A fazer em diante). Toque no evento para abrir o cartão.</p></div>
-  <div class="metrics" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))"><div class="metric"><span>Eventos</span><strong>${tot.length}</strong><span class="meta">${Object.keys(grp).length} ${Object.keys(grp).length===1?"RC":"RCs"}</span></div><div class="metric"><span>Em aberto</span><strong>${tot.filter(ABERTO).length}</strong></div><div class="metric"><span>Realizados</span><strong>${tot.filter(a=>a.status==="Concluída").length}</strong></div>${g?`<div class="metric"><span>Verba</span><strong>${fmtK0(tot.reduce((t,a)=>t+mkCusto(a),0))}</strong><span class="meta">aprovado e em análise</span></div>`:""}</div>
+  ${_trm}<div class="metrics" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))"><div class="metric"><span>Eventos</span><strong>${tot.length}</strong><span class="meta">${Object.keys(grp).length} ${Object.keys(grp).length===1?"RC":"RCs"}</span></div><div class="metric"><span>Em aberto</span><strong>${tot.filter(ABERTO).length}</strong></div><div class="metric"><span>Realizados</span><strong>${tot.filter(a=>a.status==="Concluída").length}</strong></div>${g?`<div class="metric"><span>Verba</span><strong>${fmtK0(tot.reduce((t,a)=>t+mkCusto(a),0))}</strong><span class="meta">aprovado e em análise</span></div>`:""}</div>
   ${g?`<div style="margin-top:10px">${mkBarraRegraHTML(tot)}</div>`:""}
   <div class="filtros" style="margin:10px 0 0">${[["","Todos"],["ab","Em aberto"],["fe","Realizados"],["re","Recusados"]].map(([k,t])=>`<button class="chip" data-a="rce-f" data-v="${k}" aria-pressed="${fs===k}">${t}</button>`).join("")}</div>
   ${Object.keys(grp).length?Object.entries(grp).sort((a,b)=>b[1].length-a[1].length).map(([rc,xs])=>`<section class="bloco"><h2 class="sec">${esc(rc)} · ${xs.length}</h2><div class="lista">${xs.slice().sort((a,b)=>String(a.inicio||"9").localeCompare(String(b.inicio||"9"))).map(lin).join("")}</div></section>`).join(""):`<div class="vazio">Nenhum evento de RC${fs?" com este filtro":""}.</div>`}
@@ -16343,6 +16374,8 @@ const mkNum=v=>{const t=String(v==null?"":v).trim();if(!t)return 0;const n=parse
 document.addEventListener("click",async ev=>{
   const b=ev.target.closest("[data-a]");if(!b)return;const a=b.dataset.a,v=b.dataset.v;
   if(a==="rce-f"){S.rceF=v;render();return;}
+  if(a==="termo-liberar"){if(b.dataset.conf!=="1"){b.dataset.conf="1";b.textContent="Confirmar: liberar para o RC";return;}const {error}=await sb.from("rc_termos").update({publicado:true,atualizado_em:new Date().toISOString()}).eq("id",+v);if(error){aviso("Não foi possível liberar o termo.");return;}aviso("Termo liberado. O RC vê o termo em Ações de Marketing.");S.termos=undefined;render();return;}
+  if(a==="termo-baixar"){const t=(S.termos||[]).find(x=>x.id===+v);if(!t||!t.arquivo_path)return;const {data,error}=await sb.storage.from("termos").createSignedUrl(t.arquivo_path,600);if(error||!data){aviso("Não foi possível abrir o arquivo.");return;}window.open(data.signedUrl,"_blank","noopener");return;}
   if(a==="rce-ir"){S.secao="conecta-rc";S.pag="rc-eventos";render();window.scrollTo(0,0);return;}
   if(a==="mk-abrir"){if(S.secao==="conecta-rc"){S.secao="acoes-mkt";S.mkVolta="rc-eventos";S.mkPn=null;S.mkSel=+v;S.mkEdit=false;S.mkCustoEd=null;S.mkDel=false;S.pag="acoes-card";render();window.scrollTo(0,0);carregarMkCard(+v);return;}if(S.pag!=="acoes-card")S.mkVolta=S.pag;S.mkPn=null;S.mkSel=+v;S.mkEdit=false;S.mkCustoEd=null;S.mkDel=false;S.pag="acoes-card";render();window.scrollTo(0,0);carregarMkCard(+v);return;}
   if(a==="mk-nova"){if(!ehMkt())return;S.mkPre=null;S.mkNovaTarefa=v==="tarefa";S.pag="acoes-nova";render();window.scrollTo(0,0);return;}
@@ -17439,7 +17472,7 @@ function renderApp(){
     if(/^vit-/.test(S.pag)&&veVit()){app.innerHTML=cabecalho()+subnavAcoes()+`<main class="largo">${vVit()}</main>`;return;}
     if(/^brindes-/.test(S.pag)&&veBrindes()){app.innerHTML=cabecalho()+subnavAcoes()+`<main class="largo">${vBrindes()}</main>`;if(!S.bd)carregarBrindes();return;}
     if(S.pag==="acoes-evtmerc"&&evtVe()){app.innerHTML=cabecalho()+subnavAcoes()+`<main class="largo">${vIntEventos()}</main>`;return;}
-    if(veAcoesMkt()){if(!/^acoes-/.test(S.pag))S.pag="acoes-quadro";app.innerHTML=cabecalho()+subnavAcoes()+`<main class="largo">${vAcoesMkt()}</main>`;if(!S.mk)carregarMkt();return;}
+    if(veAcoesMkt()){if(!/^acoes-/.test(S.pag))S.pag="acoes-quadro";app.innerHTML=cabecalho()+subnavAcoes()+`<main class="largo">${S.pag==="acoes-quadro"?vTermosRC():""}${vAcoesMkt()}</main>`;if(!S.mk)carregarMkt();return;}
     if(veBrindes()||veVit()){S.pag=veBrindes()?"brindes-catalogo":"vit-lista";render();return;}
     S.secao=null;S.pag="hub";
   }
