@@ -2150,6 +2150,7 @@ document.addEventListener("change",async ev=>{const t=ev.target;if(!t||!t.datase
 document.addEventListener("change",ev=>{if(ev.target&&ev.target.id==="lo_eq_uf"){S.loEqUF=ev.target.value;render();}});
 document.addEventListener("change",ev=>{if(ev.target&&ev.target.id==="ng_novo"){const x=document.getElementById("ng_extra");if(x)x.hidden=!ev.target.checked;}if(ev.target&&ev.target.id==="mkt_pasta"&&ev.target.files&&ev.target.files.length){if(!ehAdmin())return;ev.target.disabled=true;importarPastaMkt(ev.target.files);}});
 async function boot(){
+  if(tribTok){tribIniciar();return;}
   if(convTok){convIniciar();return;}
   if(rcTok){rcConvIniciar();return;}
   if(agTok){agIniciar();return;}
@@ -2420,6 +2421,169 @@ function vAgendaPainel(){if(!S.agAberto)return "";if(!S.agenda){carregarAgenda()
 /* ===== Convite das revendas: página sem login (?convite=TOKEN) para a revenda indicar quem vai acessar o portal. Cada revenda tem o seu link. ===== */
 const CONV_CARGOS=["Proprietário ou gestor","Gerente comercial","Vendedor","Financeiro","Marketing","Outro"];
 const convTok=(()=>{try{const t=new URLSearchParams(location.search).get("convite");return t&&/^[a-f0-9]{24,64}$/i.test(t)?t:null;}catch(_){return null;}})();
+/* ===== Reforma tributária (CBS/IBS): atualização cadastral de fornecedores (revendas e RCs) =====
+   Link público ?tributario=<token> (formulário) + aba Marketing + Financeiro › Reforma tributária (acompanhamento). */
+const tribTok=(()=>{try{const t=new URLSearchParams(location.search).get("tributario");return t&&/^[a-f0-9]{32}$/i.test(t)?t.toLowerCase():null;}catch(_){return null;}})();
+const TRIB_REG=[["Simples Nacional Puro","Operação sem destaque de CBS/IBS (não gera direito a crédito)."],["Simples Nacional Híbrido","Operação com recolhimento pelo regime regular de CBS/IBS (gera direito a crédito integral)."],["Lucro Presumido",""],["Lucro Real",""]];
+const tribLink=t=>"https://portalconectabarenbrug.com.br/?tributario="+t;
+const tribDoc=v=>{const d=String(v||"").replace(/\D/g,"").slice(0,14);if(d.length<=11)return d.replace(/(\d{3})(\d)/,"$1.$2").replace(/(\d{3})(\d)/,"$1.$2").replace(/(\d{3})(\d{1,2})$/,"$1-$2");return d.replace(/^(\d{2})(\d)/,"$1.$2").replace(/^(\d{2})\.(\d{3})(\d)/,"$1.$2.$3").replace(/\.(\d{3})(\d)/,".$1/$2").replace(/(\d{4})(\d)/,"$1-$2");};
+const tribMeses=()=>{const M=["jan","fev","mar","abr","mai","jun","jul","ago","set","out","nov","dez"];const h=new Date();let d=new Date(Math.max(new Date(2026,11,1),new Date(h.getFullYear(),h.getMonth()-1,1)));const o=[];
+  for(let i=0;i<14;i++){o.push([d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0"),M[d.getMonth()]+"/"+d.getFullYear()]);d=new Date(d.getFullYear(),d.getMonth()+1,1);}return o;};
+const tribComp=c=>{const m=/^(\d{4})-(\d{2})$/.exec(String(c||""));return m?["jan","fev","mar","abr","mai","jun","jul","ago","set","out","nov","dez"][+m[2]-1]+"/"+m[1]:"—";};
+async function tribIniciar(){S.trib={estado:"carregando"};render();
+  try{const {data,error}=await sb.rpc("trib_info",{p_token:tribTok});
+    if(error||!data){S.trib={estado:"invalido"};}else{const u=data.ultima||{};
+      S.trib={estado:"form",info:data,d:{razao_social:u.razao_social||"",cnpj:tribDoc(u.cnpj||data.cnpj||""),resp_nome:u.resp_nome||data.contato_nome||"",resp_cargo:u.resp_cargo||"",resp_email:u.resp_email||data.email||"",resp_telefone:u.resp_telefone||data.telefone||"",regime:u.regime||"",competencia:"",cnd_validade:"",obs:"",declaracao:false}};}}
+  catch(_){S.trib={estado:"invalido"};}render();}
+function vTribPub(){const T=S.trib||{};const topo=`<header class="conv-top"><img src="${LOGO}" alt="Barenbrug" class="logo"><span>Barenbrug do Brasil</span></header>`;
+  if(T.estado==="carregando")return topo+`<main class="conv-main"><div class="carregando">Carregando…</div></main>`;
+  if(T.estado==="invalido")return topo+`<main class="conv-main"><div class="form-card"><h1 class="titulo" style="font-size:1.5rem">Link inválido ou desativado</h1><p>Este link não está mais valendo. Fale com o seu contato na Barenbrug para receber um novo.</p></div></main>`;
+  const I=T.info||{};
+  if(T.estado==="ok")return topo+`<main class="conv-main"><div class="form-card"><span class="rot">Atualização cadastral · Reforma Tributária</span><h1 class="titulo" style="font-size:1.6rem">Recebemos as suas informações</h1><p>Obrigado pela parceria! A equipe da Barenbrug confere o cadastro e, se precisar de algo, entra em contato.</p><p>Guarde este link: a partir de janeiro de 2027, você usa o mesmo endereço todo mês para informar o regime tributário vigente e enviar a CND Federal atualizada.</p>${T.semCnd?`<p><strong>Faltou a CND Federal.</strong> Quando tiver o arquivo, volte por este mesmo link e envie.</p>`:""}</div></main>`;
+  const d=T.d||{};const f=(id,l,k,o)=>`<div><label for="${id}">${l}</label><input id="${id}" data-tk="${k}" value="${esc(d[k]||"")}" ${o||""}></div>`;
+  const u=I.ultima;
+  return topo+`<main class="conv-main"><form class="form-card" id="f-trib" novalidate>
+    <span class="rot">Atualização cadastral · Reforma Tributária</span>
+    <h1 class="titulo" style="font-size:1.6rem;margin:4px 0 10px">Olá${I.contato_nome?", "+esc(String(I.contato_nome).split(" ")[0]):""}! Vamos atualizar o seu cadastro?</h1>
+    <p>Para nos adequarmos à Reforma Tributária e ao aproveitamento dos créditos de <strong>CBS</strong> (Contribuição sobre Bens e Serviços) e <strong>IBS</strong> (Imposto sobre Bens e Serviços), estamos atualizando o cadastro dos nossos parceiros e fornecedores.</p>
+    <p>A partir de <strong>01/01/2027</strong>, passa a ser necessário informar <strong>mensalmente</strong> o seu <strong>regime tributário</strong> e manter a <strong>CND Federal</strong> (Certidão Negativa de Débitos) atualizada. É um requisito da nossa governança fiscal e nada muda na forma como trabalhamos juntos.</p>
+    <p class="meta">Leva cerca de 3 minutos.${I.prazo?` Pedimos o preenchimento até <strong>${esc(I.prazo)}</strong>.`:""} Cadastro de: <strong>${esc(I.nome||"")}</strong></p>
+    ${u?`<div class="aviso-est" role="note" style="margin:8px 0"><strong>Última atualização: ${esc(new Date(u.em).toLocaleDateString("pt-BR"))}</strong><p style="margin:4px 0 0">Regime informado: ${esc(u.regime||"")}${u.competencia?" · referência "+esc(tribComp(u.competencia)):""}. Confira os dados abaixo e envie de novo para o mês atual.</p></div>`:""}
+    <h2 class="sec" style="margin-top:14px">1. Sua empresa</h2>
+    <div class="campos">${f("tb_razao","Razão social *","razao_social",'autocomplete="organization" required')}${f("tb_cnpj","CNPJ *","cnpj",'inputmode="numeric" required')}</div>
+    <h2 class="sec" style="margin-top:14px">2. Quem está preenchendo</h2>
+    <div class="campos">${f("tb_nome","Seu nome *","resp_nome",'autocomplete="name" required')}${f("tb_cargo","Cargo ou função","resp_cargo","")}${f("tb_email","E-mail *","resp_email",'type="email" autocomplete="email" required')}${f("tb_tel","Telefone ou WhatsApp","resp_telefone",'inputmode="tel" autocomplete="tel"')}</div>
+    <h2 class="sec" style="margin-top:14px">3. Regime tributário *</h2>
+    <div role="radiogroup" aria-label="Regime tributário" style="display:grid;gap:8px">${TRIB_REG.map(([r,dsc],i)=>`<label style="display:flex;gap:10px;align-items:flex-start;border:1px solid #d5dde2;border-radius:10px;padding:10px 12px;cursor:pointer;${d.regime===r?"border-color:#00A8E2;background:#eef9fd":""}"><input type="radio" name="tb_reg" data-tk="regime" value="${esc(r)}" ${d.regime===r?"checked":""} style="margin-top:3px"><span><strong>${esc(r)}</strong>${dsc?`<br><span class="meta">${esc(dsc)}</span>`:""}</span></label>`).join("")}</div>
+    <div class="campos" style="margin-top:10px"><div><label for="tb_comp">Mês de referência</label><select id="tb_comp" data-tk="competencia"><option value="">Situação atual</option>${tribMeses().map(([v,t])=>`<option value="${v}" ${d.competencia===v?"selected":""}>${t}</option>`).join("")}</select></div></div>
+    <h2 class="sec" style="margin-top:14px">4. CND Federal</h2>
+    <p class="meta" style="margin:0 0 6px">Certidão Negativa de Débitos relativos aos tributos federais (Receita Federal/PGFN), em PDF ou imagem, até 10 MB. Se não tiver agora, envie depois por este mesmo link.</p>
+    <div class="campos"><div><label for="tb_cnd">Arquivo da CND</label><input id="tb_cnd" type="file" accept="application/pdf,image/jpeg,image/png"></div><div><label for="tb_val">Válida até</label><input id="tb_val" type="date" data-tk="cnd_validade" value="${esc(d.cnd_validade||"")}"></div></div>
+    <div style="margin-top:10px"><label for="tb_obs">Observações (opcional)</label><textarea id="tb_obs" data-tk="obs" rows="2">${esc(d.obs||"")}</textarea></div>
+    <label style="display:flex;gap:10px;align-items:flex-start;margin-top:12px"><input type="checkbox" data-tk="declaracao" ${d.declaracao?"checked":""} style="margin-top:3px"><span>Declaro que as informações acima são verdadeiras e me comprometo a comunicar à Barenbrug qualquer mudança de regime tributário.</span></label>
+    ${T.erro?`<p class="erro" role="alert" style="color:#b3261e;margin:10px 0 0"><strong>${esc(T.erro)}</strong></p>`:""}
+    <div class="acoes" style="margin-top:14px"><button class="btn" type="submit" ${T.busy?"disabled":""}>${T.busy?"Enviando…":"Enviar atualização"}</button></div>
+    <p class="meta" style="margin-top:12px">${I.whats?`Dúvidas? Fale com a nossa equipe de cadastro pelo WhatsApp <strong>${esc(I.whats)}</strong>${I.email_cadastro?" ou pelo e-mail <strong>"+esc(I.email_cadastro)+"</strong>":""}. `:I.email_cadastro?`Dúvidas? Escreva para <strong>${esc(I.email_cadastro)}</strong>. `:""}Seus dados são usados só para o cadastro fiscal na Barenbrug.<br><strong>BARENBRUG DO BRASIL SEMENTES LTDA</strong> · CNPJ 15.574.816/0001-04</p>
+  </form></main>`;}
+document.addEventListener("input",ev=>{const t=ev.target;if(!t||!t.dataset||!t.dataset.tk||!S.trib||!S.trib.d)return;
+  if(t.dataset.tk==="cnpj"){const p=t.selectionStart===t.value.length;t.value=tribDoc(t.value);if(p)t.selectionStart=t.selectionEnd=t.value.length;}
+  S.trib.d[t.dataset.tk]=t.type==="checkbox"?t.checked:t.value;});
+document.addEventListener("change",ev=>{const t=ev.target;if(!t||!t.dataset||!t.dataset.tk||!S.trib||!S.trib.d)return;S.trib.d[t.dataset.tk]=t.type==="checkbox"?t.checked:t.value;if(t.type==="radio"){const sc=window.scrollY;render();window.scrollTo(0,sc);}});
+document.addEventListener("submit",async ev=>{if(!ev.target||ev.target.id!=="f-trib")return;ev.preventDefault();const T=S.trib;if(!T||T.busy)return;const d=T.d;
+  const fail=m=>{T.erro=m;T.busy=false;const sc=window.scrollY;render();window.scrollTo(0,sc);};
+  const doc=String(d.cnpj||"").replace(/\D/g,"");
+  if(!String(d.razao_social||"").trim())return fail("Informe a razão social.");
+  if(doc.length!==14&&doc.length!==11)return fail("Informe um CNPJ válido.");
+  if(!String(d.resp_nome||"").trim())return fail("Informe o seu nome.");
+  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(d.resp_email||"").trim()))return fail("Informe um e-mail válido.");
+  if(!d.regime)return fail("Escolha o regime tributário.");
+  if(!d.declaracao)return fail("Marque a declaração para enviar.");
+  const inp=document.getElementById("tb_cnd");const file=inp&&inp.files&&inp.files[0];
+  if(file&&file.size>10*1024*1024)return fail("A CND tem mais de 10 MB. Envie um arquivo menor.");
+  T.busy=true;T.erro=null;render();
+  let cnd=null;
+  if(file){try{const ext=(file.name.split(".").pop()||"").toLowerCase();
+      const {data,error}=await sb.functions.invoke("trib",{body:{acao:"cnd",token:tribTok,ext}});
+      if(error||!data||!data.path)return fail((data&&data.error)||"Não foi possível enviar a CND agora. Tente de novo ou envie sem o arquivo.");
+      const up=await sb.storage.from("trib-cnd").uploadToSignedUrl(data.path,data.token,file,{contentType:file.type||undefined});
+      if(up.error)return fail("Não foi possível enviar a CND agora. Tente de novo ou envie sem o arquivo.");cnd=data.path;}
+    catch(_){return fail("Não foi possível enviar a CND agora. Tente de novo ou envie sem o arquivo.");}}
+  const {error}=await sb.rpc("trib_responder",{p_token:tribTok,p:{...d,cnpj:doc,cnd_path:cnd}});
+  if(error)return fail(String(error.message||"").replace(/^.*?:\s*/,"")||"Não foi possível enviar agora.");
+  S.trib={estado:"ok",info:T.info,semCnd:!cnd};render();window.scrollTo(0,0);});
+
+/* ---- Acompanhamento (Marketing + Financeiro › Reforma tributária) ---- */
+async function tribCarregar(){const R=S.tribAdm||(S.tribAdm={});R.busy=true;
+  try{const [a,b,c]=await Promise.all([sb.from("trib_fornec").select("*").order("tipo").order("nome").limit(2000),sb.from("trib_respostas").select("*").order("criado_em",{ascending:false}).limit(5000),sb.rpc("trib_config")]);
+    if(a.error)throw a.error;R.L=a.data||[];R.resp=b.data||[];R.cfg=c.data||{};R.erro=null;}
+  catch(e){R.erro=String(e&&e.message||e);}R.busy=false;render();}
+function tribSit(x){if(!x.ativo)return ["inativo","Desativado"];if(x.checagem==="pendencia")return ["pend","Com pendência"];if(x.respondido_em&&x.checagem==="conferido")return ["conf","Conferido"];if(x.respondido_em)return ["resp","Respondeu"];if(x.aberto_em)return ["abriu","Abriu, não respondeu"];if(x.enviado_em)return ["env","Enviado, não abriu"];return ["nao","Não enviado"];}
+const TRIB_COR={nao:"#5f6b72",env:"#00557a",abriu:"#8a6d00",resp:"#00A8E2",conf:"#1e1e1e",pend:"#b3261e",inativo:"#9aa5ab"};
+function vTrib(){const R=S.tribAdm;if(!R||!R.L){if(!R||!R.busy)tribCarregar();return `<div class="carregando">Carregando os fornecedores…</div>`;}
+  if(R.erro)return `<div class="vazio">Não foi possível carregar (${esc(R.erro)}). <button class="link" data-a="trib-rec">Tentar de novo</button></div>`;
+  const ft=R.ft||"",fs=R.fs||"",q=(R.q||"").toLowerCase();const ativos=R.L.filter(x=>x.ativo);
+  const cnt=k=>ativos.filter(x=>tribSit(x)[0]===k).length;const env=ativos.filter(x=>x.enviado_em).length,resp=ativos.filter(x=>x.respondido_em).length;
+  const reg={};ativos.filter(x=>x.regime).forEach(x=>reg[x.regime]=(reg[x.regime]||0)+1);
+  const L=R.L.filter(x=>(!ft||x.tipo===ft)&&(fs?tribSit(x)[0]===fs:x.ativo)&&(!q||[x.nome,x.contato_nome,x.email,x.cnpj_ref,x.regime].join(" ").toLowerCase().includes(q)));
+  const sel=R.sel||(R.sel={});const nSel=Object.keys(sel).filter(k=>sel[k]).length;
+  const hoje=new Date().toISOString().slice(0,10);
+  const C=R.cfg||{};
+  const lin=x=>{const s=tribSit(x);const ab=R.aberto===x.id;const ult=R.resp.find(r=>r.fornec_id===x.id);
+    const venc=x.cnd_validade&&x.cnd_validade<hoje;
+    return `<tr${ab?' class="sim-on"':""}><td><input type="checkbox" aria-label="Selecionar ${esc(x.nome)}" data-tsel="${x.id}" ${sel[x.id]?"checked":""}></td>
+      <td><button class="link" data-a="trib-abrir" data-v="${x.id}"><strong>${esc(x.nome)}</strong></button><br><span class="meta">${esc(x.tipo)}${x.contato_nome?" · "+esc(x.contato_nome):""}${x.email?"<br>"+esc(x.email):` · <span style="color:#b3261e">sem e-mail</span>`}</span></td>
+      <td><span style="display:inline-block;font-size:.75rem;font-weight:700;padding:2px 8px;border-radius:10px;color:#fff;background:${TRIB_COR[s[0]]}">${s[1]}</span></td>
+      <td>${x.enviado_em?ngDt(x.enviado_em)+`<br><span class="meta">${esc(x.envio_canal||"")}${x.envios>1?" · "+x.envios+" envios":""}</span>`:"—"}</td>
+      <td>${x.aberto_em?ngDt(x.ultimo_aberto_em||x.aberto_em):"—"}</td>
+      <td>${x.respondido_em?`<strong>${esc(x.regime||"")}</strong><br><span class="meta">${ngDt(x.respondido_em)}${x.competencia?" · ref. "+esc(tribComp(x.competencia)):""}</span>`:"—"}</td>
+      <td>${x.cnd_path?`<button class="link" data-a="trib-cnd" data-v="${esc(x.cnd_path)}">Ver CND</button>`:x.respondido_em?`<span style="color:#b3261e">Falta</span>`:"—"}${x.cnd_validade?`<br><span class="meta" ${venc?'style="color:#b3261e"':""}>${venc?"venceu ":"até "}${esc(x.cnd_validade.split("-").reverse().join("/"))}</span>`:""}</td>
+      <td>${ult?esc(ult.cnpj.length===14?tribDoc(ult.cnpj):tribDoc(ult.cnpj)):x.cnpj_ref?`<span class="meta">${esc(tribDoc(x.cnpj_ref))}</span>`:"—"}</td></tr>
+      ${ab?`<tr><td></td><td colspan="7">${tribDet(x)}</td></tr>`:""}`;};
+  return `<div><h1 class="titulo">Reforma tributária · cadastro de fornecedores</h1><p class="sub">Revendas do Conecta Revendas e RCs informam o regime tributário (CBS/IBS) e a CND Federal pelo link que recebem. Acompanhe aqui quem recebeu, quem abriu, quem respondeu e confira cada cadastro.</p></div>
+  <div class="metrics">
+    <div class="metric"><span>Fornecedores</span><strong>${ativos.length}</strong><span class="meta">${ativos.filter(x=>x.tipo==="Revenda").length} revendas · ${ativos.filter(x=>x.tipo==="RC").length} RCs${ativos.filter(x=>x.tipo==="Outro").length?" · "+ativos.filter(x=>x.tipo==="Outro").length+" outros":""}</span></div>
+    <div class="metric"><span>Receberam o link</span><strong>${env}</strong><span class="meta">${ativos.length-env} ainda não enviados</span></div>
+    <div class="metric"><span>Responderam</span><strong>${resp}</strong><span class="meta">${cnt("abriu")} abriram e não responderam</span></div>
+    <div class="metric"><span>Conferidos</span><strong>${cnt("conf")}</strong><span class="meta">${cnt("resp")} aguardando conferência · ${cnt("pend")} com pendência</span></div>
+  </div>
+  ${Object.keys(reg).length?`<p class="meta" style="margin:4px 0 12px">Regimes informados: ${TRIB_REG.map(([r])=>reg[r]?`<strong>${esc(r)}</strong> ${reg[r]}`:"").filter(Boolean).join(" · ")}</p>`:""}
+  <details class="bloco" ${C.trib_prazo||C.trib_whats?"":"open"}><summary><strong>Informações que aparecem no formulário e no e-mail</strong> <span class="meta">prazo e contato da equipe de cadastro</span></summary>
+    <form id="f-trib-cfg" class="campos" style="margin-top:8px"><div><label for="tc_prazo">Prazo para responder</label><input id="tc_prazo" name="trib_prazo" placeholder="ex.: 15/01/2027" value="${esc(C.trib_prazo||"")}"></div><div><label for="tc_whats">WhatsApp da equipe de cadastro</label><input id="tc_whats" name="trib_whats" placeholder="(16) 9 0000-0000" value="${esc(C.trib_whats||"")}"></div><div><label for="tc_email">E-mail da equipe de cadastro</label><input id="tc_email" name="trib_email" value="${esc(C.trib_email||"")}"></div><div style="align-self:end"><button class="btn sec" type="submit">Salvar</button></div></form></details>
+  <div class="filtros" role="group" aria-label="Tipo">${[["","Todos"],["Revenda","Revendas"],["RC","RCs"],["Outro","Outros"]].map(([v,t])=>`<button class="chip" data-a="trib-ft" data-v="${v}" aria-pressed="${ft===v}">${t}</button>`).join("")}</div>
+  <div class="filtros" role="group" aria-label="Situação">${[["","Todas as situações"],["nao","Não enviado"],["env","Enviado, não abriu"],["abriu","Abriu, não respondeu"],["resp","Respondeu"],["conf","Conferido"],["pend","Com pendência"],["inativo","Desativados"]].map(([v,t])=>`<button class="chip" data-a="trib-fs" data-v="${v}" aria-pressed="${fs===v}">${t}${v&&v!=="inativo"?" ("+cnt(v)+")":""}</button>`).join("")}</div>
+  <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:8px 0"><input id="trib_q" placeholder="Buscar nome, e-mail, CNPJ ou regime" value="${esc(R.q||"")}" style="max-width:320px">
+    <button class="btn sec" data-a="trib-tudo">${L.every(x=>sel[x.id])&&L.length?"Desmarcar todos":"Marcar todos da lista"}</button>
+    <button class="btn" data-a="trib-env-conf" ${nSel?"":"disabled"}>Enviar o link por e-mail (${nSel})</button>
+    <button class="btn sec" data-a="trib-csv">Baixar planilha</button>
+    <button class="btn sec" data-a="trib-novo">Adicionar fornecedor</button></div>
+  ${R.conf?`<section class="bloco" style="box-shadow:inset 0 0 0 2px #FFDB00"><p style="margin:0 0 8px"><strong>Enviar o e-mail com o link para ${nSel} fornecedor${nSel>1?"es":""}?</strong> ${(()=>{const s=R.L.filter(x=>sel[x.id]);const se=s.filter(x=>!x.email).length;const ja=s.filter(x=>x.enviado_em).length;return [se?se+" sem e-mail (não recebem)":"",ja?ja+" já receberam antes (recebem de novo)":""].filter(Boolean).join(" · ");})()}</p><p class="meta" style="margin:0 0 8px">O e-mail sai em nome da Barenbrug do Brasil, com o texto da carta, o prazo${C.trib_prazo?" ("+esc(C.trib_prazo)+")":" (sem prazo definido)"} e o botão "Atualizar meu cadastro".</p><div class="acoes" style="margin:0"><button class="btn" data-a="trib-env" ${R.enviando?"disabled":""}>${R.enviando?"Enviando…":"Sim, enviar agora"}</button><button class="btn sec" data-a="trib-env-cancela">Cancelar</button></div></section>`:""}
+  ${R.novo?tribNovoForm():""}
+  ${L.length?`<div class="tab"><table class="fin-t"><thead><tr><th></th><th>Fornecedor</th><th>Situação</th><th>Envio</th><th>Abriu</th><th>Regime informado</th><th>CND Federal</th><th>CNPJ</th></tr></thead><tbody>${L.map(lin).join("")}</tbody></table></div>`:`<div class="vazio">Nenhum fornecedor neste filtro.</div>`}`;}
+function tribDet(x){const R=S.tribAdm;const H=R.resp.filter(r=>r.fornec_id===x.id);const u=H[0];const e=R.ed===x.id;
+  return `<div style="display:grid;gap:10px;padding:6px 0">
+    <div class="acoes" style="margin:0;flex-wrap:wrap"><button class="btn sec" data-a="trib-copiar" data-v="${x.id}">Copiar o link</button>${x.telefone||(u&&u.resp_telefone)?`<button class="btn sec" data-a="trib-wa" data-v="${x.id}">Enviar pelo WhatsApp</button>`:`<button class="btn sec" data-a="trib-wa" data-v="${x.id}">Mensagem para WhatsApp</button>`}<button class="btn sec" data-a="trib-manual" data-v="${x.id}">Marcar como enviado</button><button class="btn sec" data-a="trib-ed" data-v="${x.id}">Editar contato</button>${x.ativo?`<button class="link" data-a="trib-ativo" data-v="${x.id}">Desativar</button>`:`<button class="link" data-a="trib-ativo" data-v="${x.id}">Reativar</button>`}</div>
+    ${e?`<form id="f-trib-ed" data-id="${x.id}" class="campos"><div><label>Nome</label><input name="nome" value="${esc(x.nome)}"></div><div><label>Contato</label><input name="contato_nome" value="${esc(x.contato_nome||"")}"></div><div><label>E-mail</label><input name="email" value="${esc(x.email||"")}"></div><div><label>Telefone/WhatsApp</label><input name="telefone" value="${esc(x.telefone||"")}"></div><div><label>CNPJ</label><input name="cnpj_ref" value="${esc(tribDoc(x.cnpj_ref||""))}"></div><div style="align-self:end"><button class="btn" type="submit">Salvar</button></div></form>`:""}
+    ${u?`<div><strong>Última resposta (${fmtDataHora(u.criado_em)})</strong><br>${esc(u.razao_social)} · CNPJ ${esc(tribDoc(u.cnpj))}<br>Regime: <strong>${esc(u.regime)}</strong>${u.competencia?" · referência "+esc(tribComp(u.competencia)):""}<br>Preenchido por ${esc(u.resp_nome)}${u.resp_cargo?" ("+esc(u.resp_cargo)+")":""} · ${esc(u.resp_email)}${u.resp_telefone?" · "+esc(u.resp_telefone):""}${u.obs?`<br><span class="meta">Obs.: ${esc(u.obs)}</span>`:""}</div>`:`<p class="meta" style="margin:0">Ainda não respondeu.</p>`}
+    ${H.length>1?`<details><summary class="meta">Histórico (${H.length} respostas)</summary><ul style="margin:6px 0">${H.map(r=>`<li>${fmtDataHora(r.criado_em)} · ${esc(r.regime)}${r.competencia?" · ref. "+esc(tribComp(r.competencia)):""} · ${esc(r.resp_nome)}${r.cnd_path?` · <button class="link" data-a="trib-cnd" data-v="${esc(r.cnd_path)}">CND</button>`:""}</li>`).join("")}</ul></details>`:""}
+    ${u?`<form id="f-trib-chk" data-id="${x.id}" style="display:grid;gap:6px"><label for="tk_obs"><strong>Conferência</strong>${x.checado_em?` <span class="meta">· ${esc(x.checado_por_nome||"")} em ${ngDt(x.checado_em)}</span>`:""}</label><textarea id="tk_obs" name="obs" rows="2" placeholder="Anotação da conferência (opcional)">${esc(x.checagem_obs||"")}</textarea><div class="acoes" style="margin:0"><button class="btn" type="submit" name="st" value="conferido">Conferido</button><button class="btn sec" type="submit" name="st" value="pendencia">Tem pendência</button>${x.checagem!=="pendente"?`<button class="btn sec" type="submit" name="st" value="pendente">Voltar para "a conferir"</button>`:""}</div></form>`:""}
+  </div>`;}
+function tribNovoForm(){return `<section class="bloco"><h2 class="sec">Adicionar fornecedor</h2><form id="f-trib-novo" class="campos"><div><label>Nome ou razão social *</label><input name="nome" required></div><div><label>Tipo</label><select name="tipo"><option>Outro</option><option>Revenda</option><option>RC</option></select></div><div><label>Contato</label><input name="contato_nome"></div><div><label>E-mail</label><input name="email" type="email"></div><div><label>Telefone/WhatsApp</label><input name="telefone"></div><div><label>CNPJ</label><input name="cnpj_ref"></div><div class="acoes" style="margin:0;align-self:end"><button class="btn" type="submit">Adicionar</button><button class="btn sec" type="button" data-a="trib-novo">Cancelar</button></div></form></section>`;}
+const tribMsg=x=>`Olá${x.contato_nome?", "+String(x.contato_nome).split(" ")[0]:""}! Aqui é da Barenbrug do Brasil. Para nos adequarmos à Reforma Tributária (CBS/IBS), estamos atualizando o cadastro dos nossos parceiros: a partir de 01/01/2027 será preciso informar mensalmente o regime tributário e manter a CND Federal atualizada. Leva uns 3 minutos, por este link exclusivo da sua empresa:\n${tribLink(x.token)}`;
+document.addEventListener("input",ev=>{if(ev.target&&ev.target.id==="trib_q"&&S.tribAdm){S.tribAdm.q=ev.target.value;clearTimeout(S.tribAdm.qt);S.tribAdm.qt=setTimeout(()=>{const p=ev.target.selectionStart;render();const i=document.getElementById("trib_q");if(i){i.focus();try{i.setSelectionRange(p,p);}catch(_){}}},250);}});
+document.addEventListener("change",ev=>{const t=ev.target;if(t&&t.dataset&&t.dataset.tsel&&S.tribAdm){(S.tribAdm.sel||(S.tribAdm.sel={}))[t.dataset.tsel]=t.checked;const sc=window.scrollY;render();window.scrollTo(0,sc);}});
+async function tribUpd(id,patch,msg){const {error}=await sb.from("trib_fornec").update(patch).eq("id",id);if(error){aviso("Não foi possível salvar.");return false;}const x=S.tribAdm.L.find(y=>y.id===id);if(x)Object.assign(x,patch);if(msg)aviso(msg);const sc=window.scrollY;render();window.scrollTo(0,sc);return true;}
+document.addEventListener("click",async ev=>{const b=ev.target.closest&&ev.target.closest("[data-a^='trib-']");if(!b||!S.tribAdm)return;ev.preventDefault();const a=b.dataset.a,v=b.dataset.v,R=S.tribAdm;const re=()=>{const sc=window.scrollY;render();window.scrollTo(0,sc);};
+  const x=R.L&&R.L.find(y=>String(y.id)===String(v));
+  if(a==="trib-rec"){R.L=null;R.erro=null;tribCarregar();return;}
+  if(a==="trib-ft"){R.ft=v||"";re();return;}
+  if(a==="trib-fs"){R.fs=v||"";re();return;}
+  if(a==="trib-abrir"){R.aberto=R.aberto===+v?null:+v;R.ed=null;re();return;}
+  if(a==="trib-ed"){R.ed=R.ed===+v?null:+v;re();return;}
+  if(a==="trib-novo"){R.novo=!R.novo;re();return;}
+  if(a==="trib-tudo"){const q=(R.q||"").toLowerCase();const L=R.L.filter(x=>(!R.ft||x.tipo===R.ft)&&(R.fs?tribSit(x)[0]===R.fs:x.ativo)&&(!q||[x.nome,x.contato_nome,x.email,x.cnpj_ref,x.regime].join(" ").toLowerCase().includes(q)));const todos=L.length&&L.every(y=>R.sel[y.id]);L.forEach(y=>R.sel[y.id]=!todos);re();return;}
+  if(a==="trib-env-conf"){R.conf=true;re();return;}
+  if(a==="trib-env-cancela"){R.conf=false;re();return;}
+  if(a==="trib-env"){const ids=R.L.filter(y=>R.sel[y.id]&&y.email&&y.ativo).map(y=>y.id);if(!ids.length){aviso("Nenhum dos selecionados tem e-mail.");return;}R.enviando=true;re();
+    let ok=0,falhas=[];for(let i=0;i<ids.length;i+=25){const {data,error}=await sb.functions.invoke("trib",{body:{acao:"enviar",ids:ids.slice(i,i+25)}});if(error||!data){falhas.push("lote "+(i/25+1));continue;}ok+=data.enviados||0;falhas=falhas.concat((data.falhas||[]).map(f=>(R.L.find(y=>y.id===f.id)||{}).nome||f.id));}
+    R.enviando=false;R.conf=false;R.sel={};aviso(`${ok} e-mail${ok===1?"":"s"} enviado${ok===1?"":"s"}.${falhas.length?" Não foi para: "+falhas.slice(0,5).join(", ")+(falhas.length>5?"…":""):""}`);R.L=null;tribCarregar();return;}
+  if(a==="trib-copiar"&&x){const t=tribLink(x.token);try{await navigator.clipboard.writeText(t);aviso("Link copiado.");}catch(_){aviso(t);}return;}
+  if(a==="trib-wa"&&x){const tel=String(x.telefone||((R.resp.find(r=>r.fornec_id===x.id)||{}).resp_telefone)||"").replace(/\D/g,"");const n=tel?(tel.length<=11?"55"+tel:tel):"";window.open("https://wa.me/"+n+"?text="+encodeURIComponent(tribMsg(x)),"_blank","noopener");
+    if(!x.enviado_em)await tribUpd(x.id,{enviado_em:new Date().toISOString(),envio_canal:"WhatsApp",envios:(x.envios||0)+1,enviado_por_nome:(S.profile&&S.profile.nome)||null},"Marcado como enviado pelo WhatsApp.");return;}
+  if(a==="trib-manual"&&x){await tribUpd(x.id,{enviado_em:new Date().toISOString(),envio_canal:"manual",envios:(x.envios||0)+1,enviado_por_nome:(S.profile&&S.profile.nome)||null},"Marcado como enviado.");return;}
+  if(a==="trib-ativo"&&x){await tribUpd(x.id,{ativo:!x.ativo},x.ativo?"Fornecedor desativado.":"Fornecedor reativado.");return;}
+  if(a==="trib-cnd"){const {data,error}=await sb.storage.from("trib-cnd").createSignedUrl(v,300);if(error||!data){aviso("Não foi possível abrir a CND.");return;}window.open(data.signedUrl,"_blank","noopener");return;}
+  if(a==="trib-csv"){const H=["Tipo","Fornecedor","Contato","E-mail","Telefone","CNPJ","Situação","Enviado em","Canal","Abriu em","Respondeu em","Regime","Referência","CND válida até","Conferência","Anotação","Preenchido por","E-mail de quem preencheu"];
+    const q=s=>'"'+String(s??"").replace(/"/g,'""')+'"';const dt=s=>s?new Date(s).toLocaleString("pt-BR"):"";
+    const rows=R.L.map(x=>{const u=R.resp.find(r=>r.fornec_id===x.id)||{};return [x.tipo,x.nome,x.contato_nome,x.email,x.telefone,tribDoc(u.cnpj||x.cnpj_ref||""),tribSit(x)[1],dt(x.enviado_em),x.envio_canal,dt(x.aberto_em),dt(x.respondido_em),x.regime,x.competencia?tribComp(x.competencia):"",x.cnd_validade?x.cnd_validade.split("-").reverse().join("/"):"",x.checagem,x.checagem_obs,u.resp_nome,u.resp_email].map(q).join(";");});
+    const blob=new Blob(["\ufeff"+[H.map(q).join(";")].concat(rows).join("\r\n")],{type:"text/csv;charset=utf-8"});const l=document.createElement("a");l.href=URL.createObjectURL(blob);l.download="reforma_tributaria_fornecedores_"+new Date().toISOString().slice(0,10)+".csv";document.body.appendChild(l);l.click();setTimeout(()=>{URL.revokeObjectURL(l.href);l.remove();},500);return;}
+});
+document.addEventListener("submit",async ev=>{const f=ev.target;if(!f||!S.tribAdm)return;
+  if(f.id==="f-trib-cfg"){ev.preventDefault();const fd=new FormData(f);for(const k of ["trib_prazo","trib_whats","trib_email"]){const {error}=await sb.rpc("trib_config_set",{p_chave:k,p_valor:String(fd.get(k)||"")});if(error){aviso("Não foi possível salvar.");return;}S.tribAdm.cfg[k]=String(fd.get(k)||"").trim()||undefined;}aviso("Informações salvas.");render();return;}
+  if(f.id==="f-trib-ed"){ev.preventDefault();const fd=new FormData(f);const p={};["nome","contato_nome","email","telefone"].forEach(k=>p[k]=String(fd.get(k)||"").trim()||null);p.cnpj_ref=String(fd.get("cnpj_ref")||"").replace(/\D/g,"")||null;if(!p.nome){aviso("Informe o nome.");return;}S.tribAdm.ed=null;await tribUpd(+f.dataset.id,p,"Contato salvo.");return;}
+  if(f.id==="f-trib-chk"){ev.preventDefault();const st=(ev.submitter&&ev.submitter.value)||"conferido";const fd=new FormData(f);await tribUpd(+f.dataset.id,{checagem:st,checagem_obs:String(fd.get("obs")||"").trim()||null,checado_por_nome:(S.profile&&S.profile.nome)||null,checado_em:new Date().toISOString()},st==="conferido"?"Marcado como conferido.":st==="pendencia"?"Marcado com pendência.":"Voltou para a conferir.");return;}
+  if(f.id==="f-trib-novo"){ev.preventDefault();const fd=new FormData(f);const p={tipo:String(fd.get("tipo")||"Outro"),nome:String(fd.get("nome")||"").trim(),contato_nome:String(fd.get("contato_nome")||"").trim()||null,email:String(fd.get("email")||"").trim()||null,telefone:String(fd.get("telefone")||"").trim()||null,cnpj_ref:String(fd.get("cnpj_ref")||"").replace(/\D/g,"")||null,ref:"manual-"+Date.now(),criado_por:S.user&&S.user.id};
+    if(!p.nome){aviso("Informe o nome.");return;}const {error}=await sb.from("trib_fornec").insert(p);if(error){aviso("Não foi possível adicionar.");return;}S.tribAdm.novo=false;aviso("Fornecedor adicionado.");S.tribAdm.L=null;tribCarregar();return;}
+});
 /* ===== Convite de RC pelo responsável comercial: link público, o RC preenche, o Marketing valida e cria o acesso ===== */
 const rcTok=(()=>{try{const t=new URLSearchParams(location.search).get("rcconvite");return t&&/^[a-f0-9]{24,64}$/i.test(t)?t:null;}catch(_){return null;}})();
 const rcConvLink=t=>location.origin+location.pathname+"?rcconvite="+t;
@@ -14783,7 +14947,7 @@ const INT_HIB_NOTA=" Híbridos aqui: Sabiá, Cayana, Carcará, Mulato II e Barmi
 
 /* ---------- Marketing + Financeiro ---------- */
 const ehFin=()=>ehAdmin()||temPerfil("Financeiro")||temAcessoExtra("financeiro");
-const FIN_ABAS=[["fin-resumo","Resumo"],["fin-credito","Análise de crédito"],["fin-mensal","Mês a mês"],["fin-comissoes","Comissões"],["fin-conecta","Conecta Revendas"],["fin-resp","Verba por responsável"],["fin-invest","Investimento do Marketing"],["fin-premissas","Premissas"]];
+const FIN_ABAS=[["fin-resumo","Resumo"],["fin-credito","Análise de crédito"],["fin-trib","Reforma tributária"],["fin-mensal","Mês a mês"],["fin-comissoes","Comissões"],["fin-conecta","Conecta Revendas"],["fin-resp","Verba por responsável"],["fin-invest","Investimento do Marketing"],["fin-premissas","Premissas"]];
 function subnavFin(){
   return `<div class="subnav"><div class="subnav-in"><button class="voltar-inicio" data-a="inicio">‹ Início</button>
     <nav class="nav" aria-label="Marketing + Financeiro">${semOcultas(FIN_ABAS).map(([k,t])=>`<button data-a="pag" data-v="${k}" ${S.pag===k?'aria-current="page"':""}>${t}</button>`).join("")}</nav>
@@ -17605,7 +17769,7 @@ const ABA_DESC={
  "leads-inbound":"Pedidos de cotação que chegaram pelo site e pelos anúncios.","leads-outbound":"Listas de prospecção ativa.",
  "mercado-noticias":"Manchetes do agro e da pecuária.","mercado-boi":"Cotação da arroba do boi (CEPEA).","mercado-clima":"Previsão do tempo de 7 dias por praça.",
  "int-raci":"Atividades, RACI e hierarquia do Marketing Barenbrug.","int-insumos-ed":"Escreva um insumo próprio, que aparece junto com os automáticos.","int-insumos":"As maiores oportunidades de todas as abas, com a ação sugerida e o botão para virar ação de marketing.","int-hh":"Híbridos safra a safra desde 22/23, os canais Conecta e os canais que perderam o foco, com o plano de reativação.","int-revm":"Tamanho do canal, margem, caixa e estoque das revendas, como vendem valor e o que gera conflito, com o markup do híbrido no cliente oculto.","int-macro":"Economia do agro, ciclo do boi, crédito, clima, pastagens e comportamento do produtor, com as fontes.","int-pot":"Potencial de semente por estado, premissas ajustáveis e penetração das híbridas na safra.","int-marca":"Como a Barenbrug aparece nas IAs, no Instagram frente às principais marcas e nos conteúdos que seguem colhendo.","int-perfil":"Quem são os canais por segmento: volume, preço pago e o que compram.","int-redes":"Barenbrug frente aos concorrentes no Instagram.","int-saz":"Quando chove, quando se planta e quando o produtor compra, por região, com as vendas diretas ao produtor da safra.","int-canais":"Preço praticado pelos canais (cliente oculto).","int-concorrentes":"Preço dos concorrentes por cultivar.","int-hibridos":"Quem são os concorrentes em híbridos: genética, registro, posicionamento e preço.","int-vendas":"Preço e frete das vendas da Barenbrug.","int-preco":"Preço composto dos híbridos: valor em arroba, concorrência e piso de custo, com a escada por canal.","int-rc":"Comparativo entre RCs e Inside Sales.","int-seg":"Comparativo entre venda ao produtor e venda ao canal.","int-mapa":"Mapa das vendas B2B, cobertura dos canais e cruzamento com a venda direta ao produtor.","int-modelos":"Modelos de representação comercial.",
- "fin-resumo":"Resumo financeiro de marketing.","fin-mensal":"Gastos e receitas mês a mês.","fin-comissoes":"Comissões de RCs e Inside Sales.","fin-conecta":"Provisão do Conecta Revendas.","fin-premissas":"Premissas usadas nos cálculos.",
+ "fin-resumo":"Resumo financeiro de marketing.","fin-trib":"Cadastro tributário (CBS/IBS) de revendas e RCs.","fin-mensal":"Gastos e receitas mês a mês.","fin-comissoes":"Comissões de RCs e Inside Sales.","fin-conecta":"Provisão do Conecta Revendas.","fin-premissas":"Premissas usadas nos cálculos.",
  "acoes-quadro":"Quadro das ações de marketing por etapa.","acoes-solic":"Pedidos de ação feitos pelo comercial.","acoes-cal":"Calendário de eventos e ações.","acoes-eventos":"Por que participamos de cada evento e o que ele gerou de venda no CRM.","acoes-gestao":"Gestão das ações: responsáveis, custos e checklist.","acoes-matriz":"Matriz de priorização das ações.","acoes-painel":"Verba, saldo e cenários da safra.","acoes-digital":"Gasto e resultados das campanhas no Meta Ads.",
  "brindes-catalogo":"Catálogo de brindes disponíveis.","brindes-reqs":"Pedidos de brindes.","brindes-emp":"Empréstimo de materiais (banners, tendas).","brindes-painel":"Estoque, gastos e verba de brindes.",
  "is-playbook":"Boas práticas de atuação do time.","is-formacao":"Cursos, podcasts e leituras para a formação do time.","is-perfil-time":"Persona de contratação do Inside Sales.","is-desafio":"Campanha Desafio 10 t: ranking e quanto falta.","is-fluxo":"O caminho do lead da campanha até a venda e as regras de atendimento.","is-time":"Meta, vendas e funil do time de Inside Sales.","is-vend":"Resultado de cada vendedora.","is-reg":"Vendas e funil do Inside Sales nas 4 regiões do projeto.","is-hist":"Evolução das vendas do Inside Sales safra a safra.","acoes-gd":"Plano de geração de demanda: verba, máquina digital e plano de campo por região.","is-imp":"Todas as edições do Impulso Inside Sales enviadas ao time.","is-ger":"Breakeven e custo de cada vendedora frente ao teto do RC de campo.","is-neg":"Negociações em aberto e pausadas.","is-obj":"Por que o produtor não compra.","is-icp":"ICP e personas do produtor B2C.","is-rfv":"Clientes por recência, frequência e valor.","is-cac":"Retorno da mídia: custo por lead e por venda.","is-painel":"Painel individual da vendedora."};
@@ -17615,6 +17779,7 @@ const chaveAba=k=>(k==="precos"?S.secao+":precos":k);
 const semOcultas=abas=>{const o=abasOcultas();return abas.filter(([k])=>!o.includes(chaveAba(k)));};
 function renderApp(){
   const app=document.getElementById("app");
+  if(tribTok&&S.trib){app.innerHTML=vTribPub();return;}
   if(convTok&&S.convite){app.innerHTML=vConvite();return;}
   if(rcTok&&S.rcConv){app.innerHTML=vRcConvite();return;}
   if(agTok&&S.agPub){app.innerHTML=vAgendaPub();return;}
@@ -17808,6 +17973,7 @@ function renderApp(){
     S.secao=null;S.pag="hub";
   }
   if(S.secao==="financeiro"){regAcesso("Marketing + Financeiro",S.pag||"");
+    if(ehFin()&&S.pag==="fin-trib"){app.innerHTML=cabecalho()+subnavFin()+`<main class="largo">${vTrib()}</main>`;return;}
     if(ehFin()&&S.pag==="fin-credito"){app.innerHTML=cabecalho()+subnavFin()+`<main class="largo">${vNegs("fin")}</main>`;return;}
     if(ehFin()){app.innerHTML=cabecalho()+subnavFin()+`<main class="largo">${vFin()}</main>`;if(!S.fin)carregarFin().then(render);return;}
     S.secao=null;S.pag="hub";
