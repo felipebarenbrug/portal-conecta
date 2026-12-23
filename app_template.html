@@ -2502,7 +2502,7 @@ async function tribVerificar(ids,silencioso){const R=S.tribAdm;R.verif=true;rend
   (data.itens||[]).forEach(it=>{const x=R.L.find(y=>y.id===it.id);if(x)Object.assign(x,it);});if(!silencioso)aviso(data.verificados?`${data.verificados} consultado${data.verificados>1?"s":""} na Receita.`:"Nada para consultar.");render();}catch(_){R.verif=false;render();}}
 function tribSit(x){if(!x.ativo)return ["inativo","Desativado"];if(x.checagem==="pendencia")return ["pend","Com pendência"];if(x.respondido_em&&x.checagem==="conferido")return ["conf","Conferido"];if(x.respondido_em)return ["resp","Respondeu"];if(x.aberto_em)return ["abriu","Abriu, não respondeu"];if(x.enviado_em)return ["env","Enviado, não abriu"];return ["nao","Não enviado"];}
 const TRIB_COR={nao:"#5f6b72",env:"#00557a",abriu:"#8a6d00",resp:"#00A8E2",conf:"#1e1e1e",pend:"#b3261e",inativo:"#9aa5ab"};
-function vTrib(){const R=S.tribAdm;if(!R||!R.L){if(!R||!R.busy)tribCarregar();return `<div class="carregando">Carregando os fornecedores…</div>`;}
+function vTrib(){const R=S.tribAdm;if(R&&R.erro&&!R.L)return `<div class="vazio">Não foi possível carregar (${esc(R.erro)}). <button class="link" data-a="trib-rec">Tentar de novo</button></div>`;if(!R||!R.L){if(!R||!R.busy)tribCarregar();return `<div class="carregando">Carregando os fornecedores…</div>`;}
   if(R.erro)return `<div class="vazio">Não foi possível carregar (${esc(R.erro)}). <button class="link" data-a="trib-rec">Tentar de novo</button></div>`;
   const ft=R.ft||"",fs=R.fs||"",q=(R.q||"").toLowerCase();const ativos=R.L.filter(x=>x.ativo);
   const cnt=k=>ativos.filter(x=>tribSit(x)[0]===k).length;const env=ativos.filter(x=>x.enviado_em).length,resp=ativos.filter(x=>x.respondido_em).length;
