@@ -2094,7 +2094,7 @@ document.addEventListener("touchend",ev=>{if(_tx==null||!S.tour)return;const dx=
   if(dx<0&&S.tour.i<T.p.length-1)S.tour.i++;else if(dx>0&&S.tour.i>0)S.tour.i--;else return;paintTour();},{passive:true});
 function paintTour(){let tl=document.getElementById("tourlayer");if(!tl){tl=document.createElement("div");tl.id="tourlayer";document.body.appendChild(tl);}tl.innerHTML=vTour();}
 
-const APP_VER="20261228165428";
+const APP_VER="20261228165501";
 async function sessaoConfere(){
   try{const {data}=await sb.auth.getSession();const id=data&&data.session&&data.session.user&&data.session.user.id;
     if(S.user&&id&&id!==S.user.id){aviso("Você entrou com outro usuário neste navegador. Esta aba vai recarregar; nada foi gravado.");setTimeout(()=>location.reload(),2500);return false;}
@@ -2621,7 +2621,7 @@ function tribBlocos(x,o){o=o||{};const tipo=x.tipo,emp=tipo==="Revenda"?tribRv(x
   B.push(["ul",TRIB_REG.map(([r,d])=>r+(d?": "+d.charAt(0).toLowerCase()+d.slice(1).replace(/\.$/,""):""))]);
   B.push(["p","2. A Certidão Negativa de Débitos (CND) Federal, que comprova a regularidade fiscal da empresa e é exigida para validar esses créditos."]);
   if(tipo==="Revenda")B.push(["p","Depois desta primeira atualização, o pedido se repete só junto com cada nota fiscal do programa, no fechamento do trimestre ou da safra, e sempre que o regime tributário de vocês mudar."]);
-  B.push(["p","Sei que pode parecer mais uma burocracia. Por isso montamos um formulário simples, que leva poucos minutos e já traz o passo a passo para emitir a CND no site da Receita."+(o.prazo?` Se puder, envie a primeira atualização até ${o.prazo}.`:"")]);
+  B.push(["p","Sei que pode parecer mais uma burocracia. Por isso montamos um formulário simples, que leva poucos minutos e já traz o passo a passo para emitir a CND no site da Receita."+(o.prazo?` Se puder, envie a primeira atualização até ${o.prazo}.`:" O Financeiro precisa dessas informações logo no começo de janeiro, então, se puder, responda assim que possível.")]);
   if(o.canal!=="form")B.push(["p",(tipo==="Revenda"?"Se quem cuida disso aí é o financeiro ou o contador, sem problema":"Se quem cuida disso é o seu contador, sem problema")+": no próprio formulário você indica a pessoa e nós falamos com ela. Se preferir, é só encaminhar esta mensagem, porque o link funciona para quem receber."]);
   return B;}
 const tribAjuda="Muito obrigado pelo apoio. Qualquer dúvida, conte com a gente:";
@@ -2629,7 +2629,7 @@ const tribAssunto=(tipo,lem)=>(lem?"Lembrete: ":"")+"Barenbrug · Reforma Tribut
 const tribMsg=x=>{const nm=tribPNome(x.contato_nome);const pz=((S.tribAdm||{}).cfg||{}).trib_prazo;const rv=x.tipo==="Revenda"?tribRv(x):"";
   return `Olá${nm?", "+nm:""}! Tudo bem? Aqui é o Felipe Piccoli, do Marketing da Barenbrug.\n\nQuero pedir o seu apoio em um tema da Reforma Tributária do governo federal, que cria a CBS e o IBS, com mudanças a partir de 2027. No novo modelo, o crédito de imposto que a Barenbrug pode aproveitar nas notas depende do regime tributário de quem emite a nota. Como ${x.tipo==="Revenda"?(rv?"a "+rv:"a sua empresa")+" emite nota para a Barenbrug pelo Conecta Revendas":x.tipo==="Inside Sales"?"você emite nota para receber a ajuda de custo e as comissões":"você emite nota para receber as comissões"}, precisamos saber o regime e receber a CND Federal${x.tipo==="Revenda"?": agora, e depois junto com cada nota do programa":", agora e depois todo mês a partir de janeiro"}.\n\nMontamos um formulário rápido, com o passo a passo da CND${pz?" (se puder, até "+pz+")":""}:\n${tribLink(x.token)}\n\nSe quem cuida disso é ${x.tipo==="Revenda"?"o financeiro ou o contador":"o seu contador"}, dá para indicar a pessoa no próprio formulário. Qualquer dúvida, fale comigo ou com o Gustavo Aguiar, do Comercial (gustavo@barenbrug.com.br). Obrigado!`;};
 function tribOutlook(x,lembrete){const C=(S.tribAdm||{}).cfg||{};const n=tribPNome(x.contato_nome);const pz=C.trib_prazo?` até ${C.trib_prazo}`:"";
-  const corpo=tribBlocos(x,{lembrete,prazo:C.trib_prazo}).map(([k,t])=>k==="ul"?t.map(z=>"• "+z).join("\n"):t).join("\n\n")+`\n\nO link é exclusivo ${x.tipo==="Revenda"?"da sua empresa":"seu"}:\n${tribLink(x.token)}\n\n${tribAjuda}\n${TRIB_CONTATOS.map(([nn,a,e])=>"• "+nn+", "+a+" · "+e).join("\n")}\n\nUm abraço,\nFelipe Piccoli\nMarketing · Barenbrug do Brasil\nBARENBRUG DO BRASIL SEMENTES LTDA | CNPJ: 15.574.816/0001-04`;
+  const corpo=tribBlocos(x,{lembrete,prazo:C.trib_prazo}).map(([k,t])=>k==="ul"?t.map(z=>"• "+z).join("\n"):t).join("\n\n")+`\n\nO link é exclusivo ${x.tipo==="Revenda"?"da sua empresa":"seu"}:\n${tribLink(x.token)}\n\n${tribAjuda}\n${TRIB_CONTATOS.map(([nn,a,e])=>"• "+nn+", "+a+" · "+e).join("\n")}\n\nUm abraço!`;
   const para=String(x.email||"").split(/[;,\s]+/).filter(e=>/@/.test(e)).join(";");
   return "https://outlook.office.com/mail/deeplink/compose?to="+encodeURIComponent(para)+"&subject="+encodeURIComponent(tribAssunto(x.tipo,lembrete))+"&body="+encodeURIComponent(corpo);}
 document.addEventListener("input",ev=>{if(ev.target&&ev.target.id==="trib_q"&&S.tribAdm){S.tribAdm.q=ev.target.value;clearTimeout(S.tribAdm.qt);S.tribAdm.qt=setTimeout(()=>{const p=ev.target.selectionStart;render();const i=document.getElementById("trib_q");if(i){i.focus();try{i.setSelectionRange(p,p);}catch(_){}}},250);}});
